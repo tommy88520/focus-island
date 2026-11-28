@@ -447,6 +447,9 @@ const VEHICLE_COLORS = ['#e25a4a', '#f2f2f2', '#3b82f6', '#2bb673', '#f6c945', '
 const VEHICLES = city.traffic.flatMap((lane, li) =>
   Array.from({ length: lane.count }, (_, i) => {
     const r = seeded(li * 131 + i * 29 + 7);
+    // 種子小，第一個亂數一定很小（以前每台都抽到計程車）：先丟掉幾個
+    r();
+    r();
     return {
       lane,
       kind: r() < 0.3 ? ('taxi' as const) : ('scooter' as const),
