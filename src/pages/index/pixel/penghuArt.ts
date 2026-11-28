@@ -538,6 +538,8 @@ export const PENGHU: CityDef = {
     name: { 'zh-TW': '馬公港渡輪站（往高雄、轉高鐵）', 'en-US': 'Magong Ferry Terminal (to Kaohsiung & THSR)' },
     arrive: { x: terminalX + 3, y: PH.terminal.line + 0.9 },
   },
+  // 郵輪碼頭：搭船去基隆港、其他離島
+  pier: { x: PH.terminal.x0 + 1.5, y: PH.terminal.line + 0.7, name: { 'zh-TW': '馬公港郵輪碼頭', 'en-US': 'Magong Cruise Pier' } },
   background: '#d9d0bf',
   soundscape: 'beach',
   paintGround: paintPenghuGround,

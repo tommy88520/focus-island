@@ -76,6 +76,14 @@
         </template>
       </div>
 
+      <!-- 碼頭：搭船去別的有碼頭的地圖（基隆港 ↔ 離島） -->
+      <div v-else-if="pierOpen && city.pier" class="pixel-panel absolute bottom-3 left-1/2 z-10 max-h-[calc(100%-4.5rem)] w-[min(26rem,calc(100%-1rem))] -translate-x-1/2 overflow-y-auto px-2.5 pb-2.5 pt-3 text-center" @click.stop>
+        <p class="!mb-2 !text-[11px] font-black">🛳️ {{ t.city.pierPrompt(city.pier.name[locale]) }}</p>
+        <div class="grid grid-cols-2 gap-1.5">
+          <button v-for="dest in pierCities" :key="dest.id" type="button" class="pixel-btn pixel-btn--primary h-9 min-w-0 whitespace-nowrap px-1.5 text-xs" :title="dest.stop[locale]" @click="emit('go', dest.id)"><span class="block min-w-0 truncate">{{ dest.emoji }} {{ shortStop(dest) }}</span></button>
+        </div>
+      </div>
+
       <div
         v-if="isTouch"
         ref="stickRef"
@@ -157,6 +165,9 @@ const flightGroups = computed(() => {
   return groups;
 });
 
+// 碼頭能去的地方：其他有碼頭的地圖
+const pierCities = computed<CityDef[]>(() => (CITY_ORDER as readonly CityId[]).filter((id) => id !== city.id && CITIES[id].pier).map((id) => CITIES[id]));
+
 const inRect = (x: number, y: number, r: Rect) => x > r.x0 && x < r.x1 && y > r.y0 && y < r.y1;
 const blocked = (x: number, y: number) =>
   x < 0.5 || x > W - 0.5 || y < 0.5 || y > H - 0.5 ||
@@ -201,6 +212,7 @@ const shopAt = ref<number | null>(null);
 const fortuneOpen = ref(false);
 const stationOpen = ref(false);
 const gateOpen = ref(false);
+const pierOpen = ref(false);
 const info = ref<CityInfo | null>(null);
 // 買完東西：先走開才會再跳出同一家
 let shopLock: number | null = null;
@@ -393,11 +405,12 @@ function updateWalk(dt: number): void {
   if (!atStation) stationLock = false;
   stationOpen.value = atStation && !stationLock;
   gateOpen.value = !stationOpen.value && !!city.gate && Math.hypot(me.x - city.gate.x, me.y - city.gate.y) < 1.6;
-  fortuneOpen.value = !stationOpen.value && !gateOpen.value && !!city.fortune && inRect(me.x, me.y, city.fortune.at);
+  pierOpen.value = !stationOpen.value && !gateOpen.value && !!city.pier && Math.hypot(me.x - city.pier.x, me.y - city.pier.y) < 1.6;
+  fortuneOpen.value = !stationOpen.value && !gateOpen.value && !pierOpen.value && !!city.fortune && inRect(me.x, me.y, city.fortune.at);
   if (!fortuneOpen.value) fortune.value = null;
   const here = city.shops.findIndex((s) => inRect(me.x, me.y, s.at));
   if (here !== shopLock) shopLock = null;
-  const next = !stationOpen.value && !gateOpen.value && !fortuneOpen.value && here >= 0 && here !== shopLock ? here : null;
+  const next = !stationOpen.value && !gateOpen.value && !pierOpen.value && !fortuneOpen.value && here >= 0 && here !== shopLock ? here : null;
   if (next !== null && next !== shopAt.value) say(`shop:${next}`, city.shops[next]?.call[locale.value] ?? '');
   shopAt.value = next;
 }
@@ -679,6 +692,10 @@ function render(seconds: number): void {
   if (city.gate) {
     const gp = screen(city.gate.x, city.gate.y - 1.2);
     pill(ctx, `✈️ ${city.gate.name[locale.value]}`, gp.x, gp.y, '#7dd3fc');
+  }
+  if (city.pier) {
+    const pp = screen(city.pier.x, city.pier.y - 1.2);
+    pill(ctx, `🛳️ ${city.pier.name[locale.value]}`, pp.x, pp.y, '#7dd3fc');
   }
   if (city.fortune) {
     const fp = screen(city.fortune.label.x, city.fortune.label.y);

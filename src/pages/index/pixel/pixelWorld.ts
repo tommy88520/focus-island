@@ -301,7 +301,9 @@ export type ShopItemId =
   | 'mianxianhu'
   | 'phoenixEyeCake'
   | 'qingjingMilk'
-  | 'migan';
+  | 'migan'
+  | 'mungBeanGarlic'
+  | 'whaleSharkPlush';
 
 export interface ShopItem {
   id: ShopItemId;

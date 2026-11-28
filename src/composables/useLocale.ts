@@ -313,6 +313,7 @@ const translations = {
       flyHome: '搭飛機回台灣（桃園機場）',
       otherCountries: '🌏 其他國家',
       gatePrompt: (name: string) => `${name} · 要飛去哪裡？`,
+      pierPrompt: (name: string) => `${name} · 要搭船去哪裡？`,
     },
     miaokou: {
       title: '基隆廟口夜市',
@@ -488,6 +489,7 @@ const translations = {
       hsr: (to: string) => (to ? `🚄 搭高鐵往 ${to}` : '🚄 搭高鐵'),
       jr: (to: string) => (to ? `🚆 搭 JR 往 ${to}` : '🚆 搭 JR'),
       flight: (to: string) => (to ? `✈️ 飛往 ${to}` : '✈️ 飛行中'),
+      ship: (to: string) => (to ? `🛳️ 航向 ${to}` : '🛳️ 航行中'),
       elevator: (floor: string) => `🛗 搭電梯到 ${floor}`,
       stairsUp: '🪜 上樓中',
       stairsDown: '🪜 下樓中',
@@ -825,6 +827,7 @@ const translations = {
       flyHome: 'Fly home to Taiwan (Taoyuan)',
       otherCountries: '🌏 More countries',
       gatePrompt: (name: string) => `${name} · Where are you flying?`,
+      pierPrompt: (name: string) => `${name} · Where are you sailing?`,
     },
     miaokou: {
       title: 'Keelung Miaokou Night Market',
@@ -1000,6 +1003,7 @@ const translations = {
       hsr: (to: string) => (to ? `🚄 High-speed rail to ${to}` : '🚄 High-speed rail'),
       jr: (to: string) => (to ? `🚆 JR to ${to}` : '🚆 Riding JR'),
       flight: (to: string) => (to ? `✈️ Flying to ${to}` : '✈️ In flight'),
+      ship: (to: string) => (to ? `🛳️ Sailing to ${to}` : '🛳️ At sea'),
       elevator: (floor: string) => `🛗 Going to ${floor}`,
       stairsUp: '🪜 Going upstairs',
       stairsDown: '🪜 Going downstairs',

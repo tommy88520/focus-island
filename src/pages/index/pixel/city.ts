@@ -6,7 +6,7 @@ import type { SoundscapeKind } from 'src/pages/index/composables/synthAmbience';
 
 // 城市的順序 = 座位編號的順序（每個城市 CITY_SEAT_COUNT 位，接在主地圖四四南村 188 號後面）：只能加在最後面，不能調換
 // 也是獨立地圖的 scene id（跟後端 allowedScenes 對好）
-export const CITY_ORDER = ['tainan', 'taichung', 'kaohsiung', 'tamsui', 'sunmoon', 'hualien', 'keelung', 'hsinchu', 'chiayi', 'yilan', 'taitung', 'kenting', 'penghu', 'alishan', 'airport', 'kyoto', 'osaka', 'kobe', 'tokyo', 'nara', 'sapporo', 'hiroshima', 'fukuoka', 'okinawa', 'seoul', 'bangkok', 'sanfrancisco', 'lasvegas', 'losangeles', 'newyork', 'kualalumpur', 'shanghai', 'kanazawa', 'yokohama', 'hakodate', 'jiufen', 'xiaoliuqiu', 'greenisland', 'lukang', 'qingjing'] as const;
+export const CITY_ORDER = ['tainan', 'taichung', 'kaohsiung', 'tamsui', 'sunmoon', 'hualien', 'keelung', 'hsinchu', 'chiayi', 'yilan', 'taitung', 'kenting', 'penghu', 'alishan', 'airport', 'kyoto', 'osaka', 'kobe', 'tokyo', 'nara', 'sapporo', 'hiroshima', 'fukuoka', 'okinawa', 'seoul', 'bangkok', 'sanfrancisco', 'lasvegas', 'losangeles', 'newyork', 'kualalumpur', 'shanghai', 'kanazawa', 'yokohama', 'hakodate', 'jiufen', 'xiaoliuqiu', 'greenisland', 'lukang', 'qingjing', 'aquarium', 'keelungport'] as const;
 export type CityId = (typeof CITY_ORDER)[number];
 export const CITY_SEAT_COUNT = 12;
 
@@ -124,6 +124,8 @@ export interface CityDef {
   country?: Country;
   // 機場的出境口：站到這點旁邊跳出「要飛去哪裡」（列出國外的城市）
   gate?: { x: number; y: number; name: Text2 };
+  // 碼頭：站到這點旁邊跳出「要搭船去哪裡」，列出其他有碼頭的地圖（基隆港的郵輪 ↔ 離島）；有碼頭的兩張地圖之間都播搭船的過場
+  pier?: { x: number; y: number; name: Text2 };
   // 搭車的地方：站到這點旁邊跳出「要去哪裡」；剛到的人站在 arrive
   station: { x: number; y: number; name: Text2; arrive: { x: number; y: number } };
   background: string;

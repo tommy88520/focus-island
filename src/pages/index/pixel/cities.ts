@@ -43,6 +43,8 @@ import { XIAOLIUQIU } from './xiaoliuqiuArt';
 import { GREENISLAND } from './greenislandArt';
 import { LUKANG } from './lukangArt';
 import { QINGJING } from './qingjingArt';
+import { AQUARIUM } from './aquariumArt';
+import { KEELUNGPORT } from './keelungportArt';
 
 export const CITIES: Record<CityId, CityDef> = {
   tainan: TAINAN,
@@ -85,4 +87,6 @@ export const CITIES: Record<CityId, CityDef> = {
   greenisland: GREENISLAND,
   lukang: LUKANG,
   qingjing: QINGJING,
+  aquarium: AQUARIUM,
+  keelungport: KEELUNGPORT,
 };

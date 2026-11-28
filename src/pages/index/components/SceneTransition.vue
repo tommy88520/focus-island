@@ -20,6 +20,12 @@
         <div class="tr-flight__plane">✈️</div>
       </div>
 
+      <!-- 搭船：浪一道道往後跑，郵輪在中間跟著浪起伏 -->
+      <div v-else-if="shown.kind === 'ship'" class="tr-ship">
+        <div class="tr-ship__waves"><span v-for="i in 6" :key="i" /></div>
+        <div class="tr-ship__boat">🛳️</div>
+      </div>
+
       <!-- 電梯：門關上、樓層數字跳、門打開 -->
       <div v-else-if="shown.kind === 'elevator'" class="tr-elev">
         <div class="tr-elev__panel">
@@ -78,6 +84,7 @@ const text = computed(() => {
   const tr = t.value.transition;
   if (s.kind === 'mrt') return s.line === 'hsr' ? tr.hsr(s.label) : s.line === 'jr' ? tr.jr(s.label) : tr.mrt(s.label);
   if (s.kind === 'flight') return tr.flight(s.label);
+  if (s.kind === 'ship') return tr.ship(s.label);
   if (s.kind === 'elevator') return tr.elevator(s.label);
   if (s.kind === 'stairs') return s.up === false ? tr.stairsDown : tr.stairsUp;
   if (s.kind === 'home') return s.label || tr.home;
@@ -489,6 +496,44 @@ onBeforeUnmount(() => window.clearTimeout(timer));
     animation-duration: 0.01s !important;
     animation-iteration-count: 1 !important;
   }
+}
+.tr-ship {
+  position: relative;
+  width: 220px;
+  height: 120px;
+  border-radius: 12px;
+  overflow: hidden;
+  background: linear-gradient(#7cc4ef 0%, #bfe6fb 46%, #2f7fc0 47%, #1d5f99 100%);
+}
+.tr-ship__waves span {
+  position: absolute;
+  height: 3px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.85);
+  animation: tr-wave 1.4s linear infinite;
+}
+.tr-ship__waves span:nth-child(1) { top: 64px; width: 34px; animation-delay: 0s; }
+.tr-ship__waves span:nth-child(2) { top: 76px; width: 22px; animation-delay: -0.45s; }
+.tr-ship__waves span:nth-child(3) { top: 90px; width: 40px; animation-delay: -0.9s; }
+.tr-ship__waves span:nth-child(4) { top: 104px; width: 28px; animation-delay: -0.25s; }
+.tr-ship__waves span:nth-child(5) { top: 70px; width: 18px; animation-delay: -1.1s; }
+.tr-ship__waves span:nth-child(6) { top: 98px; width: 46px; animation-delay: -0.7s; }
+@keyframes tr-wave {
+  from { left: 230px; }
+  to { left: -60px; }
+}
+.tr-ship__boat {
+  position: absolute;
+  left: 50%;
+  top: 44%;
+  font-size: 46px;
+  line-height: 1;
+  transform: translate(-50%, -50%) scaleX(-1);
+  animation: tr-rock 1.6s ease-in-out infinite;
+}
+@keyframes tr-rock {
+  0%, 100% { margin-top: -2px; rotate: -3deg; }
+  50% { margin-top: 3px; rotate: 3deg; }
 }
 .tr-flight {
   position: relative;

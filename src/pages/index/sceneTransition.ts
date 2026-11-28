@@ -2,7 +2,7 @@
 // 觸發的地方先 playTransition(種類, 字)，SceneTransition.vue 蓋在地圖上播，播完（而且載入好了）才收掉。
 import { ref } from 'vue';
 
-export type TransitionKind = 'mrt' | 'flight' | 'elevator' | 'stairs' | 'home' | 'loading';
+export type TransitionKind = 'mrt' | 'flight' | 'ship' | 'elevator' | 'stairs' | 'home' | 'loading';
 
 export interface TransitionState {
   kind: TransitionKind;
