@@ -38,6 +38,11 @@ import { SHANGHAI } from './shanghaiArt';
 import { KANAZAWA } from './kanazawaArt';
 import { YOKOHAMA } from './yokohamaArt';
 import { HAKODATE } from './hakodateArt';
+import { JIUFEN } from './jiufenArt';
+import { XIAOLIUQIU } from './xiaoliuqiuArt';
+import { GREENISLAND } from './greenislandArt';
+import { LUKANG } from './lukangArt';
+import { QINGJING } from './qingjingArt';
 
 export const CITIES: Record<CityId, CityDef> = {
   tainan: TAINAN,
@@ -75,4 +80,9 @@ export const CITIES: Record<CityId, CityDef> = {
   kanazawa: KANAZAWA,
   yokohama: YOKOHAMA,
   hakodate: HAKODATE,
+  jiufen: JIUFEN,
+  xiaoliuqiu: XIAOLIUQIU,
+  greenisland: GREENISLAND,
+  lukang: LUKANG,
+  qingjing: QINGJING,
 };

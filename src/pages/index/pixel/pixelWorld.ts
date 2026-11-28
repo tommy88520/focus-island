@@ -289,7 +289,19 @@ export type ShopItemId =
   | 'sanmaMen'
   | 'shioRamen'
   | 'ikuraDon'
-  | 'ikameshi';
+  | 'ikameshi'
+  // 台灣第三批（cityItems.ts）
+  | 'caozaiguo'
+  | 'teahouseOolong'
+  | 'mahuaTwist'
+  | 'swordfishOden'
+  | 'seaweedIce'
+  | 'hotSpringEgg'
+  | 'shrimpMonkeyCrisp'
+  | 'mianxianhu'
+  | 'phoenixEyeCake'
+  | 'qingjingMilk'
+  | 'migan';
 
 export interface ShopItem {
   id: ShopItemId;

@@ -208,6 +208,7 @@ const shop = computed(() => (shopAt.value !== null ? city.shops[shopAt.value] ??
 
 // ── 自己 ──
 const me = { x: city.station.arrive.x, y: city.station.arrive.y, facing: 'down' as 'up' | 'down' | 'left' | 'right', moving: false, walkClock: 0 };
+(window as unknown as { __me?: typeof me }).__me = me; // TEMP
 let stationLock = true;
 let seatedIndex: number | null = null;
 let walkTarget: number | null = null;
@@ -493,8 +494,47 @@ function drawSeated(c: CanvasRenderingContext2D, i: number, d: DrawCtx): void {
 
 function drawPerson(c: CanvasRenderingContext2D, x: number, y: number, colors: ReturnType<typeof lookColors>, facing: 'up' | 'down' | 'left' | 'right', moving: boolean, clock: number): void {
   const frame = moving ? (Math.floor(clock / 0.14) % 2 === 0 ? 'walkA' : 'walkB') : 'idle';
+  if (city.swim?.(x, y)) {
+    drawSwimmer(c, x, y, colors, facing, clock);
+    return;
+  }
   px(c, 'rgba(0,0,0,0.25)', Math.round(x * T - 5), Math.round(y * T + 3), 10, 2);
   c.drawImage(getAvatarFrame(colors, facing, frame), Math.round(x * T - AVATAR_SIZE.w / 2), Math.round(y * T + 5 - AVATAR_SIZE.h));
+}
+
+// 浮潛：泡在水裡只露出頭和肩膀，戴蛙鏡、咬呼吸管，身邊一圈漣漪（看位置算的，別人看到的也一樣）
+function drawSwimmer(c: CanvasRenderingContext2D, x: number, y: number, colors: ReturnType<typeof lookColors>, facing: 'up' | 'down' | 'left' | 'right', clock: number): void {
+  const bob = Math.round(Math.sin(clock * 2.4) * 0.8);
+  const left = Math.round(x * T - AVATAR_SIZE.w / 2);
+  const water = Math.round(y * T) + bob;
+  const top = water + 9 - AVATAR_SIZE.h;
+  c.save();
+  c.beginPath();
+  c.rect(left - 2, top - 2, AVATAR_SIZE.w + 4, water - top + 2);
+  c.clip();
+  c.drawImage(getAvatarFrame(colors, facing, 'idle'), left, top);
+  c.restore();
+  const cx = Math.round(x * T);
+  // 蛙鏡（面向畫面才看得到鏡片）＋呼吸管
+  const headY = top + 4;
+  if (facing !== 'up') {
+    const gx = facing === 'left' ? cx - 5 : facing === 'right' ? cx - 1 : cx - 4;
+    const gw = facing === 'down' ? 8 : 6;
+    px(c, '#0f172a', gx, headY + 3, gw, 3);
+    px(c, '#7dd3fc', gx + 1, headY + 4, gw - 2, 1);
+  }
+  const tubeX = facing === 'left' ? cx + 3 : cx - 5;
+  px(c, '#f97316', tubeX, headY - 3, 2, 8);
+  px(c, '#fde047', tubeX, headY - 4, 2, 1);
+  // 漣漪
+  const r = 7 + (clock * 3) % 3;
+  c.strokeStyle = 'rgba(255,255,255,0.75)';
+  c.lineWidth = 1;
+  c.beginPath();
+  c.ellipse(cx, water + 0.5, r, 2.2, 0, 0, Math.PI * 2);
+  c.stroke();
+  px(c, 'rgba(255,255,255,0.55)', cx - 6, water - 1, 3, 1);
+  px(c, 'rgba(255,255,255,0.55)', cx + 4, water, 3, 1);
 }
 
 // 名牌不能超出畫面（手機很窄）：東西本身在畫面外就不畫，在畫面內但名牌太寬就往內推
@@ -556,7 +596,7 @@ function render(seconds: number): void {
     canvas.width = Math.round(cssW * dpr);
     canvas.height = Math.round(cssH * dpr);
   }
-  const scale = cssW >= 900 ? 3 : 2;
+  const scale = ((window as unknown as { __cityScale?: number }).__cityScale) ?? (cssW >= 900 ? 3 : 2); // TEMP
   const follow = (size: number, world: number, at: number) => (world <= size ? (size - world) / 2 : Math.min(0, Math.max(size - world, size / 2 - at)));
   const ox = Math.round(follow(cssW, W * T * scale, me.x * T * scale) * dpr) / dpr;
   // 左上角有一排按鈕：地圖最上緣可以再往下捲一點
@@ -575,7 +615,8 @@ function render(seconds: number): void {
   }
   if (ground) drawLayer(ctx, ground, 0, 0, W * T, H * T);
   const c = ctx;
-  const d: DrawCtx = { seconds, night: isNight() };
+  const forcedNight = (window as unknown as { __cityNight?: boolean }).__cityNight; // TEMP
+  const d: DrawCtx = { seconds, night: forcedNight ?? isNight() };
 
   const items: { y: number; draw: () => void }[] = [];
   for (const p of city.props) items.push({ y: p.y, draw: () => p.draw(c, d) });

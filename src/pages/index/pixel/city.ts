@@ -6,7 +6,7 @@ import type { SoundscapeKind } from 'src/pages/index/composables/synthAmbience';
 
 // 城市的順序 = 座位編號的順序（每個城市 CITY_SEAT_COUNT 位，接在主地圖四四南村 188 號後面）：只能加在最後面，不能調換
 // 也是獨立地圖的 scene id（跟後端 allowedScenes 對好）
-export const CITY_ORDER = ['tainan', 'taichung', 'kaohsiung', 'tamsui', 'sunmoon', 'hualien', 'keelung', 'hsinchu', 'chiayi', 'yilan', 'taitung', 'kenting', 'penghu', 'alishan', 'airport', 'kyoto', 'osaka', 'kobe', 'tokyo', 'nara', 'sapporo', 'hiroshima', 'fukuoka', 'okinawa', 'seoul', 'bangkok', 'sanfrancisco', 'lasvegas', 'losangeles', 'newyork', 'kualalumpur', 'shanghai', 'kanazawa', 'yokohama', 'hakodate'] as const;
+export const CITY_ORDER = ['tainan', 'taichung', 'kaohsiung', 'tamsui', 'sunmoon', 'hualien', 'keelung', 'hsinchu', 'chiayi', 'yilan', 'taitung', 'kenting', 'penghu', 'alishan', 'airport', 'kyoto', 'osaka', 'kobe', 'tokyo', 'nara', 'sapporo', 'hiroshima', 'fukuoka', 'okinawa', 'seoul', 'bangkok', 'sanfrancisco', 'lasvegas', 'losangeles', 'newyork', 'kualalumpur', 'shanghai', 'kanazawa', 'yokohama', 'hakodate', 'jiufen', 'xiaoliuqiu', 'greenisland', 'lukang', 'qingjing'] as const;
 export type CityId = (typeof CITY_ORDER)[number];
 export const CITY_SEAT_COUNT = 12;
 
@@ -133,6 +133,8 @@ export interface CityDef {
   // 擋路的格子（建築、牆、水池…）；複雜的形狀另外用 blocked
   solid: Rect[];
   blocked?: (x: number, y: number) => boolean;
+  // 可以下水的格子（小琉球浮潛）：走進去人只露出頭、戴蛙鏡咬呼吸管（不要同時算進 solid）
+  swim?: (x: number, y: number) => boolean;
   // 剛好 CITY_SEAT_COUNT 個，順序 = 座位編號
   seats: CitySeat[];
   // 座位的家具：人畫在 back 之後、front 之前（背對畫面坐的椅背畫在 front）

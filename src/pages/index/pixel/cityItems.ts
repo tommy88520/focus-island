@@ -283,4 +283,35 @@ export const HAKODATE_ITEMS = {
   ikameshi: { id: 'ikameshi', emoji: '🦑', price: 70, name: { 'zh-TW': '烏賊飯', 'en-US': 'Ikameshi (rice-stuffed squid)' } },
 } satisfies Record<string, ShopItem>;
 
-export const CITY_ITEMS: ShopItem[] = [...Object.values(TAINAN_ITEMS), ...Object.values(TAICHUNG_ITEMS), ...Object.values(KAOHSIUNG_ITEMS), ...Object.values(TAMSUI_ITEMS), ...Object.values(SUNMOON_ITEMS), ...Object.values(HUALIEN_ITEMS), ...Object.values(KEELUNG_ITEMS), ...Object.values(HSINCHU_ITEMS), ...Object.values(CHIAYI_ITEMS), ...Object.values(YILAN_ITEMS), ...Object.values(TAITUNG_ITEMS), ...Object.values(KENTING_ITEMS), ...Object.values(PENGHU_ITEMS), ...Object.values(ALISHAN_ITEMS), ...Object.values(AIRPORT_ITEMS), ...Object.values(KYOTO_ITEMS), ...Object.values(OSAKA_ITEMS), ...Object.values(KOBE_ITEMS), ...Object.values(TOKYO_ITEMS), ...Object.values(NARA_ITEMS), ...Object.values(SAPPORO_ITEMS), ...Object.values(HIROSHIMA_ITEMS), ...Object.values(FUKUOKA_ITEMS), ...Object.values(OKINAWA_ITEMS), ...Object.values(SEOUL_ITEMS), ...Object.values(BANGKOK_ITEMS), ...Object.values(SANFRANCISCO_ITEMS), ...Object.values(LASVEGAS_ITEMS), ...Object.values(LOSANGELES_ITEMS), ...Object.values(NEWYORK_ITEMS), ...Object.values(KUALALUMPUR_ITEMS), ...Object.values(SHANGHAI_ITEMS), ...Object.values(KANAZAWA_ITEMS), ...Object.values(YOKOHAMA_ITEMS), ...Object.values(HAKODATE_ITEMS)];
+// 九份老街：草仔粿、茶樓烏龍茶（芋圓、魚丸湯用主地圖的）
+export const JIUFEN_ITEMS = {
+  caozaiguo: { id: 'caozaiguo', emoji: '🍡', price: 30, name: { 'zh-TW': '草仔粿', 'en-US': 'Mugwort rice cake' } },
+  teahouseOolong: { id: 'teahouseOolong', emoji: '🍵', price: 120, name: { 'zh-TW': '茶樓烏龍茶', 'en-US': 'Teahouse oolong' } },
+} satisfies Record<string, ShopItem>;
+
+// 小琉球：麻花捲、旗魚黑輪（椰子用墾丁的）
+export const XIAOLIUQIU_ITEMS = {
+  mahuaTwist: { id: 'mahuaTwist', emoji: '🥨', price: 40, name: { 'zh-TW': '小琉球麻花捲', 'en-US': 'Xiaoliuqiu fried dough twist' } },
+  swordfishOden: { id: 'swordfishOden', emoji: '🍢', price: 35, name: { 'zh-TW': '旗魚黑輪', 'en-US': 'Swordfish fish cake' } },
+} satisfies Record<string, ShopItem>;
+
+// 綠島：海草冰、朝日溫泉蛋（飛魚卵香腸用墾丁的）
+export const GREENISLAND_ITEMS = {
+  seaweedIce: { id: 'seaweedIce', emoji: '🍧', price: 50, name: { 'zh-TW': '海草冰', 'en-US': 'Seaweed jelly shaved ice' } },
+  hotSpringEgg: { id: 'hotSpringEgg', emoji: '🥚', price: 25, name: { 'zh-TW': '朝日溫泉蛋', 'en-US': 'Zhaori hot-spring egg' } },
+} satisfies Record<string, ShopItem>;
+
+// 鹿港：蝦猴酥、麵線糊、鳳眼糕（蚵仔煎用主地圖的）
+export const LUKANG_ITEMS = {
+  shrimpMonkeyCrisp: { id: 'shrimpMonkeyCrisp', emoji: '🦐', price: 60, name: { 'zh-TW': '酥炸蝦猴', 'en-US': 'Fried mud shrimp' } },
+  mianxianhu: { id: 'mianxianhu', emoji: '🍜', price: 40, name: { 'zh-TW': '麵線糊', 'en-US': 'Thick vermicelli soup' } },
+  phoenixEyeCake: { id: 'phoenixEyeCake', emoji: '🍘', price: 50, name: { 'zh-TW': '鳳眼糕', 'en-US': 'Phoenix-eye cake' } },
+} satisfies Record<string, ShopItem>;
+
+// 清境農場：清境鮮乳、滇緬米干（霜淇淋用札幌的牛奶霜淇淋）
+export const QINGJING_ITEMS = {
+  qingjingMilk: { id: 'qingjingMilk', emoji: '🥛', price: 45, name: { 'zh-TW': '清境鮮乳', 'en-US': 'Cingjing fresh milk' } },
+  migan: { id: 'migan', emoji: '🍲', price: 90, name: { 'zh-TW': '滇緬米干', 'en-US': 'Yunnan-Burmese rice noodles' } },
+} satisfies Record<string, ShopItem>;
+
+export const CITY_ITEMS: ShopItem[] = [...Object.values(TAINAN_ITEMS), ...Object.values(TAICHUNG_ITEMS), ...Object.values(KAOHSIUNG_ITEMS), ...Object.values(TAMSUI_ITEMS), ...Object.values(SUNMOON_ITEMS), ...Object.values(HUALIEN_ITEMS), ...Object.values(KEELUNG_ITEMS), ...Object.values(HSINCHU_ITEMS), ...Object.values(CHIAYI_ITEMS), ...Object.values(YILAN_ITEMS), ...Object.values(TAITUNG_ITEMS), ...Object.values(KENTING_ITEMS), ...Object.values(PENGHU_ITEMS), ...Object.values(ALISHAN_ITEMS), ...Object.values(AIRPORT_ITEMS), ...Object.values(KYOTO_ITEMS), ...Object.values(OSAKA_ITEMS), ...Object.values(KOBE_ITEMS), ...Object.values(TOKYO_ITEMS), ...Object.values(NARA_ITEMS), ...Object.values(SAPPORO_ITEMS), ...Object.values(HIROSHIMA_ITEMS), ...Object.values(FUKUOKA_ITEMS), ...Object.values(OKINAWA_ITEMS), ...Object.values(SEOUL_ITEMS), ...Object.values(BANGKOK_ITEMS), ...Object.values(SANFRANCISCO_ITEMS), ...Object.values(LASVEGAS_ITEMS), ...Object.values(LOSANGELES_ITEMS), ...Object.values(NEWYORK_ITEMS), ...Object.values(KUALALUMPUR_ITEMS), ...Object.values(SHANGHAI_ITEMS), ...Object.values(KANAZAWA_ITEMS), ...Object.values(YOKOHAMA_ITEMS), ...Object.values(HAKODATE_ITEMS), ...Object.values(JIUFEN_ITEMS), ...Object.values(XIAOLIUQIU_ITEMS), ...Object.values(GREENISLAND_ITEMS), ...Object.values(LUKANG_ITEMS), ...Object.values(QINGJING_ITEMS)];
