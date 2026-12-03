@@ -142,8 +142,24 @@
            （紅線：同一層的各分區、劍潭（士林夜市）、北投；綠線：環河公園；台鐵：基隆（廟口夜市）；文湖線：動物園；F1 專線：F1 月台；高鐵：各城市的指標地圖） -->
       <div v-if="mrtOpen" class="pixel-panel absolute bottom-3 left-1/2 z-10 max-h-[calc(100%-4.5rem)] w-[min(30rem,calc(100%-1rem))] -translate-x-1/2 overflow-y-auto px-2.5 pb-2.5 pt-3">
         <p class="!mb-2 text-center !text-[11px] font-black tracking-wide">🚉 {{ mrtAt === 'main' ? t.seatScene.mrtPromptMain : t.seatScene.mrtPrompt101 }}</p>
-        <!-- 站越來越多：按鈕小一點，手機上太高就在面板裡捲 -->
-        <div class="space-y-1.5">
+        <!-- 站很多：可以搜尋（中英文都行），搜尋時只列找到的站（前面的小圓點是哪條線） -->
+        <input v-model="stopQuery" type="search" class="pixel-field mb-2 h-9 w-full px-3 text-xs" :placeholder="t.stopSearch.placeholder" autocomplete="off" enterkeyhint="search" />
+        <div v-if="stopMatches" class="!flex flex-wrap gap-1">
+          <button v-for="stop in stopMatches" :key="stop.key" type="button" class="pixel-btn h-7 whitespace-nowrap px-1.5 text-[11px]" @click="stop.go()">
+            <span class="mr-1 inline-block h-2 w-2 rounded-full align-middle" :style="{ background: MRT_LINE_COLORS[stop.line] }" />{{ stop.emoji }} {{ stopMain(stop.name) }}<span v-if="stopSub(stop.name)" class="text-[9px] opacity-75">{{ stopSub(stop.name) }}</span>
+          </button>
+          <p v-if="!stopMatches.length" class="!mb-0 w-full py-1 text-center text-xs opacity-70">{{ t.stopSearch.none }}</p>
+        </div>
+        <!-- 站越來越多：按鈕小一點，手機上太高就在面板裡捲；最上面一排是最近去過的 -->
+        <div v-else class="space-y-1.5">
+          <div v-if="recentStops.length" class="!flex !flex-nowrap items-start gap-1.5">
+            <span class="mt-[6px] w-[3.4rem] shrink-0 rounded-[3px] bg-slate-600 px-1 py-[3px] text-center text-[10px] font-black leading-none text-white">{{ t.stopSearch.recentShort }}</span>
+            <div class="!flex min-w-0 flex-1 flex-wrap gap-1">
+              <button v-for="stop in recentStops" :key="stop.key" type="button" class="pixel-btn h-7 whitespace-nowrap px-1.5 text-[11px]" @click="stop.go()">
+                <span class="mr-1 inline-block h-2 w-2 rounded-full align-middle" :style="{ background: MRT_LINE_COLORS[stop.line] }" />{{ stop.emoji }} {{ stopMain(stop.name) }}
+              </button>
+            </div>
+          </div>
           <div v-for="line in mrtLines" :key="line.id" class="!flex !flex-nowrap items-start gap-1.5">
             <span
               class="mt-[6px] w-[3.4rem] shrink-0 rounded-[3px] px-1 py-[3px] text-center text-[10px] font-black leading-none text-white"
@@ -283,7 +299,7 @@ import {
 } from 'src/pages/index/pixel/pixelWorld';
 import { paintFloorSeat, paintRattanChair } from 'src/pages/index/pixel/xinyiArt';
 import { XY } from 'src/pages/index/pixel/xinyi';
-import { CITY_ORDER, type CityId } from 'src/pages/index/pixel/city';
+import { CITY_ORDER, isCityId, type CityId } from 'src/pages/index/pixel/city';
 import { CITY_META } from 'src/pages/index/pixel/cityMeta';
 import { useYouTubeTv } from 'src/pages/index/composables/useYouTubeTv';
 import { localPoint, sceneRotated } from 'src/pages/index/composables/sceneFullscreen';
@@ -498,6 +514,25 @@ const mrtLines = computed(() => {
     // 機場捷運：桃園機場（之後出國從這裡出發）
     { id: 'purple' as const, name: s.lineAirport, stops: cityStops('airport') },
   ];
+});
+// 搜尋站名（中英文都比對）、最近去過的站（旅行護照的章，照最後一次來的時間）
+const stopQuery = ref('');
+watch(mrtOpen, (open) => {
+  if (!open) stopQuery.value = '';
+});
+const allStops = computed(() => mrtLines.value.flatMap((l) => l.stops.map((s) => ({ ...s, line: l.id }))));
+const normName = (s: string) => s.toLowerCase().replace(/\s+/g, '');
+const stopMatches = computed(() => {
+  const q = normName(stopQuery.value);
+  if (!q) return null;
+  return allStops.value.filter((s) => !s.here && [s.name, s.key, ...(isCityId(s.key) ? [CITY_META[s.key].stop['zh-TW'], CITY_META[s.key].stop['en-US'], CITY_META[s.key].title['zh-TW'], CITY_META[s.key].title['en-US']] : [])].some((n) => normName(n).includes(q)));
+});
+const recentStops = computed(() => {
+  const stamps = playerPrefs.value.stamps;
+  return allStops.value
+    .filter((s) => !s.here && stamps[s.key])
+    .sort((a, b) => (stamps[b.key]?.last ?? 0) - (stamps[a.key]?.last ?? 0))
+    .slice(0, 4);
 });
 // 站名括號裡的景點、轉乘說明用小字，一排才放得下兩三站
 const STOP_SUB = /（.*）$| \(.*\)$/;

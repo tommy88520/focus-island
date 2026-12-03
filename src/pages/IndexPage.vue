@@ -80,19 +80,25 @@
             <q-icon :name="sceneFullscreen ? 'fullscreen_exit' : 'fullscreen'" size="20px" />
           </button>
           <!-- 回自己家、好友：每張地圖左上角都有（沒登入先跳登入）；家裡的好友鈕在家裡右上角 -->
-          <div v-if="useCanvasScene && sceneLocation !== 'home'" class="absolute left-[3.25rem] top-2 z-20 !flex !flex-nowrap gap-1.5">
-            <button type="button" class="pixel-btn h-9 whitespace-nowrap px-2.5 text-xs" @click="goHome">
+          <div v-if="useCanvasScene && sceneLocation !== 'home'" class="absolute left-[3.25rem] top-2 z-20 !flex !flex-nowrap gap-1.5 max-[400px]:gap-1">
+            <button type="button" class="pixel-btn h-9 whitespace-nowrap px-2.5 text-xs max-[400px]:!px-2" @click="goHome">
               🏠 {{ t.home.goHome }}
             </button>
-            <button type="button" class="pixel-btn h-9 whitespace-nowrap px-2.5 text-xs" @click="openFriends">
+            <button type="button" class="pixel-btn h-9 whitespace-nowrap px-2.5 text-xs max-[400px]:!px-2" @click="openFriends">
               👥 {{ t.friends.button }}<span v-if="friendsApi.incoming.value.length" class="ml-1 rounded-full bg-[#e25a4a] px-1.5 text-[10px] font-black text-white">{{ friendsApi.incoming.value.length }}</span>
             </button>
+            <!-- 旅行護照（賽車那幾張已經有一顆回圖書館，手機上放不下就不放） -->
+            <button v-if="!racingScene" type="button" class="pixel-btn h-9 whitespace-nowrap px-2.5 text-xs max-[400px]:!px-2" @click="openPassport">
+              🛂 {{ t.passport.button }}
+            </button>
             <!-- 賽車那幾張（F1 月台、賽道）：一鍵搭車回圖書館，不用走回地圖邊的車站；專注中不給（要先站起來結束專注） -->
-            <button v-if="racingScene && !store.isRunning" type="button" class="pixel-btn h-9 whitespace-nowrap px-2.5 text-xs" @click="leaveScene">
+            <button v-if="racingScene && !store.isRunning" type="button" class="pixel-btn h-9 whitespace-nowrap px-2.5 text-xs max-[400px]:!px-2" @click="leaveScene">
               🚇 {{ t.indexPage.backToLibraryShort }}
             </button>
           </div>
           <FriendsPanel v-if="friendsOpen && sceneLocation !== 'home'" @close="friendsOpen = false" @visit="visitFromMap" />
+          <PassportPanel v-if="passportOpen && sceneLocation !== 'home'" @close="passportOpen = false" />
+          <div v-if="useCanvasScene && passportToast" class="pixel-panel pointer-events-none absolute left-1/2 top-14 z-30 -translate-x-1/2 whitespace-nowrap px-3 py-1.5 text-xs font-black" role="status">{{ passportToast }}</div>
           <HomeScene
             v-if="useCanvasScene && sceneLocation === 'home'"
             ref="homeSceneRef"
@@ -390,6 +396,8 @@ import RiverParkScene from 'src/pages/index/components/RiverParkScene.vue';
 import BeitouScene from 'src/pages/index/components/BeitouScene.vue';
 import HomeScene from 'src/pages/index/components/HomeScene.vue';
 import FriendsPanel from 'src/pages/index/components/FriendsPanel.vue';
+import PassportPanel from 'src/pages/index/components/PassportPanel.vue';
+import { isStampScene, passportPlaces, stampCount, visitStamp } from 'src/pages/index/passport';
 import SceneTransition from 'src/pages/index/components/SceneTransition.vue';
 import { playTransition, transition } from 'src/pages/index/sceneTransition';
 import LoginDialog from 'src/pages/index/components/LoginDialog.vue';
@@ -1173,6 +1181,25 @@ watch(sceneLocation, (to, from) => {
   }
   playTransition('mrt', names[to] ?? '', { line: f1Line ? 'orange' : cityLine ?? (to === 'library' || to === 'shilin' || to === 'beitou' ? 'red' : to === 'miaokou' ? 'blue' : to === 'zoo' ? 'brown' : 'green') });
 });
+// 旅行護照：到了一張地圖就蓋章（第一次來跳「蓋章！」的提示）
+const passportToast = ref('');
+let passportToastTimer: number | undefined;
+watch(
+  sceneLocation,
+  (loc) => {
+    if (!isStampScene(loc)) return;
+    const { stamps, isNew } = visitStamp(playerPrefs.value.stamps, loc);
+    playerPrefs.value.stamps = stamps;
+    if (!isNew) return;
+    const t0 = t.value;
+    const place = passportPlaces({ park: t0.riverPark.title, beitou: t0.beitou.title, miaokou: t0.miaokou.title, shilin: t0.shilin.title, zoo: t0.zoo.title, f1Hub: t0.f1Hub.title, f1: t0.f1.title }, locale.value).find((p) => p.id === loc);
+    passportToast.value = t0.passport.newStamp(place ? `${place.emoji} ${place.name}` : loc, stampCount(stamps));
+    window.clearTimeout(passportToastTimer);
+    // 過場播完才看得到：多留一點時間
+    passportToastTimer = window.setTimeout(() => (passportToast.value = ''), 6000);
+  },
+  { immediate: true },
+);
 // 回到圖書館就不用再記獨立地圖
 watch(sceneLocation, (location) => {
   if (location === 'library') forgetScene();
@@ -1282,7 +1309,13 @@ watch(
   () => store.todayFocusedMinutes,
   (now, before) => {
     // 只算番茄鐘跑著時多出來的那一分鐘（載入紀錄時數字跳上去不算）
-    if (store.isRunning && now > before && now - before <= 2) playerPrefs.value.coins += now - before;
+    if (store.isRunning && now > before && now - before <= 2) {
+      playerPrefs.value.coins += now - before;
+      // 旅行護照：專注的分鐘記在現在這張地圖
+      const loc = sceneLocation.value;
+      const stamp = playerPrefs.value.stamps[loc];
+      if (isStampScene(loc) && stamp) playerPrefs.value.stamps = { ...playerPrefs.value.stamps, [loc]: { ...stamp, min: stamp.min + (now - before) } };
+    }
   },
 );
 
@@ -1444,7 +1477,14 @@ function openFriends(): void {
     loginOpen.value = true;
     return;
   }
+  passportOpen.value = false;
   friendsOpen.value = true;
+}
+// 旅行護照：不用登入（章存在這台，登入後跟著帳號同步）
+const passportOpen = ref(false);
+function openPassport(): void {
+  friendsOpen.value = false;
+  passportOpen.value = true;
 }
 function afterLogin(): void {
   if (loginAction === 'friends') friendsOpen.value = true;

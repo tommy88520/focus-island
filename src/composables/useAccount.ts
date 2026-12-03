@@ -5,7 +5,7 @@
 import { ref, watch } from 'vue';
 import { backendApiUrl, backendWsUrl } from 'src/utils/backendUrl';
 import { useDisplayName } from 'src/composables/useDisplayName';
-import { usePlayerPrefs, type PlayerPrefs, applyCoinFloor } from 'src/composables/usePlayerPrefs';
+import { usePlayerPrefs, type PlayerPrefs, applyCoinFloor, mergeStamps } from 'src/composables/usePlayerPrefs';
 import { usePomodoroStore, type DailyHistoryEntry, type SyncedProgress } from 'src/stores/pomodoro';
 
 // 公開的 OAuth Client ID（本來就會出現在網頁裡，不是密碼）
@@ -141,6 +141,8 @@ export function useAccount() {
         coinFloor300: cloud.prefs.coinFloor300 === true,
         // 買過的配件兩邊合起來（登入前在這台買的不會不見）
         ownedAcc: [...new Set([...(local.prefs.ownedAcc ?? []), ...(cloud.prefs.ownedAcc ?? [])])],
+        // 旅行護照兩邊合起來（登入前在這台蓋的章不會不見）
+        stamps: mergeStamps(local.prefs.stamps, cloud.prefs.stamps),
       }),
       progress: mergeProgress(local.progress, cloud.progress),
       ...(cloud.displayName || local.displayName ? { displayName: cloud.displayName || local.displayName } : {}),

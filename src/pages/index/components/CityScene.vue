@@ -58,10 +58,21 @@
       <!-- 城市越來越多：三欄排整齊（只放城市名），太高就在面板裡捲 -->
       <div v-else-if="stationOpen" class="pixel-panel absolute bottom-3 left-1/2 z-10 max-h-[calc(100%-4.5rem)] w-[min(26rem,calc(100%-1rem))] -translate-x-1/2 overflow-y-auto px-2.5 pb-2.5 pt-3 text-center" @click.stop>
         <p class="!mb-2 !text-[11px] font-black">{{ lineEmoji }} {{ t.city.stationPrompt(city.station.name[locale]) }}</p>
+        <!-- 站多了：可以搜尋（中英文都行），上面一排是最近去過的 -->
+        <input v-if="otherCities.length > 9" v-model="stopQuery" type="search" class="pixel-field mb-2 h-9 w-full px-3 text-left text-xs" :placeholder="t.stopSearch.placeholder" autocomplete="off" enterkeyhint="search" />
+        <template v-if="recentCities.length">
+          <p class="!mb-1 text-left !text-[10px] font-black opacity-70">{{ t.stopSearch.recent }}</p>
+          <div class="mb-2 grid grid-cols-3 gap-1.5">
+            <button v-for="other in recentCities" :key="other.id" type="button" class="pixel-btn h-8 min-w-0 whitespace-nowrap px-1.5 text-[11px]" :title="other.stop[locale]" @click="emit('go', other.id)"><span class="block min-w-0 truncate">{{ other.emoji }} {{ shortStop(other) }}</span></button>
+          </div>
+        </template>
         <div class="grid grid-cols-3 gap-1.5">
-          <button v-if="city.country" type="button" class="pixel-btn pixel-btn--primary col-span-3 h-9 whitespace-nowrap px-3 text-xs" @click="emit('go', 'airport')">✈️ {{ t.city.flyHome }}</button>
-          <button v-else type="button" class="pixel-btn pixel-btn--primary col-span-3 h-9 whitespace-nowrap px-3 text-xs" @click="emit('leave')">🚉 {{ t.city.backToTaipei }}</button>
-          <button v-for="other in otherCities" :key="other.id" type="button" class="pixel-btn h-8 min-w-0 whitespace-nowrap px-1.5 text-[11px]" :title="other.stop[locale]" @click="emit('go', other.id)"><span class="block min-w-0 truncate">{{ other.emoji }} {{ shortStop(other) }}</span></button>
+          <template v-if="!stopQuery">
+            <button v-if="city.country" type="button" class="pixel-btn pixel-btn--primary col-span-3 h-9 whitespace-nowrap px-3 text-xs" @click="emit('go', 'airport')">✈️ {{ t.city.flyHome }}</button>
+            <button v-else type="button" class="pixel-btn pixel-btn--primary col-span-3 h-9 whitespace-nowrap px-3 text-xs" @click="emit('leave')">🚉 {{ t.city.backToTaipei }}</button>
+          </template>
+          <button v-for="other in shownCities" :key="other.id" type="button" class="pixel-btn h-8 min-w-0 whitespace-nowrap px-1.5 text-[11px]" :title="other.stop[locale]" @click="emit('go', other.id)"><span class="block min-w-0 truncate">{{ other.emoji }} {{ shortStop(other) }}</span></button>
+          <p v-if="stopQuery && !shownCities.length" class="col-span-3 !mb-0 py-1 text-xs opacity-70">{{ t.stopSearch.none }}</p>
         </div>
       </div>
 
@@ -154,6 +165,22 @@ const lineEmoji = city.line === 'red' || city.line === 'metro' ? '🚇' : city.l
 const shortStop = (c: CityMeta) => c.stop[locale.value].replace(/（.*）$| \(.*\)$/, '');
 // 車站只列同一國的城市（台灣的高鐵、台鐵；日本的 JR）
 const otherCities = computed<CityMeta[]>(() => (CITY_ORDER as readonly CityId[]).filter((id) => id !== city.id && CITY_META[id].country === city.country).map((id) => CITY_META[id]));
+// 車站面板的搜尋（中英文的站名、地圖名都比對）、最近去過的（旅行護照的章，照最後一次來的時間）
+const stopQuery = ref('');
+const norm = (s: string) => s.toLowerCase().replace(/\s+/g, '');
+const shownCities = computed<CityMeta[]>(() => {
+  const q = norm(stopQuery.value);
+  if (!q) return otherCities.value;
+  return otherCities.value.filter((c) => [c.stop['zh-TW'], c.stop['en-US'], c.title['zh-TW'], c.title['en-US'], c.id].some((s) => norm(s).includes(q)));
+});
+const recentCities = computed<CityMeta[]>(() => {
+  if (stopQuery.value || otherCities.value.length <= 9) return [];
+  const stamps = prefs.value.stamps;
+  return otherCities.value
+    .filter((c) => stamps[c.id])
+    .sort((a, b) => (stamps[b.id]?.last ?? 0) - (stamps[a.id]?.last ?? 0))
+    .slice(0, 3);
+});
 // 機場出境口能飛去的國外城市：兩個城市以上的國家一組（日本、美國），只有一個城市的國家併成「其他國家」，按鈕上放國旗
 const flightGroups = computed(() => {
   const byCountry = COUNTRIES.map((country) => ({ country, cities: (CITY_ORDER as readonly CityId[]).map((id) => CITY_META[id]).filter((c) => c.country === country) }));
@@ -211,6 +238,9 @@ const isTouch = ref(false);
 const shopAt = ref<number | null>(null);
 const fortuneOpen = ref(false);
 const stationOpen = ref(false);
+watch(stationOpen, (open) => {
+  if (!open) stopQuery.value = '';
+});
 const gateOpen = ref(false);
 const pierOpen = ref(false);
 const info = ref<CityInfo | null>(null);

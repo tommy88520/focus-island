@@ -17,6 +17,29 @@ function isPlacement(v: unknown): v is GardenPlacement {
   return !!p && typeof p.id === 'string' && Number.isInteger(p.x) && Number.isInteger(p.y);
 }
 
+// 旅行護照的一個章：第一次到的時間、最後一次來的時間（毫秒）、在那裡專注的分鐘數
+export interface Stamp {
+  at: number;
+  last: number;
+  min: number;
+}
+
+function isStamp(v: unknown): v is Stamp {
+  const s = v as Stamp | null;
+  return !!s && Number.isFinite(s.at) && Number.isFinite(s.last) && Number.isInteger(s.min) && s.min >= 0;
+}
+
+// 兩份護照合起來（雲端同步用）：最早的第一次、最晚的最後一次、分鐘數取大的
+export function mergeStamps(a: Record<string, Stamp> = {}, b: Record<string, Stamp> = {}): Record<string, Stamp> {
+  const out: Record<string, Stamp> = { ...a };
+  for (const [id, s] of Object.entries(b ?? {})) {
+    if (!isStamp(s)) continue;
+    const o = out[id];
+    out[id] = o ? { at: Math.min(o.at, s.at), last: Math.max(o.last, s.last), min: Math.max(o.min, s.min) } : s;
+  }
+  return out;
+}
+
 // 外觀四個欄位（家裡衣櫃的草稿用）
 export type Look = Pick<PlayerPrefs, 'hair' | 'shirt' | 'body' | 'acc'>;
 
@@ -55,6 +78,8 @@ export interface PlayerPrefs {
   coins: number;
   // 2026-10-16 起基礎專注幣改成 300：舊的人第一次載入時補到 300（補過就記著，之後花掉不會再補）
   coinFloor300: boolean;
+  // 旅行護照：去過的地圖（scene id）→ 章
+  stamps: Record<string, Stamp>;
 }
 
 const COIN_FLOOR = 300;
@@ -64,7 +89,7 @@ export function applyCoinFloor(p: PlayerPrefs): PlayerPrefs {
   return p.coinFloor300 ? p : { ...p, coins: Math.max(p.coins, COIN_FLOOR), coinFloor300: true };
 }
 
-const DEFAULTS: PlayerPrefs = { dailyGoalHours: 6, hair: 0, shirt: 0, body: 0, acc: 0, ownedAcc: [], whispersOff: false, blocked: [], watchInvitesOff: false, carLivery: 0, garden: [], homeVisited: false, villaGarden: false, doNotDisturb: false, groupFocus: false, notifications: false, sceneClock: true, coins: COIN_FLOOR, coinFloor300: true };
+const DEFAULTS: PlayerPrefs = { dailyGoalHours: 6, hair: 0, shirt: 0, body: 0, acc: 0, ownedAcc: [], whispersOff: false, blocked: [], watchInvitesOff: false, carLivery: 0, garden: [], homeVisited: false, villaGarden: false, doNotDisturb: false, groupFocus: false, notifications: false, sceneClock: true, coins: COIN_FLOOR, coinFloor300: true, stamps: {} };
 
 function load(): PlayerPrefs {
   try {
@@ -90,6 +115,7 @@ function load(): PlayerPrefs {
       sceneClock: parsed.sceneClock !== false,
       coins: Number.isInteger(parsed.coins) && (parsed.coins as number) >= 0 ? (parsed.coins as number) : DEFAULTS.coins,
       coinFloor300: parsed.coinFloor300 === true,
+      stamps: parsed.stamps && typeof parsed.stamps === 'object' ? Object.fromEntries(Object.entries(parsed.stamps).filter(([id, s]) => /^[a-z0-9]{1,20}$/.test(id) && isStamp(s)).slice(0, 200)) : {},
     };
   } catch {
     return { ...DEFAULTS };
