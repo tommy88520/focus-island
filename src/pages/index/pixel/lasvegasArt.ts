@@ -1133,7 +1133,7 @@ export const LASVEGAS: CityDef = {
     x: stationX,
     y: LV.station.line + 0.7,
     name: { 'zh-TW': 'Monorail 往機場', 'en-US': 'Monorail to Airport' },
-    arrive: { x: stationX - 3, y: LV.station.line + 1 },
+    arrive: { x: stationX + 2.2, y: LV.station.line + 1 },
   },
   background: '#e6dcc8',
   soundscape: 'city',

@@ -17,7 +17,7 @@
               class="pixel-btn h-7 min-w-0 shrink whitespace-nowrap px-2 text-[11px]"
               @click="leaveScene"
             >
-              {{ visitHome && !visitFromMapScene ? `🏠 ${t.friends.backHome}` : visitHome ? `🗺️ ${t.home.backToMap}` : sceneLocation === 'home' ? `🗺️ ${t.home.backToMap}` : `🚇 ${t.indexPage.backToLibrary}` }}
+              {{ visitHome && !visitFromMapScene ? `🏠 ${t.friends.backHome}` : visitHome ? `🗺️ ${t.home.backToMap}` : sceneLocation === 'home' ? `🗺️ ${t.home.backToMap}` : cityScene && CITY_META[cityScene].country ? `✈️ ${t.indexPage.flyBackToLibrary}` : `🚇 ${t.indexPage.backToLibrary}` }}
             </button>
             <!-- 樓層、分區收成一顆，點開才有分頁，地圖才大（電腦、手機都一樣） -->
             <button

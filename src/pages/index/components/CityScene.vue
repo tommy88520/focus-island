@@ -98,7 +98,7 @@
       <div
         v-if="isTouch"
         ref="stickRef"
-        class="pixel-panel absolute bottom-8 left-8 h-24 w-24 !rounded-full opacity-80"
+        class="pixel-panel absolute bottom-8 left-8 h-24 w-24 !rounded-full stick-pad"
         style="touch-action: none"
         @touchstart.prevent
         @touchmove.prevent
@@ -661,7 +661,7 @@ function render(seconds: number): void {
   const d: DrawCtx = { seconds, night: isNight() };
 
   const items: { y: number; draw: () => void }[] = [];
-  for (const p of city.props) items.push({ y: p.y, draw: () => p.draw(c, d) });
+  for (const p of city.props) items.push({ y: p.sortY ? p.sortY(d) : p.y, draw: () => p.draw(c, d) });
   SEATS.forEach((spot, i) => items.push({ y: spot.y, draw: () => drawSeated(c, i, d) }));
   for (const w of WALKERS) {
     const p = walkerPos(w, seconds);
@@ -716,15 +716,27 @@ function render(seconds: number): void {
     const p = screen(l.x, l.y);
     pill(ctx, l.text[locale.value], p.x, p.y, l.color);
   }
-  const sp = screen(city.station.x, city.station.y - 1.2);
-  pill(ctx, `${lineEmoji} ${city.station.name[locale.value]}`, sp.x, sp.y, '#fbbf24');
+  // 站到車站／出境口／碼頭旁邊時，那幾個名牌往上讓開，才不會跟「我」的名牌疊在一起
+  const mp = seatedIndex === null ? screen(me.x, me.y - 1) : null;
+  const dodgeMe = (p: { x: number; y: number }, text: string) => {
+    if (!mp) return p;
+    ctx!.font = '700 12px system-ui, -apple-system, "PingFang TC", sans-serif';
+    const w = pillTextWidth(ctx!, text) + 14;
+    const meW = pillTextWidth(ctx!, t.value.common.meLabel) + 14;
+    return Math.abs(p.x - mp.x) < (w + meW) / 2 + 2 && Math.abs(p.y - mp.y) < 22 ? { x: p.x, y: mp.y - 23 } : p;
+  };
+  const stationText = `${lineEmoji} ${city.station.name[locale.value]}`;
+  const sp = dodgeMe(screen(city.station.x, city.station.y - 1.2), stationText);
+  pill(ctx, stationText, sp.x, sp.y, '#fbbf24');
   if (city.gate) {
-    const gp = screen(city.gate.x, city.gate.y - 1.2);
-    pill(ctx, `✈️ ${city.gate.name[locale.value]}`, gp.x, gp.y, '#7dd3fc');
+    const gateText = `✈️ ${city.gate.name[locale.value]}`;
+    const gp = dodgeMe(screen(city.gate.x, city.gate.y - 1.2), gateText);
+    pill(ctx, gateText, gp.x, gp.y, '#7dd3fc');
   }
   if (city.pier) {
-    const pp = screen(city.pier.x, city.pier.y - 1.2);
-    pill(ctx, `🛳️ ${city.pier.name[locale.value]}`, pp.x, pp.y, '#7dd3fc');
+    const pierText = `🛳️ ${city.pier.name[locale.value]}`;
+    const pp = dodgeMe(screen(city.pier.x, city.pier.y - 1.2), pierText);
+    pill(ctx, pierText, pp.x, pp.y, '#7dd3fc');
   }
   if (city.fortune) {
     const fp = screen(city.fortune.label.x, city.fortune.label.y);
@@ -735,10 +747,7 @@ function render(seconds: number): void {
     const p = screen(at.x, at.y);
     pill(ctx!, `🛍️ ${s.name[locale.value]}`, p.x, p.y, '#94a3b8');
   });
-  if (seatedIndex === null) {
-    const mp = screen(me.x, me.y - 1);
-    pill(ctx, t.value.common.meLabel, mp.x, mp.y, '#fbbf24');
-  }
+  if (mp) pill(ctx, t.value.common.meLabel, mp.x, mp.y, '#fbbf24');
   for (const other of shownRemotes) {
     const op = screen(other.x, other.y - 1);
     pill(ctx, remoteLabel(other), op.x, op.y, '#2dd4bf');

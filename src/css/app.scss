@@ -148,3 +148,13 @@ html {
     bottom: auto;
   }
 }
+
+// 手機的移動搖桿：平常淡一點（底下的車站名牌、名牌看得到），按住時才變清楚
+.stick-pad {
+  opacity: 0.5;
+  transition: opacity 0.15s ease;
+}
+.stick-pad:active,
+.stick-pad:focus-within {
+  opacity: 0.9;
+}

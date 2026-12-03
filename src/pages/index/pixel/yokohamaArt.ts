@@ -1465,7 +1465,7 @@ const solid: Rect[] = [
   r(0, YH.sea, YH.brick.no2.x1, YH.brick.line),
   r(YH.brick.no1.x0, YH.sea, YH.brick.no1.x1, YH.brick.line),
   r(YH.fountain.x - 1.7, YH.fountain.y - 0.95, YH.fountain.x + 1.7, YH.fountain.y + 0.2),
-  ...SEA_BENCHES.map((x) => r(x - 1.3, SEA_BENCH_Y - 0.3, x + 1.3, SEA_BENCH_Y + 0.05)),
+  ...SEA_BENCHES.map((x) => r(x - 1.3, SEA_BENCH_Y - 0.3, x + 1.3, SEA_BENCH_Y - 0.05)),
   r(BRICK_BENCH - 1.3, BRICK_BENCH_Y - 0.75, BRICK_BENCH + 1.3, BRICK_BENCH_Y - 0.45),
   r(BRICK_CART.x - 1.25, BRICK_CART.y - 0.8, BRICK_CART.x + 1.25, BRICK_CART.y - 0.05),
   ...BRICK_POLES.map((x) => r(x - 0.1, 25.35, x + 0.2, 25.65)),

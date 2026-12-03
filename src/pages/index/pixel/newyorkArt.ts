@@ -614,12 +614,13 @@ interface Tower {
   store?: 'theater' | 'pizza' | 'deli' | 'glass';
 }
 const sc = (x: number, y: number, w: number, h: number, seed: number): Screen => ({ x, y, w, h, seed });
+// 北邊一排塔樓的高度：頂端不能高過公園道路（馬車在 y 14.55 走），不然馬車會被擋住
 const TOWERS: Tower[] = [
-  { key: 'a', x0: 0, x1: 9, base: NY.north, h: 170, wall: '#5c6170', screens: [sc(10, 14, 124, 46, 3), sc(10, 66, 60, 30, 8)], store: 'glass' },
+  { key: 'a', x0: 0, x1: 9, base: NY.north, h: 162, wall: '#5c6170', screens: [sc(10, 14, 124, 46, 3), sc(10, 66, 60, 30, 8)], store: 'glass' },
   { key: 'b', x0: 12, x1: 24, base: NY.north, h: 152, wall: '#7a6e64', screens: [sc(14, 16, 164, 56, 1), sc(8, 82, 70, 32, 5), sc(114, 82, 70, 32, 2)], store: 'theater' },
-  { key: 'one', x0: 24, x1: 32, base: NY.north, h: 178, wall: '#4a4c56', screens: [sc(10, 22, 108, 42, 6), sc(10, 68, 108, 32, 0), sc(10, 118, 108, 30, 7)], ticker: { x: 6, y: 104, w: 116, h: 10 }, store: 'glass' },
+  { key: 'one', x0: 24, x1: 32, base: NY.north, h: 166, wall: '#4a4c56', screens: [sc(10, 22, 108, 42, 6), sc(10, 68, 108, 32, 0), sc(10, 117, 108, 24, 7)], ticker: { x: 6, y: 104, w: 116, h: 10 }, store: 'glass' },
   { key: 'c', x0: 32, x1: 44, base: NY.north, h: 152, wall: '#666e7c', screens: [sc(10, 14, 148, 52, 4), sc(166, 10, 18, 104, 9), sc(10, 74, 148, 34, 6)], store: 'theater' },
-  { key: 'd', x0: 47, x1: 56, base: NY.north, h: 170, wall: '#6e6258', screens: [sc(10, 14, 124, 46, 7), sc(74, 66, 60, 30, 2)], store: 'glass' },
+  { key: 'd', x0: 47, x1: 56, base: NY.north, h: 162, wall: '#6e6258', screens: [sc(10, 14, 124, 46, 7), sc(74, 66, 60, 30, 2)], store: 'glass' },
   { key: 'w', x0: 0, x1: NY.flank.w, base: NY.flank.line, h: 150, wall: '#585d6a', screens: [sc(10, 10, 116, 50, 5), sc(10, 66, 116, 30, 1)], ticker: { x: 4, y: 100, w: 128, h: 9 }, store: 'pizza' },
   { key: 'e', x0: NY.W - NY.flank.w, x1: NY.W, base: NY.flank.line, h: 150, wall: '#6a5c56', screens: [sc(10, 10, 116, 50, 0), sc(10, 66, 116, 30, 8)], ticker: { x: 4, y: 100, w: 128, h: 9 }, store: 'deli' },
 ];

@@ -1004,6 +1004,7 @@ const props: CityProp[] = [
   ...POND_BENCHES.map((x): CityProp => ({ y: POND_BENCH_Y - 0.01, draw: (c) => drawStoneBench(c, x, POND_BENCH_Y, 2.6) })),
   ...DEER.map((def, i): CityProp => ({
     y: def.y + 0.3,
+    sortY: (d) => deerAt(i, def, d.seconds).y + 0.3,
     draw: (c, d) => {
       const st = deerAt(i, def, d.seconds);
       drawDeer(c, st.x, st.y, st.face, def.kind, st.step, st.moving, st.dip);

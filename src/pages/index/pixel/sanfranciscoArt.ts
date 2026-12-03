@@ -1380,7 +1380,7 @@ const solid: Rect[] = [
   r(SF.helm - 0.4, SF.row - 0.8, SF.helm + 0.4, SF.row - 0.35),
   r(SF.bart.x0, SF.row - 1.6, SF.bart.x1, SF.row - 0.05),
   // 長椅
-  ...BENCHES.map((b) => r(b.x - 1.3, b.y - 0.35, b.x + 1.3, b.y + 0.15)),
+  ...BENCHES.map((b) => r(b.x - 1.3, b.y - 0.35, b.x + 1.3, b.y - 0.05)),
   // 九曲花街兩邊的房子、阿拉莫廣場後面的遠景（Painted Ladies）
   r(SF.westHouses.x0, SF.walk, SF.westHouses.x1, SF.lombard.y1),
   r(SF.eastHouses.x0, SF.walk, SF.eastHouses.x1, SF.lombard.y1),

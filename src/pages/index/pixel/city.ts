@@ -36,6 +36,8 @@ export interface DrawCtx {
 export interface CityProp {
   y: number;
   draw: (c: CanvasRenderingContext2D, d: DrawCtx) => void;
+  // 會上下走動的東西（例如奈良的鹿）：每一幀照現在的位置排前後，不給就用 y
+  sortY?: (d: DrawCtx) => number;
 }
 
 export interface CitySeat {

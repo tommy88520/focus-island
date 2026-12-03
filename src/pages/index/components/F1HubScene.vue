@@ -26,7 +26,7 @@
       <div
         v-if="isTouch"
         ref="stickRef"
-        class="pixel-panel absolute bottom-8 left-8 h-24 w-24 !rounded-full opacity-80"
+        class="pixel-panel absolute bottom-8 left-8 h-24 w-24 !rounded-full stick-pad"
         style="touch-action: none"
         @touchstart.prevent
         @touchmove.prevent

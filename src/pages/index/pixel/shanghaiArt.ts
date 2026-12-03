@@ -1247,7 +1247,7 @@ const props: CityProp[] = [
 const r = (x0: number, y0: number, x1: number, y1: number): Rect => ({ x0, y0, x1, y1 });
 const solid: Rect[] = [
   r(0, 0, SH.W, SH.wall),
-  ...BUND_BENCHES.map((x) => r(x - 1.35, BUND_BENCH_Y - 0.45, x + 1.35, BUND_BENCH_Y + 0.1)),
+  ...BUND_BENCHES.map((x) => r(x - 1.35, BUND_BENCH_Y - 0.45, x + 1.35, BUND_BENCH_Y - 0.05)),
   ...BUND.map((b) => r(b.x0, SH.road.y1, b.x1, SH.bundLine)),
   r(SH.station.x0, SH.road.y1, SH.station.x1, SH.station.line),
   r(0, SH.walk, SH.temple.x1, SH.yuLine),
