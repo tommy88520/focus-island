@@ -18,7 +18,7 @@
 - 只寫你自己的 `pixel/<id>.ts`（新檔）和 `pixel/<id>Art.ts`（覆蓋 stub）。
 - **不要改任何其他檔案**（city.ts、cities.ts、cityItems.ts、CityScene.vue、pixelWorld.ts…都不行）——其他助手同時在改別的城市。需要共用的畫法就從別的 Art 檔 import（不要改它們），或在自己的檔案裡寫一份。
 - `cached()` 的 key 一定要用你城市專屬的前綴（例如奈良 `nr-`），免得跟別的城市撞。
-- 匯出的常數名稱和 `id`、`country`、`line`、`emoji` 跟 stub 裡的一樣（cities.ts 已經 import 它）。
+- 匯出的常數名稱和 `id`、`country`、`line`、`emoji`、`title`、`stop`、`soundscape`、有沒有 `pier` 跟 stub 和 `cityMeta.ts` 的目錄一樣（cities.ts 已經會載入它；開發模式載入時不一樣會在 console 報錯）。
 
 ## 硬規則
 - **座位剛好 12 個**（`seats` 陣列順序 = 座位編號，你的編號範圍寫在任務裡）。座位是這張地圖的重點：這是線上自習室，每張地圖都是「另一個可以坐下來專注的地方」。座位要放在好看、有氣氛的地方（看風景的長椅、店裡的桌子、屋台的吧台…），坐下去的人不能被建築擋住、也不能卡在擋路的格子裡。
