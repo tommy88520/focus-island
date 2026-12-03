@@ -227,6 +227,12 @@ function drawSideWalls(c: CanvasRenderingContext2D): void {
     }
   }
 }
+// 南牆上的探照燈（牆左邊算起的 px）：避開大門的牌子
+const FLOOD_XS = Array.from({ length: 7 }, (_, k) => 40 + k * 128).filter((x) => {
+  const gx0 = (PR.gate.x0 - WL.x0) * T - 16;
+  const gx1 = (PR.gate.x1 - WL.x0) * T + 16;
+  return x < gx0 || x > gx1;
+});
 // 南牆（整面）＋大門
 function southWallSprite(night: boolean): HTMLCanvasElement {
   const w = Math.round((WL.x1 - WL.x0) * T);
@@ -265,7 +271,7 @@ function southWallSprite(night: boolean): HTMLCanvasElement {
     px(c, '#f2f0ea', dx - 4, top + 10, 30, 7);
     text(c, '接見入口', dx + 11, top + 13.5, '#1e3a64', `800 4px ${FONT_TC}`);
     // 牆上的探照燈座
-    for (let x = 40; x < w - 20; x += 128) {
+    for (const x of FLOOD_XS) {
       px(c, '#5a5e64', x, top + 2, 2, 6);
       px(c, night ? '#fffbe6' : '#d8d4ca', x - 3, top, 8, 4);
     }
@@ -1001,7 +1007,7 @@ const solid: Rect[] = [
 
 const lights: CityDef['lights'] = [
   // 牆上的探照燈、崗哨
-  ...Array.from({ length: 7 }, (_, k) => ({ x: WL.x0 * T + 40 + k * 128, y: WL.south * T - WL.h + 4, r: 46, color: 'rgba(255, 252, 230, 0.5)' })),
+  ...FLOOD_XS.map((x) => ({ x: WL.x0 * T + x, y: WL.south * T - WL.h + 4, r: 46, color: 'rgba(255, 252, 230, 0.5)' })),
   ...TOWERS.map(([x, y]) => ({ x: x * T, y: y * T - TOWER_H + 8, r: 26, color: 'rgba(255, 240, 200, 0.55)' })),
   // 舍房、圖書室的窗
   { x: ((PR.cellA.x0 + PR.cellA.x1) / 2) * T, y: PR.cellA.line * T - 30, r: 60, color: 'rgba(255, 220, 150, 0.25)' },
@@ -1010,7 +1016,7 @@ const lights: CityDef['lights'] = [
   // 工場的日光燈
   ...[31, 36, 41, 46, 50].map((x) => ({ x: x * T, y: 16.5 * T, r: 52, color: 'rgba(235, 245, 255, 0.4)' })),
   // 大門、警衛亭、展售中心、試吃座、湯圓攤
-  { x: ((PR.gate.x0 + PR.gate.x1) / 2) * T, y: WL.south * T - 24, r: 56, color: 'rgba(255, 245, 220, 0.5)' },
+  { x: ((PR.gate.x0 + PR.gate.x1) / 2) * T, y: WL.south * T + 10, r: 56, color: 'rgba(255, 245, 220, 0.4)' },
   { x: ((PR.booth.x0 + PR.booth.x1) / 2) * T, y: PR.booth.line * T - 20, r: 30, color: 'rgba(255, 233, 168, 0.5)' },
   ...[0.25, 0.75].map((k) => ({ x: (PR.store.x0 + (PR.store.x1 - PR.store.x0) * k) * T, y: PR.store.line * T - 14, r: 56, color: 'rgba(255, 225, 170, 0.5)' })),
   ...PR.tables.map((x) => ({ x: x * T, y: (PR.tableY - 2) * T, r: 26, color: 'rgba(255, 220, 150, 0.5)' })),
