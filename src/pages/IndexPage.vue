@@ -68,7 +68,7 @@
           <Teleport to="body" :disabled="!sceneFullscreen">
           <div ref="sceneShellRef" class="scene-shell" :class="{ 'scene-shell--fs': sceneFullscreen }">
           <div ref="sceneRotorRef" class="scene-rotor" :class="{ 'scene-rotor--rotated': sceneRotated, 'scene-rotor--bar-gap': sceneNeedsBarGap }">
-          <SceneTransition v-if="useCanvasScene" :loading="isLoading" />
+          <SceneTransition v-if="useCanvasScene" :loading="isLoading || cityLoading" />
           <button
             v-if="useCanvasScene"
             type="button"
@@ -181,10 +181,10 @@
             @end-focus="endFocusToLeave"
           />
           <CityScene
-            v-else-if="useCanvasScene && cityScene"
+            v-else-if="useCanvasScene && cityScene && cityDef && cityDef.id === cityScene"
             :key="cityScene"
             ref="citySceneRef"
-            :city="CITIES[cityScene]"
+            :city="cityDef"
             :seats="currentSeats.slice(citySeatStart(cityScene), citySeatStart(cityScene) + CITY_SEAT_COUNT)"
             :selected-seat-id="selectedSeatId"
             :disabled="store.isRunning"
@@ -197,6 +197,10 @@
             @go="sceneLocation = $event"
             @end-focus="endFocusToLeave"
           />
+          <!-- 城市地圖還在下載（過場蓋著）或下載失敗（重試鈕） -->
+          <div v-else-if="useCanvasScene && cityScene" class="!flex h-full min-h-[320px] w-full items-center justify-center">
+            <button v-if="cityLoadFailed" type="button" class="pixel-btn h-11 px-4 !text-sm" @click="fetchCity(cityScene)">{{ t.city.loadFailed }}</button>
+          </div>
           <ShilinScene
             v-else-if="useCanvasScene && sceneLocation === 'shilin'"
             ref="shilinSceneRef"
@@ -372,7 +376,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, watch, onMounted, onUnmounted } from 'vue';
+import { ref, shallowRef, computed, watch, onMounted, onUnmounted } from 'vue';
 import { onBeforeRouteLeave } from 'vue-router';
 import { usePomodoroStore } from 'src/stores/pomodoro';
 import { useQuasar } from 'quasar';
@@ -400,8 +404,9 @@ import F1Scene from 'src/pages/index/components/F1Scene.vue';
 import F1HubScene from 'src/pages/index/components/F1HubScene.vue';
 import MiaokouScene from 'src/pages/index/components/MiaokouScene.vue';
 import CityScene from 'src/pages/index/components/CityScene.vue';
-import { CITIES } from 'src/pages/index/pixel/cities';
-import { CITY_ORDER, CITY_SEAT_COUNT, isCityId, type CityId } from 'src/pages/index/pixel/city';
+import { CITY_META } from 'src/pages/index/pixel/cityMeta';
+import { loadCity, loadedCity } from 'src/pages/index/pixel/cities';
+import { CITY_ORDER, CITY_SEAT_COUNT, isCityId, type CityDef, type CityId } from 'src/pages/index/pixel/city';
 import ShilinScene from 'src/pages/index/components/ShilinScene.vue';
 import ZooScene from 'src/pages/index/components/ZooScene.vue';
 import GrandPrixScene from 'src/pages/index/components/GrandPrixScene.vue';
@@ -1032,6 +1037,32 @@ const gpScene = computed<GpSceneId | null>(() => (GP_ORDER as string[]).includes
 const racingScene = computed(() => sceneLocation.value === 'f1hub' || sceneLocation.value === 'f1' || gpScene.value !== null);
 // 現在在哪個城市的指標地圖，不在就是 null
 const cityScene = computed<CityId | null>(() => (isCityId(sceneLocation.value) ? sceneLocation.value : null));
+// 城市地圖要去的時候才下載（過場動畫播的時候就在載，還沒好過場會多停一下）；下載失敗顯示重試鈕
+const cityDef = shallowRef<CityDef | null>(null);
+const cityLoadFailed = ref(false);
+const cityLoading = computed(() => cityScene.value !== null && cityDef.value?.id !== cityScene.value && !cityLoadFailed.value);
+function fetchCity(id: CityId): void {
+  cityLoadFailed.value = false;
+  const hit = loadedCity(id);
+  if (hit) {
+    cityDef.value = hit;
+    return;
+  }
+  loadCity(id)
+    .then((def) => {
+      if (cityScene.value === id) cityDef.value = def;
+    })
+    .catch(() => {
+      if (cityScene.value === id) cityLoadFailed.value = true;
+    });
+}
+watch(
+  cityScene,
+  (id) => {
+    if (id) fetchCity(id);
+  },
+  { immediate: true },
+);
 function gpSeatStart(id: GpSceneId): number {
   return GP_SEAT_START + GP_ORDER.indexOf(id) * GP_SEAT_COUNT;
 }
@@ -1122,20 +1153,20 @@ watch(sceneLocation, (to, from) => {
     shilin: t.value.shilin.title,
     zoo: t.value.zoo.title,
     library: librarySocket.currentZone.value?.name ?? '',
-    ...Object.fromEntries(CITY_ORDER.map((id) => [id, CITIES[id].title[locale.value]])),
+    ...Object.fromEntries(CITY_ORDER.map((id) => [id, CITY_META[id].title[locale.value]])),
     ...Object.fromEntries(GP_ORDER.map((id) => [id, CIRCUITS[id].title[locale.value]])),
   };
   const f1Line = to === 'f1' || to === 'f1hub' || (GP_ORDER as string[]).includes(to);
-  const city = isCityId(to) ? CITIES[to] : isCityId(from) ? CITIES[from] : null;
+  const city = isCityId(to) ? CITY_META[to] : isCityId(from) ? CITY_META[from] : null;
   const cityLine = city ? ({ hsr: 'hsr', red: 'red', tra: 'blue', airport: 'purple', jr: 'jr', metro: 'green', flight: 'green' } as const)[city.line ?? 'hsr'] : null;
   // 搭飛機：換國家（台灣 ↔ 國外都經過桃園機場），或國內線（沖繩、美國城市之間）
-  const countryOf = (id: string) => (isCityId(id) ? (CITIES[id].country ?? 'tw') : 'tw');
+  const countryOf = (id: string) => (isCityId(id) ? (CITY_META[id].country ?? 'tw') : 'tw');
   // 搭船：兩張都有碼頭（基隆港郵輪 ↔ 離島）
-  if (isCityId(to) && isCityId(from) && CITIES[to].pier && CITIES[from].pier) {
+  if (isCityId(to) && isCityId(from) && CITY_META[to].pier && CITY_META[from].pier) {
     playTransition('ship', names[to] ?? '');
     return;
   }
-  const domesticFlight = isCityId(to) && isCityId(from) && (CITIES[to].line === 'flight' || CITIES[from].line === 'flight');
+  const domesticFlight = isCityId(to) && isCityId(from) && (CITY_META[to].line === 'flight' || CITY_META[from].line === 'flight');
   if (countryOf(to) !== countryOf(from) || domesticFlight) {
     playTransition('flight', names[to] ?? '');
     return;
@@ -1156,7 +1187,7 @@ watch(
     // 從 F1 回來時場景會重建，它只在區域跟預設不同時才回報，所以先歸零
     if (location === 'library' && previousLocation !== 'library') sceneArea.value = 'library';
     const racing = location === 'f1' || (GP_ORDER as string[]).includes(location);
-    audio.setSoundscape(!canvas || location === 'park' || location === 'beitou' || location === 'home' || location === 'f1hub' ? null : racing ? 'f1' : location === 'miaokou' || location === 'shilin' ? 'market' : location === 'zoo' ? 'zoo' : isCityId(location) ? CITIES[location].soundscape : SOUNDSCAPES[sceneArea.value]);
+    audio.setSoundscape(!canvas || location === 'park' || location === 'beitou' || location === 'home' || location === 'f1hub' ? null : racing ? 'f1' : location === 'miaokou' || location === 'shilin' ? 'market' : location === 'zoo' ? 'zoo' : isCityId(location) ? CITY_META[location].soundscape : SOUNDSCAPES[sceneArea.value]);
   },
 );
 // 開始專注就回到圖書館的位子上

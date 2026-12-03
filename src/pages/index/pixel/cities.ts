@@ -1,94 +1,87 @@
-// 各城市指標地圖的註冊表（CityScene 用）：新增城市要
+// 各城市指標地圖的註冊表（CityScene 用）：地圖的程式很大，要去的時候才載入（loadCity），首頁只載 cityMeta.ts 的目錄。
+// 新增城市要
 // 1. 在 city.ts 的 CITY_ORDER 最後面加 id（座位接在最後面，後端 seatsPerZone 加 CITY_SEAT_COUNT、allowedScenes 加 id）
-// 2. 寫一份資料（座位、店家）＋美術，匯出 CityDef，加到下面
+// 2. 寫一份資料（座位、店家）＋美術，匯出 CityDef，加到下面的 LOADERS，cityMeta.ts 也加一筆目錄
 // 3. 新的小吃 id 加進 cityItems.ts、pixelWorld 的 ShopItemId、後端 allowedShopItems
 import type { CityDef, CityId } from './city';
-import { TAINAN } from './tainanArt';
-import { TAICHUNG } from './taichungArt';
-import { KAOHSIUNG } from './kaohsiungArt';
-import { TAMSUI } from './tamsuiArt';
-import { SUNMOON } from './sunmoonArt';
-import { HUALIEN } from './hualienArt';
-import { KEELUNG } from './keelungArt';
-import { HSINCHU } from './hsinchuArt';
-import { CHIAYI } from './chiayiArt';
-import { YILAN } from './yilanArt';
-import { TAITUNG } from './taitungArt';
-import { KENTING } from './kentingArt';
-import { PENGHU } from './penghuArt';
-import { ALISHAN } from './alishanArt';
-import { AIRPORT } from './airportArt';
-import { KYOTO } from './kyotoArt';
-import { OSAKA } from './osakaArt';
-import { KOBE } from './kobeArt';
-import { TOKYO } from './tokyoArt';
-import { NARA } from './naraArt';
-import { SAPPORO } from './sapporoArt';
-import { HIROSHIMA } from './hiroshimaArt';
-import { FUKUOKA } from './fukuokaArt';
-import { OKINAWA } from './okinawaArt';
-import { SEOUL } from './seoulArt';
-import { BANGKOK } from './bangkokArt';
-import { SANFRANCISCO } from './sanfranciscoArt';
-import { LASVEGAS } from './lasvegasArt';
-import { LOSANGELES } from './losangelesArt';
-import { NEWYORK } from './newyorkArt';
-import { KUALALUMPUR } from './kualalumpurArt';
-import { SHANGHAI } from './shanghaiArt';
-import { KANAZAWA } from './kanazawaArt';
-import { YOKOHAMA } from './yokohamaArt';
-import { HAKODATE } from './hakodateArt';
-import { JIUFEN } from './jiufenArt';
-import { XIAOLIUQIU } from './xiaoliuqiuArt';
-import { GREENISLAND } from './greenislandArt';
-import { LUKANG } from './lukangArt';
-import { QINGJING } from './qingjingArt';
-import { AQUARIUM } from './aquariumArt';
-import { KEELUNGPORT } from './keelungportArt';
-import { KEELUNGPRISON } from './keelungprisonArt';
+import { CITY_META } from './cityMeta';
 
-export const CITIES: Record<CityId, CityDef> = {
-  tainan: TAINAN,
-  taichung: TAICHUNG,
-  kaohsiung: KAOHSIUNG,
-  tamsui: TAMSUI,
-  sunmoon: SUNMOON,
-  hualien: HUALIEN,
-  keelung: KEELUNG,
-  hsinchu: HSINCHU,
-  chiayi: CHIAYI,
-  yilan: YILAN,
-  taitung: TAITUNG,
-  kenting: KENTING,
-  penghu: PENGHU,
-  alishan: ALISHAN,
-  airport: AIRPORT,
-  kyoto: KYOTO,
-  osaka: OSAKA,
-  kobe: KOBE,
-  tokyo: TOKYO,
-  nara: NARA,
-  sapporo: SAPPORO,
-  hiroshima: HIROSHIMA,
-  fukuoka: FUKUOKA,
-  okinawa: OKINAWA,
-  seoul: SEOUL,
-  bangkok: BANGKOK,
-  sanfrancisco: SANFRANCISCO,
-  lasvegas: LASVEGAS,
-  losangeles: LOSANGELES,
-  newyork: NEWYORK,
-  kualalumpur: KUALALUMPUR,
-  shanghai: SHANGHAI,
-  kanazawa: KANAZAWA,
-  yokohama: YOKOHAMA,
-  hakodate: HAKODATE,
-  jiufen: JIUFEN,
-  xiaoliuqiu: XIAOLIUQIU,
-  greenisland: GREENISLAND,
-  lukang: LUKANG,
-  qingjing: QINGJING,
-  aquarium: AQUARIUM,
-  keelungport: KEELUNGPORT,
-  keelungprison: KEELUNGPRISON,
+const LOADERS: Record<CityId, () => Promise<CityDef>> = {
+  tainan: () => import('./tainanArt').then((m) => m.TAINAN),
+  taichung: () => import('./taichungArt').then((m) => m.TAICHUNG),
+  kaohsiung: () => import('./kaohsiungArt').then((m) => m.KAOHSIUNG),
+  tamsui: () => import('./tamsuiArt').then((m) => m.TAMSUI),
+  sunmoon: () => import('./sunmoonArt').then((m) => m.SUNMOON),
+  hualien: () => import('./hualienArt').then((m) => m.HUALIEN),
+  keelung: () => import('./keelungArt').then((m) => m.KEELUNG),
+  hsinchu: () => import('./hsinchuArt').then((m) => m.HSINCHU),
+  chiayi: () => import('./chiayiArt').then((m) => m.CHIAYI),
+  yilan: () => import('./yilanArt').then((m) => m.YILAN),
+  taitung: () => import('./taitungArt').then((m) => m.TAITUNG),
+  kenting: () => import('./kentingArt').then((m) => m.KENTING),
+  penghu: () => import('./penghuArt').then((m) => m.PENGHU),
+  alishan: () => import('./alishanArt').then((m) => m.ALISHAN),
+  airport: () => import('./airportArt').then((m) => m.AIRPORT),
+  kyoto: () => import('./kyotoArt').then((m) => m.KYOTO),
+  osaka: () => import('./osakaArt').then((m) => m.OSAKA),
+  kobe: () => import('./kobeArt').then((m) => m.KOBE),
+  tokyo: () => import('./tokyoArt').then((m) => m.TOKYO),
+  nara: () => import('./naraArt').then((m) => m.NARA),
+  sapporo: () => import('./sapporoArt').then((m) => m.SAPPORO),
+  hiroshima: () => import('./hiroshimaArt').then((m) => m.HIROSHIMA),
+  fukuoka: () => import('./fukuokaArt').then((m) => m.FUKUOKA),
+  okinawa: () => import('./okinawaArt').then((m) => m.OKINAWA),
+  seoul: () => import('./seoulArt').then((m) => m.SEOUL),
+  bangkok: () => import('./bangkokArt').then((m) => m.BANGKOK),
+  sanfrancisco: () => import('./sanfranciscoArt').then((m) => m.SANFRANCISCO),
+  lasvegas: () => import('./lasvegasArt').then((m) => m.LASVEGAS),
+  losangeles: () => import('./losangelesArt').then((m) => m.LOSANGELES),
+  newyork: () => import('./newyorkArt').then((m) => m.NEWYORK),
+  kualalumpur: () => import('./kualalumpurArt').then((m) => m.KUALALUMPUR),
+  shanghai: () => import('./shanghaiArt').then((m) => m.SHANGHAI),
+  kanazawa: () => import('./kanazawaArt').then((m) => m.KANAZAWA),
+  yokohama: () => import('./yokohamaArt').then((m) => m.YOKOHAMA),
+  hakodate: () => import('./hakodateArt').then((m) => m.HAKODATE),
+  jiufen: () => import('./jiufenArt').then((m) => m.JIUFEN),
+  xiaoliuqiu: () => import('./xiaoliuqiuArt').then((m) => m.XIAOLIUQIU),
+  greenisland: () => import('./greenislandArt').then((m) => m.GREENISLAND),
+  lukang: () => import('./lukangArt').then((m) => m.LUKANG),
+  qingjing: () => import('./qingjingArt').then((m) => m.QINGJING),
+  aquarium: () => import('./aquariumArt').then((m) => m.AQUARIUM),
+  keelungport: () => import('./keelungportArt').then((m) => m.KEELUNGPORT),
+  keelungprison: () => import('./keelungprisonArt').then((m) => m.KEELUNGPRISON),
 };
+
+const loaded = new Map<CityId, CityDef>();
+const pending = new Map<CityId, Promise<CityDef>>();
+
+// 已經載入過的地圖（沒有就 undefined）
+export function loadedCity(id: CityId): CityDef | undefined {
+  return loaded.get(id);
+}
+
+// 載入一張地圖（同一張只會下載一次；失敗了下次再叫會重新下載）
+export function loadCity(id: CityId): Promise<CityDef> {
+  const hit = loaded.get(id);
+  if (hit) return Promise.resolve(hit);
+  const running = pending.get(id);
+  if (running) return running;
+  const job = LOADERS[id]()
+    .then((def) => {
+      loaded.set(id, def);
+      if (import.meta.env.DEV) checkMeta(def);
+      return def;
+    })
+    .finally(() => pending.delete(id));
+  pending.set(id, job);
+  return job;
+}
+
+// 開發模式：目錄（cityMeta.ts）跟地圖本身的值要一致
+function checkMeta(def: CityDef): void {
+  const meta = CITY_META[def.id];
+  const same = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+  const diffs: string[] = (['title', 'stop', 'emoji', 'soundscape', 'line', 'country'] as const).filter((k) => !same(meta[k], def[k]));
+  if (Boolean(meta.pier) !== Boolean(def.pier)) diffs.push('pier');
+  if (diffs.length) console.error(`[cityMeta] ${def.id} 跟地圖不一致：${diffs.join(', ')}`);
+}

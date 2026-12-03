@@ -126,7 +126,7 @@ import { pickSeatSpot } from 'src/pages/index/seatPick';
 import { SHOP_ITEM_EMOJI, type ShopItem, type ShopItemId } from 'src/pages/index/pixel/pixelWorld';
 import { drawRoadVehicle } from 'src/pages/index/pixel/miaokouArt';
 import type { CityDef, CityId, CityInfo, DrawCtx, Rect } from 'src/pages/index/pixel/city';
-import { CITIES } from 'src/pages/index/pixel/cities';
+import { CITY_META, type CityMeta } from 'src/pages/index/pixel/cityMeta';
 import { CITY_ORDER, COUNTRIES, COUNTRY_NAMES } from 'src/pages/index/pixel/city';
 
 const props = defineProps<{
@@ -151,13 +151,13 @@ const H = city.H;
 const SEATS = city.seats;
 const lineEmoji = city.line === 'red' || city.line === 'metro' ? '🚇' : city.line === 'tra' || city.line === 'jr' ? '🚆' : city.line === 'airport' ? '🚈' : city.line === 'flight' ? '✈️' : '🚄';
 // 城市間的面板只放城市名（括號裡的景點、轉乘說明在台北車站的路線圖上看得到），三欄才放得下
-const shortStop = (c: CityDef) => c.stop[locale.value].replace(/（.*）$| \(.*\)$/, '');
+const shortStop = (c: CityMeta) => c.stop[locale.value].replace(/（.*）$| \(.*\)$/, '');
 // 車站只列同一國的城市（台灣的高鐵、台鐵；日本的 JR）
-const otherCities = computed<CityDef[]>(() => (CITY_ORDER as readonly CityId[]).filter((id) => id !== city.id && CITIES[id].country === city.country).map((id) => CITIES[id]));
+const otherCities = computed<CityMeta[]>(() => (CITY_ORDER as readonly CityId[]).filter((id) => id !== city.id && CITY_META[id].country === city.country).map((id) => CITY_META[id]));
 // 機場出境口能飛去的國外城市：兩個城市以上的國家一組（日本、美國），只有一個城市的國家併成「其他國家」，按鈕上放國旗
 const flightGroups = computed(() => {
-  const byCountry = COUNTRIES.map((country) => ({ country, cities: (CITY_ORDER as readonly CityId[]).map((id) => CITIES[id]).filter((c) => c.country === country) }));
-  const groups: { key: string; title: string; dests: { city: CityDef; icon: string }[] }[] = byCountry
+  const byCountry = COUNTRIES.map((country) => ({ country, cities: (CITY_ORDER as readonly CityId[]).map((id) => CITY_META[id]).filter((c) => c.country === country) }));
+  const groups: { key: string; title: string; dests: { city: CityMeta; icon: string }[] }[] = byCountry
     .filter((g) => g.cities.length > 1)
     .map((g) => ({ key: g.country, title: `${COUNTRY_NAMES[g.country].flag} ${COUNTRY_NAMES[g.country][locale.value]}`, dests: g.cities.map((city) => ({ city, icon: city.emoji })) }));
   const singles = byCountry.filter((g) => g.cities.length === 1).flatMap((g) => g.cities.map((city) => ({ city, icon: COUNTRY_NAMES[g.country].flag })));
@@ -166,7 +166,7 @@ const flightGroups = computed(() => {
 });
 
 // 碼頭能去的地方：其他有碼頭的地圖
-const pierCities = computed<CityDef[]>(() => (CITY_ORDER as readonly CityId[]).filter((id) => id !== city.id && CITIES[id].pier).map((id) => CITIES[id]));
+const pierCities = computed<CityMeta[]>(() => (CITY_ORDER as readonly CityId[]).filter((id) => id !== city.id && CITY_META[id].pier).map((id) => CITY_META[id]));
 
 const inRect = (x: number, y: number, r: Rect) => x > r.x0 && x < r.x1 && y > r.y0 && y < r.y1;
 const blocked = (x: number, y: number) =>

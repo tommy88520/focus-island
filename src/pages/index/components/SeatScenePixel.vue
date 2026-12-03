@@ -284,7 +284,7 @@ import {
 import { paintFloorSeat, paintRattanChair } from 'src/pages/index/pixel/xinyiArt';
 import { XY } from 'src/pages/index/pixel/xinyi';
 import { CITY_ORDER, type CityId } from 'src/pages/index/pixel/city';
-import { CITIES } from 'src/pages/index/pixel/cities';
+import { CITY_META } from 'src/pages/index/pixel/cityMeta';
 import { useYouTubeTv } from 'src/pages/index/composables/useYouTubeTv';
 import { localPoint, sceneRotated } from 'src/pages/index/composables/sceneFullscreen';
 
@@ -505,7 +505,7 @@ const stopMain = (name: string) => name.replace(STOP_SUB, '');
 const stopSub = (name: string) => STOP_SUB.exec(name)?.[0] ?? '';
 // 城市地圖放在它真的會搭的那條線上（淡水在紅線、東部走台鐵、其他高鐵）
 function cityStops(line: 'hsr' | 'red' | 'tra' | 'airport') {
-  return CITY_ORDER.filter((id) => (CITIES[id].line ?? 'hsr') === line).map((id) => ({ key: id, name: CITIES[id].stop[locale.value], emoji: CITIES[id].emoji, here: false, go: () => goCity(id) }));
+  return CITY_ORDER.filter((id) => (CITY_META[id].line ?? 'hsr') === line).map((id) => ({ key: id, name: CITY_META[id].stop[locale.value], emoji: CITY_META[id].emoji, here: false, go: () => goCity(id) }));
 }
 // 小地圖標題：目前在哪一區
 const areaTitle = computed(() => {

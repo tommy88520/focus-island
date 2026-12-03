@@ -310,6 +310,7 @@ const translations = {
     city: {
       stationPrompt: (name: string) => `${name} · 要去哪裡？`,
       backToTaipei: '回台北',
+      loadFailed: '⚠️ 地圖載入失敗，點這裡重試',
       flyHome: '搭飛機回台灣（桃園機場）',
       otherCountries: '🌏 其他國家',
       gatePrompt: (name: string) => `${name} · 要飛去哪裡？`,
@@ -824,6 +825,7 @@ const translations = {
     city: {
       stationPrompt: (name: string) => `${name} · Where to?`,
       backToTaipei: 'Back to Taipei',
+      loadFailed: '⚠️ Couldn’t load the map — tap to retry',
       flyHome: 'Fly home to Taiwan (Taoyuan)',
       otherCountries: '🌏 More countries',
       gatePrompt: (name: string) => `${name} · Where are you flying?`,
