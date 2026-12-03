@@ -45,6 +45,7 @@ import { LUKANG } from './lukangArt';
 import { QINGJING } from './qingjingArt';
 import { AQUARIUM } from './aquariumArt';
 import { KEELUNGPORT } from './keelungportArt';
+import { KEELUNGPRISON } from './keelungprisonArt';
 
 export const CITIES: Record<CityId, CityDef> = {
   tainan: TAINAN,
@@ -89,4 +90,5 @@ export const CITIES: Record<CityId, CityDef> = {
   qingjing: QINGJING,
   aquarium: AQUARIUM,
   keelungport: KEELUNGPORT,
+  keelungprison: KEELUNGPRISON,
 };

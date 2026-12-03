@@ -303,7 +303,9 @@ export type ShopItemId =
   | 'qingjingMilk'
   | 'migan'
   | 'mungBeanGarlic'
-  | 'whaleSharkPlush';
+  | 'whaleSharkPlush'
+  | 'rawChocolate'
+  | 'yolkPastry';
 
 export interface ShopItem {
   id: ShopItemId;
