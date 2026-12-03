@@ -98,7 +98,7 @@
           </div>
           <FriendsPanel v-if="friendsOpen && sceneLocation !== 'home'" @close="friendsOpen = false" @visit="visitFromMap" />
           <PassportPanel v-if="passportOpen && sceneLocation !== 'home'" @close="passportOpen = false" />
-          <div v-if="useCanvasScene && passportToast" class="pixel-panel pointer-events-none absolute left-1/2 top-14 z-30 -translate-x-1/2 whitespace-nowrap px-3 py-1.5 text-xs font-black" role="status">{{ passportToast }}</div>
+          <div v-if="useCanvasScene && passportToast && !passportOpen && !friendsOpen" class="pixel-panel pointer-events-none absolute left-1/2 top-14 z-30 -translate-x-1/2 whitespace-nowrap px-3 py-1.5 text-xs font-black" role="status">{{ passportToast }}</div>
           <HomeScene
             v-if="useCanvasScene && sceneLocation === 'home'"
             ref="homeSceneRef"
