@@ -8,7 +8,39 @@
       </button>
     </div>
 
-    <div class="mt-2 min-h-0 flex-1 space-y-3 overflow-y-auto">
+    <!-- 分頁：好友／本週排行 -->
+    <div class="mt-2 grid grid-cols-2 gap-1.5">
+      <button type="button" class="pixel-btn h-9 text-xs" :class="{ 'pixel-btn--primary': tab === 'list' }" @click="tab = 'list'">👥 {{ t.friends.tabList }}</button>
+      <button type="button" class="pixel-btn h-9 text-xs" :class="{ 'pixel-btn--primary': tab === 'rank' }" @click="tab = 'rank'">🏆 {{ t.friends.tabRank }}</button>
+    </div>
+
+    <!-- 本週排行：自己＋好友，本週專注分鐘由多到少 -->
+    <div v-if="tab === 'rank'" class="mt-2 min-h-0 flex-1 space-y-1.5 overflow-y-auto">
+      <p class="!mb-1 text-[11px] font-bold text-[color:var(--px-muted)]">{{ t.friends.rankHint }}</p>
+      <div
+        v-for="(row, i) in ranking"
+        :key="row.key"
+        class="pixel-field !flex !flex-nowrap items-center gap-2 px-2 py-1.5"
+        :class="{ 'ring-2 ring-amber-400': row.isMe }"
+      >
+        <span class="w-6 shrink-0 text-center text-sm font-black">{{ medal(i) }}</span>
+        <FriendAvatar :look="row.look" />
+        <div class="min-w-0 flex-1">
+          <p class="!mb-0 truncate text-sm font-bold">{{ row.name }}<span v-if="row.isMe" class="ml-1 text-[10px] text-[color:var(--px-muted)]">{{ t.friends.me }}</span></p>
+          <p class="!mb-0 text-[10px] text-[color:var(--px-muted)]">
+            {{ t.friends.todayMin(row.stats.todayMin) }}<template v-if="row.stats.streak > 0"> · 🔥 {{ t.quests.streak(row.stats.streak) }}</template>
+          </p>
+        </div>
+        <span class="shrink-0 text-sm font-black">{{ t.friends.weekMin(row.stats.weekMin) }}</span>
+      </div>
+      <div v-if="!friends.length" class="pixel-field px-3 py-2.5">
+        <p class="!mb-1 text-xs">{{ t.friends.rankEmpty }}</p>
+        <p class="font-pixel !mb-0 text-base font-bold tracking-[0.2em]">{{ myCode || '……' }}</p>
+      </div>
+      <p class="!mb-0 pt-1 text-[10px] leading-snug text-[color:var(--px-muted)]">{{ t.friends.rankNote }}</p>
+    </div>
+
+    <div v-else class="mt-2 min-h-0 flex-1 space-y-3 overflow-y-auto">
       <!-- 我的好友碼 -->
       <div class="pixel-field !flex !flex-nowrap items-center justify-between gap-2 px-3 py-2">
         <div class="min-w-0">
@@ -52,13 +84,33 @@
       <div>
         <p class="!mb-1 text-[10px] font-black tracking-wide text-[color:var(--px-muted)]">{{ t.friends.list(friends.length) }}</p>
         <p v-if="!friends.length" class="!mb-0 text-xs text-[color:var(--px-muted)]">{{ t.friends.empty }}</p>
-        <div v-for="p in friends" :key="p.code" class="pixel-field mb-1.5 !flex !flex-nowrap items-center gap-2 px-2 py-1.5">
-          <FriendAvatar :look="p.look" />
-          <span class="min-w-0 flex-1 truncate text-sm font-bold">{{ p.theme === 'villa' ? '🏡 ' : '' }}{{ p.name }}</span>
-          <button type="button" class="pixel-btn pixel-btn--primary h-8 shrink-0 px-2 text-xs" @click="emit('visit', p.code)">🏠 {{ t.friends.visit }}</button>
-          <button type="button" class="pixel-btn h-8 w-8 shrink-0 text-xs" :aria-label="t.friends.remove" :title="t.friends.remove" @click="confirmRemove(p)">
-            <q-icon name="person_remove" size="16px" />
-          </button>
+        <div v-for="p in sortedFriends" :key="p.code" class="pixel-field mb-1.5 px-2 py-1.5">
+          <div class="!flex !flex-nowrap items-center gap-2">
+            <FriendAvatar :look="p.look" />
+            <div class="min-w-0 flex-1">
+              <p class="!mb-0 truncate text-sm font-bold">{{ p.theme === 'villa' ? '🏡 ' : '' }}{{ p.name }}</p>
+              <p class="!mb-0 truncate text-[10px] leading-snug" :class="p.presence.online ? 'text-[#2f8a4a] dark:!text-[#7ed99a]' : 'text-[color:var(--px-muted)]'">
+                {{ p.presence.online ? `🟢 ${whereText(p)}` : `⚪ ${t.friends.offline}` }}<template v-if="p.presence.online && p.presence.focusing"> · 🍅 {{ t.friends.focusing }}</template>
+              </p>
+              <p class="!mb-0 text-[10px] text-[color:var(--px-muted)]">
+                {{ t.friends.todayMin(statsOf(p.days).todayMin) }}<template v-if="statsOf(p.days).streak > 0"> · 🔥 {{ t.quests.streak(statsOf(p.days).streak) }}</template>
+              </p>
+            </div>
+            <button type="button" class="pixel-btn h-8 w-8 shrink-0 text-xs" :aria-label="t.friends.remove" :title="t.friends.remove" @click="confirmRemove(p)">
+              <q-icon name="person_remove" size="16px" />
+            </button>
+          </div>
+          <div class="mt-1.5 grid grid-cols-2 gap-1.5" :class="{ '!grid-cols-1': !p.presence.online || !me }">
+            <button v-if="p.presence.online && canGo(p)" type="button" class="pixel-btn pixel-btn--primary h-8 px-1 text-xs" @click="emit('goto', p)">📍 {{ t.friends.goTo }}</button>
+            <button v-else type="button" class="pixel-btn h-8 px-1 text-xs" @click="emit('visit', p.code)">🏠 {{ t.friends.visit }}</button>
+            <button
+              v-if="p.presence.online && me"
+              type="button"
+              class="pixel-btn h-8 px-1 text-xs"
+              :disabled="invitedRecently(p.userId)"
+              @click="invite(p)"
+            >{{ invitedRecently(p.userId) ? `✅ ${t.friends.invited}` : `🍅 ${t.friends.inviteFocus}` }}</button>
+          </div>
         </div>
       </div>
 
@@ -76,13 +128,22 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted, ref } from 'vue';
+import { computed, onMounted, onUnmounted, ref } from 'vue';
 import { useLocale } from 'src/composables/useLocale';
-import { useFriends, type FriendProfile } from 'src/composables/useFriends';
+import { statsOf, useFriends, type FocusStats, type Friend, type FriendProfile } from 'src/composables/useFriends';
+import type { Look } from 'src/composables/usePlayerPrefs';
 import FriendAvatar from 'src/pages/index/components/FriendAvatar.vue';
+import { canMeet } from 'src/pages/index/friendTravel';
 
-const emit = defineEmits<{ close: []; visit: [code: string] }>();
+const props = defineProps<{
+  // 地圖 id → 「emoji 名字」（IndexPage 給，跟護照用同一份名字）
+  // 家裡打開的沒有這兩個：只看在線和「去他家」，不能直接去找、邀請
+  placeName?: (scene: string) => string;
+  me?: { name: string; look: Look; stats: FocusStats };
+}>();
+const emit = defineEmits<{ close: []; visit: [code: string]; goto: [friend: Friend]; invite: [friend: Friend] }>();
 const { t } = useLocale();
+const tab = ref<'list' | 'rank'>('list');
 const { myCode, friends, incoming, outgoing, refresh, add, accept, remove } = useFriends();
 const codeInput = ref('');
 const message = ref('');
@@ -98,6 +159,41 @@ async function submit(): Promise<void> {
   message.value = t.value.friends.result[result];
   if (messageOk.value) codeInput.value = '';
 }
+
+// 在線的排前面（專注中的再前面）
+const sortedFriends = computed(() =>
+  [...friends.value].sort((a, b) => Number(b.presence.online) - Number(a.presence.online) || Number(b.presence.focusing) - Number(a.presence.focusing)),
+);
+
+function whereText(p: Friend): string {
+  if (p.presence.inHome === 'own') return t.value.friends.atOwnHome;
+  if (p.presence.inHome === 'other') return t.value.friends.atFriendHome;
+  return props.placeName ? props.placeName(p.presence.scene || 'library') : t.value.friends.online;
+}
+
+// 在自己家就用「去他家」；在別人家、賽車地圖沒辦法直接過去
+function canGo(p: Friend): boolean {
+  return !!props.me && canMeet(p.presence);
+}
+
+// 邀請過的 60 秒內按鈕變「已邀請」
+const invitedAt = ref<Record<string, number>>({});
+const now = ref(Date.now());
+function invitedRecently(userId: string): boolean {
+  return now.value - (invitedAt.value[userId] ?? 0) < 60_000;
+}
+function invite(p: Friend): void {
+  invitedAt.value = { ...invitedAt.value, [p.userId]: Date.now() };
+  emit('invite', p);
+}
+
+const ranking = computed(() =>
+  [
+    ...(props.me ? [{ key: 'me', name: props.me.name, look: props.me.look, stats: props.me.stats, isMe: true }] : []),
+    ...friends.value.map((p) => ({ key: p.code, name: p.name, look: p.look, stats: statsOf(p.days), isMe: false })),
+  ].sort((a, b) => b.stats.weekMin - a.stats.weekMin || b.stats.streak - a.stats.streak),
+);
+const medal = (i: number) => ['🥇', '🥈', '🥉'][i] ?? String(i + 1);
 
 function confirmRemove(p: FriendProfile): void {
   if (window.confirm(t.value.friends.removeConfirm(p.name))) void remove(p.code);
@@ -119,7 +215,14 @@ async function shareCode(): Promise<void> {
   }
 }
 
+// 開著的時候每 30 秒更新一次在線狀態
+let timer: number | undefined;
 onMounted(() => {
   void refresh();
+  timer = window.setInterval(() => {
+    now.value = Date.now();
+    void refresh();
+  }, 30_000);
 });
+onUnmounted(() => window.clearInterval(timer));
 </script>

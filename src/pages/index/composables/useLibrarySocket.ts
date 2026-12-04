@@ -120,6 +120,21 @@ export interface ProfilePerson {
   todayMin?: number | undefined;
   streak?: number | undefined;
 }
+// 好友邀請一起專注：伺服器補上邀請人在哪（room、scene、x、y、home）；base／left 是對方番茄鐘的秒數
+export interface IncomingInvite {
+  fromUserId: string;
+  name: string;
+  room: string;
+  scene: string;
+  x: number;
+  y: number;
+  home: '' | 'own' | 'other';
+  base: number;
+  left: number;
+  running: boolean;
+  at: number;
+}
+
 export interface IncomingWhisper {
   fromUserId: string;
   name: string;
@@ -568,6 +583,7 @@ export function useLibrarySocket(options: UseLibrarySocketOptions) {
   // 別人在房間裡打的招呼（自己送的不會收到這裡）；場景用座位位置畫泡泡
   const lastEmote = ref<SeatEmote | null>(null);
   const lastWhisper = ref<IncomingWhisper | null>(null);
+  const lastInvite = ref<IncomingInvite | null>(null);
   const lastWatch = ref<IncomingWatch | null>(null);
   const remotePlayers = ref<Record<string, RemotePlayer>>({});
   // 有新的人進房：場景要再送一次自己的位置，對方才看得到站著的你
@@ -624,6 +640,13 @@ export function useLibrarySocket(options: UseLibrarySocketOptions) {
   function sendWhisper(to: string, phrase: WhisperId) {
     if (socket?.readyState !== WebSocket.OPEN) return;
     socket.send(JSON.stringify({ type: 'WHISPER', userId: userId.value, sessionId, payload: { to, phrase, username: displayName.value } }));
+  }
+
+  // 邀請好友一起專注（後端只讓好友收得到、10 秒一次）
+  function sendInvite(to: string, timer: { base: number; left: number; running: boolean }): boolean {
+    if (socket?.readyState !== WebSocket.OPEN) return false;
+    socket.send(JSON.stringify({ type: 'INVITE', userId: userId.value, sessionId, payload: { to, username: displayName.value, ...timer } }));
+    return true;
   }
 
   // 一起看：分享自己在看的影片（state＝null 是停止分享）。後端只收影片 ID、秒數、播放狀態，換片至少隔 30 秒
@@ -913,6 +936,26 @@ export function useLibrarySocket(options: UseLibrarySocketOptions) {
             break;
           }
 
+          case 'INVITE': {
+            const p = msg.payload ?? {};
+            if (typeof msg.userId !== 'string') break;
+            const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : 0);
+            lastInvite.value = {
+              fromUserId: msg.userId,
+              name: typeof p.username === 'string' && p.username ? p.username : msg.userId,
+              room: typeof p.room === 'string' ? p.room : '',
+              scene: typeof p.scene === 'string' ? p.scene : '',
+              x: num(p.x),
+              y: num(p.y),
+              home: p.home === 'own' || p.home === 'other' ? p.home : '',
+              base: num(p.base),
+              left: num(p.left),
+              running: p.running === true,
+              at: Date.now(),
+            };
+            break;
+          }
+
           case 'WATCH': {
             if (msg.sessionId === sessionId || typeof msg.userId !== 'string') break;
             const w = msg.payload ?? {};
@@ -1160,6 +1203,8 @@ export function useLibrarySocket(options: UseLibrarySocketOptions) {
     lastEmote,
     lastWhisper,
     sendWhisper,
+    lastInvite,
+    sendInvite,
     lastWatch,
     sendWatch,
     sendHome,

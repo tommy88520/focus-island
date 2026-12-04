@@ -96,7 +96,28 @@
               🚇 {{ t.indexPage.backToLibraryShort }}
             </button>
           </div>
-          <FriendsPanel v-if="friendsOpen && sceneLocation !== 'home'" @close="friendsOpen = false" @visit="visitFromMap" />
+          <FriendsPanel
+            v-if="friendsOpen && sceneLocation !== 'home'"
+            :place-name="placeLabel"
+            :me="myFriendRow"
+            @close="friendsOpen = false"
+            @visit="visitFromMap"
+            @goto="goToFriend"
+            @invite="inviteFriend"
+          />
+          <!-- 好友邀請一起專注 -->
+          <div v-if="pendingInvite && useCanvasScene" class="absolute inset-0 z-40 !flex items-center justify-center bg-black/35 p-3" @click.self="pendingInvite = null">
+            <div class="pixel-panel w-full max-w-[20rem] p-4 text-center" role="dialog" :aria-label="t.friends.inviteTitle">
+              <p class="!mb-0 text-base font-black">{{ t.friends.inviteTitle }}</p>
+              <p class="!mb-0 mt-2 text-sm font-bold leading-snug">{{ t.friends.inviteBody(pendingInvite.name, inviteWhere(pendingInvite)) }}</p>
+              <p v-if="pendingInvite.running && pendingInvite.left >= 60" class="!mb-0 mt-1 text-xs text-[color:var(--px-muted)]">{{ t.friends.inviteTimer(Math.round(pendingInvite.left / 60)) }}</p>
+              <p v-if="pendingInvite.home === 'other'" class="!mb-0 mt-1 text-xs text-[#e25a4a]">{{ t.friends.inviteFar }}</p>
+              <div class="mt-4 !flex !flex-nowrap gap-2">
+                <button type="button" class="pixel-btn h-10 flex-1 px-2 text-sm" @click="pendingInvite = null">{{ t.friends.inviteLater }}</button>
+                <button type="button" class="pixel-btn pixel-btn--primary h-10 flex-1 px-2 text-sm" :disabled="pendingInvite.home === 'other'" @click="acceptInvite">{{ t.friends.inviteGo }}</button>
+              </div>
+            </div>
+          </div>
           <PassportPanel v-if="passportOpen && sceneLocation !== 'home'" @close="passportOpen = false" />
           <div v-if="useCanvasScene && passportToast && !passportOpen && !friendsOpen" class="pixel-panel pointer-events-none absolute left-1/2 top-14 z-30 -translate-x-1/2 whitespace-nowrap px-3 py-1.5 text-xs font-black" role="status">{{ passportToast }}</div>
           <FocusSummaryCard v-if="focusSummary && useCanvasScene" :data="focusSummary" :scene-root="sceneShellRef" @close="focusSummary = null" />
@@ -428,7 +449,7 @@ import type { GpSceneId, SceneId } from 'src/pages/index/sceneRemotes';
 import { BEITOU_SEAT_COUNT, BEITOU_SEAT_START, F1_SEAT_COUNT, F1_SEAT_START, GP_SEAT_COUNT, GP_SEAT_START, HUB_SEAT_COUNT, HUB_SEAT_START, LIBRARY_SEATS, MIAOKOU_SEAT_COUNT, MIAOKOU_SEAT_START, PARK_SEAT_COUNT, PARK_SEAT_START, SEATS_PER_ZONE, SHILIN_SEAT_COUNT, SHILIN_SEAT_START, ZOO_SEAT_COUNT, ZOO_SEAT_START, citySeatStart, type Area } from 'src/pages/index/pixel/pixelMap';
 import SeatGrid, { type Seat } from 'src/pages/index/components/SeatGrid.vue';
 import FocusClockPanel from 'src/pages/index/components/FocusClockPanel.vue';
-import { useLibrarySocket, buildSeatId } from 'src/pages/index/composables/useLibrarySocket';
+import { useLibrarySocket, buildSeatId, type IncomingInvite } from 'src/pages/index/composables/useLibrarySocket';
 import {
   getHeatColor as getHeatColorHelper,
   getZoneHeatTextClass as getZoneHeatTextClassHelper,
@@ -441,6 +462,8 @@ import { usePlayerPrefs, type Stamp } from 'src/composables/usePlayerPrefs';
 import { GROUP_FOCUS_S, groupPhaseAt } from 'src/composables/groupFocus';
 import { requestNotifyPermission, sendFocusNotification } from 'src/composables/focusNotify';
 import { useDailyQuests } from 'src/composables/useDailyQuests';
+import { statsOf, type Friend } from 'src/composables/useFriends';
+import { meetLink, savePendingTimer, takePendingTimer, type PendingTimer } from 'src/pages/index/friendTravel';
 const $q = useQuasar();
 const { t, locale } = useLocale();
 const playerPrefs = usePlayerPrefs();
@@ -924,6 +947,82 @@ const librarySocket = useLibrarySocket({
   debugSeatIdSync: import.meta.env.DEV,
 });
 
+// ── 好友：排行榜上的自己、去找他、邀請一起專注 ──
+const myFriendRow = computed(() => {
+  const days: [string, number][] = store.history.map((d) => [d.date, d.focusedSeconds]);
+  days.push([store.todayKey, store.todayFocusedSeconds]);
+  const { hair, shirt, body, acc } = playerPrefs.value;
+  return { name: displayName.value || t.value.friends.me, look: { hair, shirt, body, acc }, stats: { ...statsOf(days), streak: store.currentStreak } };
+});
+
+function goToFriend(friend: Friend): void {
+  if (friend.presence.inHome === 'own') {
+    visitFromMap(friend.code);
+    return;
+  }
+  const link = meetLink(friend.presence, friend.name);
+  if (!link) return;
+  if (store.isRunning) {
+    $q.notify({ message: t.value.friends.leaveFocusFirst, color: 'warning', position: 'top', timeout: 2500 });
+    return;
+  }
+  $q.notify({ message: t.value.friends.goingTo(friend.name), color: 'primary', position: 'top', timeout: 1500 });
+  window.location.assign(link);
+}
+
+function inviteFriend(friend: Friend): void {
+  const ok = librarySocket.sendInvite(friend.userId, { base: store.baseDuration, left: store.timeLeft, running: store.isRunning });
+  $q.notify({ message: ok ? t.value.friends.inviteSent(friend.name) : t.value.friends.inviteFail, color: ok ? 'positive' : 'warning', position: 'top', timeout: 2500 });
+}
+
+const pendingInvite = ref<IncomingInvite | null>(null);
+function inviteWhere(inv: IncomingInvite): string {
+  if (inv.home === 'own') return t.value.friends.atOwnHome;
+  if (inv.home === 'other') return t.value.friends.atFriendHome;
+  return placeLabel(inv.scene || 'library');
+}
+// 收到邀請：封鎖的人不理；勿擾中不跳；專注中只留一行提示
+watch(
+  () => librarySocket.lastInvite.value,
+  (inv) => {
+    if (!inv || playerPrefs.value.blocked.includes(inv.fromUserId) || playerPrefs.value.doNotDisturb) return;
+    if (store.isRunning) {
+      $q.notify({ message: t.value.friends.inviteMissed(inv.name), color: 'grey-8', position: 'top', timeout: 5000 });
+      return;
+    }
+    pendingInvite.value = inv;
+  },
+);
+function acceptInvite(): void {
+  const inv = pendingInvite.value;
+  pendingInvite.value = null;
+  if (!inv || inv.home === 'other') return;
+  const timer = { base: inv.base, left: inv.left, running: inv.running, name: inv.name, at: inv.at };
+  if (inv.home === 'own') {
+    // 去他家不用換頁：直接對齊番茄鐘
+    const friend = friendsApi.friends.value.find((f) => f.userId === inv.fromUserId);
+    if (friend) visitFromMap(friend.code);
+    applyInviteTimer(takePendingTimerFrom(timer));
+    return;
+  }
+  const link = meetLink(inv, inv.name);
+  if (!link) return;
+  savePendingTimer(timer);
+  window.location.assign(link);
+}
+function takePendingTimerFrom(t0: PendingTimer): PendingTimer | null {
+  savePendingTimer(t0);
+  return takePendingTimer();
+}
+function applyInviteTimer(timer: PendingTimer | null): void {
+  if (!timer || store.isRunning) return;
+  store.alignTimer(timer.base, timer.left);
+  $q.notify({ message: t.value.friends.aligned(timer.name), color: 'positive', position: 'top', timeout: 4000 });
+}
+// 接受邀請換頁過來的：到了就對齊對方的番茄鐘
+const arrivedInviteTimer = takePendingTimer();
+if (arrivedInviteTimer) onMounted(() => window.setTimeout(() => applyInviteTimer(arrivedInviteTimer), 1500));
+
 // 收到悄悄話：關掉了、開勿擾、或封鎖了這個人就不顯示
 watch(
   () => librarySocket.lastWhisper.value,
@@ -1209,6 +1308,13 @@ function showPassportToast(text: string): void {
   passportToastTimer = window.setTimeout(() => (passportToast.value = ''), 6000);
 }
 // 地圖的 emoji＋名字（護照、結算卡用）；圖書館、家不在護照裡
+// 好友面板、邀請卡片用的「emoji 名字」
+function placeLabel(loc: string): string {
+  if (loc === 'home') return t.value.friends.atOwnHome;
+  const p = placeOf(loc);
+  return p.emoji ? `${p.emoji} ${p.name}` : p.name;
+}
+
 function placeOf(loc: string): { emoji: string; name: string } {
   const t0 = t.value;
   if (loc === 'home') return { emoji: '', name: t0.summary.home };
