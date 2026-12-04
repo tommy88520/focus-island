@@ -5,7 +5,7 @@
 import { ref, watch } from 'vue';
 import { backendApiUrl, backendWsUrl } from 'src/utils/backendUrl';
 import { useDisplayName } from 'src/composables/useDisplayName';
-import { usePlayerPrefs, type PlayerPrefs, applyCoinFloor, mergeStamps } from 'src/composables/usePlayerPrefs';
+import { usePlayerPrefs, type PlayerPrefs, applyCoinFloor, mergeQuestDay, mergeStamps } from 'src/composables/usePlayerPrefs';
 import { usePomodoroStore, type DailyHistoryEntry, type SyncedProgress } from 'src/stores/pomodoro';
 
 // 公開的 OAuth Client ID（本來就會出現在網頁裡，不是密碼）
@@ -143,6 +143,9 @@ export function useAccount() {
         ownedAcc: [...new Set([...(local.prefs.ownedAcc ?? []), ...(cloud.prefs.ownedAcc ?? [])])],
         // 旅行護照兩邊合起來（登入前在這台蓋的章不會不見）
         stamps: mergeStamps(local.prefs.stamps, cloud.prefs.stamps),
+        // 每日任務、連續天數獎勵也合起來（不會在另一台再領一次）
+        quest: mergeQuestDay(local.prefs.quest, cloud.prefs.quest),
+        streakPaid: [...new Set([...(local.prefs.streakPaid ?? []), ...(cloud.prefs.streakPaid ?? [])])].slice(-40),
       }),
       progress: mergeProgress(local.progress, cloud.progress),
       ...(cloud.displayName || local.displayName ? { displayName: cloud.displayName || local.displayName } : {}),

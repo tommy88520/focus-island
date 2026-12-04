@@ -57,7 +57,12 @@
           </button>
         </nav>
 
-        <div class="ml-auto flex items-center gap-2" :title="t.layout.headerGoalLabel">
+        <!-- 每日任務＋連續天數 -->
+        <button type="button" class="pixel-btn ml-auto h-8 shrink-0 whitespace-nowrap px-2 text-xs" :aria-label="t.quests.title" @click="openQuests">
+          <span v-if="quests.streak.value > 0">🔥{{ quests.streak.value }}<span class="mx-1 opacity-50">·</span></span>📋 {{ t.quests.button }} {{ quests.doneCount.value }}/{{ quests.quests.value.length }}
+        </button>
+
+        <div class="flex shrink-0 items-center gap-2" :title="t.layout.headerGoalLabel">
           <span class="text-[10px] font-bold uppercase tracking-widest text-[color:var(--px-muted)] max-sm:!hidden">
             {{ t.layout.headerGoalLabel }}
           </span>
@@ -158,6 +163,7 @@
       </div>
     </q-drawer>
     <BugReportDialog v-model="bugReportOpen" />
+    <DailyQuestPanel v-model="questsOpen" />
 
     <q-page-container>
       <router-view />
@@ -176,6 +182,8 @@ import { useAccount } from 'src/composables/useAccount';
 import { usePomodoroStore } from 'src/stores/pomodoro';
 import { HAIR_UNLOCK, SHIRT_UNLOCK } from 'src/pages/index/pixel/pixelArt';
 import BugReportDialog from 'src/components/BugReportDialog.vue';
+import DailyQuestPanel from 'src/components/DailyQuestPanel.vue';
+import { useDailyQuests } from 'src/composables/useDailyQuests';
 
 const leftDrawerOpen = ref(false);
 // 回報問題：從選單打開，選單先收起來
@@ -188,6 +196,13 @@ function openBugReport(): void {
 const APP_VERSION = process.env.APP_VERSION ?? '';
 const COFFEE_URL = 'https://ko-fi.com/tommy88520';
 const store = usePomodoroStore();
+// 每日任務：在這裡呼叫一次就開始看進度、發幣（每張頁面都在這個 layout 底下）
+const quests = useDailyQuests();
+const questsOpen = ref(false);
+function openQuests(): void {
+  store.ensureTodayProgress();
+  questsOpen.value = true;
+}
 const useAccountSync = useAccount();
 const playerPrefs = usePlayerPrefs();
 // 完成一輪剛好跨過解鎖門檻：跳個通知

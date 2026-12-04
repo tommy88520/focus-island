@@ -40,6 +40,34 @@ export function mergeStamps(a: Record<string, Stamp> = {}, b: Record<string, Sta
   return out;
 }
 
+// 每日任務：今天（本地日期）在各地圖專注的分鐘數、已經完成（發過幣）的任務 id
+export interface QuestDay {
+  day: string;
+  places: Record<string, number>;
+  done: string[];
+}
+
+function isQuestDay(v: unknown): v is QuestDay {
+  const q = v as QuestDay | null;
+  return !!q && typeof q.day === 'string' && !!q.places && typeof q.places === 'object' && Array.isArray(q.done);
+}
+
+function cleanQuestDay(v: unknown): QuestDay {
+  if (!isQuestDay(v)) return { day: '', places: {}, done: [] };
+  const places = Object.fromEntries(Object.entries(v.places).filter(([id, m]) => /^[a-z0-9]{1,20}$/.test(id) && Number.isInteger(m) && m >= 0).slice(0, 100));
+  return { day: v.day.slice(0, 10), places, done: v.done.filter((d): d is string => typeof d === 'string').slice(0, 20) };
+}
+
+// 兩台裝置的每日任務合起來：同一天就分鐘取大、完成的合起來；不同天取比較新的那天
+export function mergeQuestDay(a: unknown, b: unknown): QuestDay {
+  const x = cleanQuestDay(a);
+  const y = cleanQuestDay(b);
+  if (x.day !== y.day) return x.day > y.day ? x : y;
+  const places = { ...x.places };
+  for (const [id, m] of Object.entries(y.places)) places[id] = Math.max(places[id] ?? 0, m);
+  return { day: x.day, places, done: [...new Set([...x.done, ...y.done])] };
+}
+
 // 外觀四個欄位（家裡衣櫃的草稿用）
 export type Look = Pick<PlayerPrefs, 'hair' | 'shirt' | 'body' | 'acc'>;
 
@@ -80,6 +108,10 @@ export interface PlayerPrefs {
   coinFloor300: boolean;
   // 旅行護照：去過的地圖（scene id）→ 章
   stamps: Record<string, Stamp>;
+  // 每日任務（今天的進度）
+  quest: QuestDay;
+  // 連續天數的獎勵發過哪些（「連續開始那天:天數」，同一段連續只發一次）
+  streakPaid: string[];
 }
 
 const COIN_FLOOR = 300;
@@ -89,7 +121,7 @@ export function applyCoinFloor(p: PlayerPrefs): PlayerPrefs {
   return p.coinFloor300 ? p : { ...p, coins: Math.max(p.coins, COIN_FLOOR), coinFloor300: true };
 }
 
-const DEFAULTS: PlayerPrefs = { dailyGoalHours: 6, hair: 0, shirt: 0, body: 0, acc: 0, ownedAcc: [], whispersOff: false, blocked: [], watchInvitesOff: false, carLivery: 0, garden: [], homeVisited: false, villaGarden: false, doNotDisturb: false, groupFocus: false, notifications: false, sceneClock: true, coins: COIN_FLOOR, coinFloor300: true, stamps: {} };
+const DEFAULTS: PlayerPrefs = { dailyGoalHours: 6, hair: 0, shirt: 0, body: 0, acc: 0, ownedAcc: [], whispersOff: false, blocked: [], watchInvitesOff: false, carLivery: 0, garden: [], homeVisited: false, villaGarden: false, doNotDisturb: false, groupFocus: false, notifications: false, sceneClock: true, coins: COIN_FLOOR, coinFloor300: true, stamps: {}, quest: { day: '', places: {}, done: [] }, streakPaid: [] };
 
 function load(): PlayerPrefs {
   try {
@@ -116,6 +148,8 @@ function load(): PlayerPrefs {
       coins: Number.isInteger(parsed.coins) && (parsed.coins as number) >= 0 ? (parsed.coins as number) : DEFAULTS.coins,
       coinFloor300: parsed.coinFloor300 === true,
       stamps: parsed.stamps && typeof parsed.stamps === 'object' ? Object.fromEntries(Object.entries(parsed.stamps).filter(([id, s]) => /^[a-z0-9]{1,20}$/.test(id) && isStamp(s)).slice(0, 200)) : {},
+      quest: cleanQuestDay(parsed.quest),
+      streakPaid: Array.isArray(parsed.streakPaid) ? parsed.streakPaid.filter((v): v is string => typeof v === 'string').slice(-40) : [],
     };
   } catch {
     return { ...DEFAULTS };

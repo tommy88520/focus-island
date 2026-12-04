@@ -440,6 +440,7 @@ import { useLocale } from 'src/composables/useLocale';
 import { usePlayerPrefs, type Stamp } from 'src/composables/usePlayerPrefs';
 import { GROUP_FOCUS_S, groupPhaseAt } from 'src/composables/groupFocus';
 import { requestNotifyPermission, sendFocusNotification } from 'src/composables/focusNotify';
+import { useDailyQuests } from 'src/composables/useDailyQuests';
 const $q = useQuasar();
 const { t, locale } = useLocale();
 const playerPrefs = usePlayerPrefs();
@@ -1318,6 +1319,7 @@ watch(
   },
 );
 
+const dailyQuests = useDailyQuests();
 // 專注幣：每多專注 1 分鐘 +1（今天的分鐘數變多才算，換日歸零不會扣）
 watch(
   () => store.todayFocusedMinutes,
@@ -1335,6 +1337,8 @@ watch(
       }
       // 旅行護照：專注的分鐘記在現在這張地圖
       const loc = sceneLocation.value;
+      // 每日任務（出門、去兩個地方）也記一份
+      dailyQuests.recordMinutes(loc, now - before);
       const stamp = playerPrefs.value.stamps[loc];
       if (isStampScene(loc) && stamp) {
         const min = stamp.min + (now - before);
@@ -1353,6 +1357,8 @@ watch(
 interface FocusStart {
   sec: number;
   coins: number;
+  // 任務、連續天數獎勵發的幣（結算卡分開寫）
+  questCoins: number;
   day: string;
   stamps: Record<string, Stamp>;
 }
@@ -1362,7 +1368,7 @@ watch(
   () => store.isRunning,
   (running) => {
     // 暫停再繼續還是同一段：只在沒有紀錄時記
-    if (running && !focusStart) focusStart = { sec: store.todayFocusedSeconds, coins: playerPrefs.value.coins, day: store.todayKey, stamps: playerPrefs.value.stamps };
+    if (running && !focusStart) focusStart = { sec: store.todayFocusedSeconds, coins: playerPrefs.value.coins, questCoins: dailyQuests.rewardCoins.value, day: store.todayKey, stamps: playerPrefs.value.stamps };
   },
 );
 // 按了重設（沒在跑、回到整段的時間）：下一次是新的一段
@@ -1388,9 +1394,14 @@ watch(
       const place = placeOf(loc);
       const oldSouvenirs = unlockedSouvenirs(start.stamps);
       const fresh = [...unlockedSouvenirs(playerPrefs.value.stamps)].find((id) => !oldSouvenirs.has(id));
+      const questCoins = Math.max(0, dailyQuests.rewardCoins.value - start.questCoins);
       focusSummary.value = {
         minutes,
-        coins: Math.max(0, playerPrefs.value.coins - start.coins),
+        coins: Math.max(0, playerPrefs.value.coins - start.coins - questCoins),
+        questCoins,
+        questsDone: dailyQuests.doneCount.value,
+        questsTotal: dailyQuests.quests.value.length,
+        streak: dailyQuests.streak.value,
         placeEmoji: place.emoji,
         placeName: place.name,
         placeMin: stamp ? stamp.min : null,

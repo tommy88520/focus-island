@@ -18,6 +18,11 @@ export interface FocusSummary {
   goalMin: number;
   // 這次剛解鎖的紀念品名字
   souvenir: string | null;
+  // 這次發的任務、連續天數獎勵；今天任務完成幾個；連續天數
+  questCoins: number;
+  questsDone: number;
+  questsTotal: number;
+  streak: number;
 }
 
 export interface ShareImageData {
