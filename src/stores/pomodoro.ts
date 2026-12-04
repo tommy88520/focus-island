@@ -4,8 +4,9 @@ import TimerWorker from '../workers/timer.worker?worker'; // Vite 特有的引�
 
 const FOCUS_PROGRESS_STORAGE_KEY = 'focus_island_today_progress_v1';
 const HISTORY_STORAGE_KEY = 'focus_island_history_v1';
-const HISTORY_MAX_DAYS = 30;
-// 累計完成輪數（解鎖角色顏色用）；history 只留 30 天，所以另外存一個不會變少的總數
+// 只存有專注的日子，最多 180 筆（連續天數、進度頁用；12-05 從 30 加大，雲端資料約多 10KB）
+const HISTORY_MAX_DAYS = 180;
+// 累計完成輪數（解鎖角色顏色用）；history 只留有專注的 180 天，所以另外存一個不會變少的總數
 const LIFETIME_SESSIONS_KEY = 'focus_island_lifetime_sessions_v1';
 
 type FocusProgressPayload = {
@@ -179,7 +180,7 @@ export const usePomodoroStore = defineStore('pomodoro', {
         }
       }
 
-      // 第一次有這個計數時，用現有的紀錄（最近 30 天 + 今天）當起點
+      // 第一次有這個計數時，用現有的紀錄（歷史紀錄 + 今天）當起點
       const lifetime = Number(localStorage.getItem(LIFETIME_SESSIONS_KEY));
       const recorded = this.history.reduce((sum, entry) => sum + (entry.date === this.todayKey ? 0 : entry.completedSessions), 0) + this.todayCompletedSessions;
       this.lifetimeSessions = Number.isFinite(lifetime) && lifetime > 0 ? Math.max(lifetime, this.todayCompletedSessions) : recorded;
