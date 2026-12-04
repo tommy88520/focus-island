@@ -1325,6 +1325,8 @@ export const NEWYORK: CityDef = {
   background: '#b7b4ae',
   soundscape: 'city',
   paintGround: paintNewYorkGround,
+  // 12 月的聖誕樹：時代廣場對面的人行道
+  xmasTree: { x: 33.5, y: 38.4 },
   props,
   solid,
   blocked,

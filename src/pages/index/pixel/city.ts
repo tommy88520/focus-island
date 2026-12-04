@@ -152,6 +152,8 @@ export interface CityDef {
   traffic: CityTraffic[];
   // 晚上整張乘上的顏色（預設 #5f6a9c）；霓虹城市（拉斯維加斯）用淺一點的，招牌才亮得起來
   nightTint?: string;
+  // 12 月放大聖誕樹的地方（格；樹幹底部中心），要留 4 格寬、6 格高的空地（xmas.ts）
+  xmasTree?: { x: number; y: number };
   // 晚上會亮的燈（世界座標 px）
   lights: { x: number; y: number; r: number; color?: string }[];
   hintDesktop: Text2;

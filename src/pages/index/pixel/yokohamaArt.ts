@@ -1586,6 +1586,8 @@ export const YOKOHAMA: CityDef = {
   background: '#d8d1c4',
   soundscape: 'beach',
   paintGround: paintYokohamaGround,
+  // 12 月的聖誕樹：紅磚倉庫前（聖誕市集）
+  xmasTree: { x: 9.6, y: 23.7 },
   props,
   solid,
   seats: YOKOHAMA_SEATS,

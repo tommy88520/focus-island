@@ -1197,6 +1197,8 @@ export const SAPPORO: CityDef = {
   background: '#d8d4cc',
   soundscape: 'city',
   paintGround: paintSapporoGround,
+  // 12 月的聖誕樹：大通公園
+  xmasTree: { x: 34, y: 31.2 },
   props,
   solid,
   seats: SAPPORO_SEATS,

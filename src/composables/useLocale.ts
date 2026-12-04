@@ -330,6 +330,11 @@ const translations = {
       tierUp: (place: string, tier: string) => `✨ ${place} 升級成${tier}！`,
       souvenirToast: (name: string) => `🎁 集滿一區！家裡花園多了「${name}」`,
       eventRegion: '🎉 活動限定',
+      xmasName: (y: string) => `${y} 聖誕`,
+      xmasProgress: (m: number, goal: number) => `專注 ${m}／${goal} 分`,
+      xmasGot: '🎄 拿到聖誕限定章！',
+      gotOn: (date: string) => `${date} 拿到`,
+      xmasHint: (goal: number) => `12 月期間（台灣時間）專注滿 ${goal} 分鐘就拿得到，過了 12 月就沒了。台北車站前、東京、紐約、札幌、首爾、橫濱都有聖誕樹。`,
     },
     summary: {
       title: '專注完成！',
@@ -891,6 +896,11 @@ const translations = {
       tierUp: (place: string, tier: string) => `✨ ${place} is now ${tier}!`,
       souvenirToast: (name: string) => `🎁 Region complete! "${name}" added to your garden`,
       eventRegion: '🎉 Events',
+      xmasName: (y: string) => `Christmas ${y}`,
+      xmasProgress: (m: number, goal: number) => `${m} / ${goal} min`,
+      xmasGot: '🎄 Got the Christmas stamp!',
+      gotOn: (date: string) => `Got ${date}`,
+      xmasHint: (goal: number) => `Focus ${goal} min during December (Taiwan time) to get it — gone after December. Look for Christmas trees at Taipei Main Station, Tokyo, New York, Sapporo, Seoul and Yokohama.`,
     },
     summary: {
       title: 'Focus complete!',

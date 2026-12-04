@@ -20,6 +20,18 @@
     </div>
 
     <div class="mt-2 min-h-0 flex-1 space-y-3 overflow-y-auto pr-0.5">
+      <!-- 活動限定章：活動期間或拿過才出現 -->
+      <section v-if="events.length">
+        <p class="!mb-1 text-[11px] font-black tracking-wide">{{ t.passport.eventRegion }}</p>
+        <p v-if="xmasNow" class="!mb-1.5 text-[10px] leading-snug text-[color:var(--px-muted)]">{{ t.passport.xmasHint(XMAS_STAMP_MIN) }}</p>
+        <div class="grid grid-cols-3 gap-1.5 sm:grid-cols-4">
+          <div v-for="ev in events" :key="ev.id" class="pixel-field !flex min-w-0 flex-col items-center px-1 pb-1.5 pt-2 text-center" :class="{ 'opacity-60': !ev.got }">
+            <span class="!flex h-11 w-11 items-center justify-center rounded-full text-2xl" :class="ev.got ? 'stamp-ink stamp-xmas' : 'stamp-empty'">🎄</span>
+            <span class="mt-1 block w-full truncate text-[11px] font-bold leading-tight">{{ t.passport.xmasName(ev.year) }}</span>
+            <span class="block w-full truncate text-[10px] leading-tight text-[color:var(--px-muted)]">{{ ev.got ? t.passport.gotOn(formatDate(ev.at)) : t.passport.xmasProgress(ev.min, XMAS_STAMP_MIN) }}</span>
+          </div>
+        </div>
+      </section>
       <section v-for="group in groups" :key="group.region">
         <div class="!mb-1.5 !flex !flex-nowrap items-baseline justify-between gap-2">
           <p class="!mb-0 shrink-0 text-[11px] font-black tracking-wide">
@@ -55,8 +67,9 @@
 import { computed } from 'vue';
 import { useLocale } from 'src/composables/useLocale';
 import { usePlayerPrefs } from 'src/composables/usePlayerPrefs';
-import { REGION_ORDER, REGION_SOUVENIR, minutesToNextTier, passportPlaces, regionSilver, regionTitle, stampCount, stampTier } from 'src/pages/index/passport';
+import { REGION_ORDER, REGION_SOUVENIR, isStampScene, minutesToNextTier, passportPlaces, regionSilver, regionTitle, stampCount, stampTier } from 'src/pages/index/passport';
 import { GARDEN_ITEM_BY_ID } from 'src/pages/index/pixel/homeArt';
+import { isEventStampId, isXmasSeason, XMAS_STAMP_MIN, xmasEventId } from 'src/pages/index/pixel/xmas';
 
 const emit = defineEmits<{ close: [] }>();
 const { t, locale } = useLocale();
@@ -70,7 +83,7 @@ const places = computed(() =>
   ),
 );
 const collected = computed(() => stampCount(stamps.value));
-const totalMinutes = computed(() => Object.values(stamps.value).reduce((sum, s) => sum + s.min, 0));
+const totalMinutes = computed(() => Object.entries(stamps.value).reduce((sum, [id, s]) => sum + (isStampScene(id) ? s.min : 0), 0));
 const groups = computed(() =>
   REGION_ORDER.map((region) => {
     const list = places.value.filter((p) => p.region === region);
@@ -88,6 +101,16 @@ const groups = computed(() =>
   }).filter((g) => g.places.length > 0),
 );
 
+// 活動章：拿過的（滿 25 分）＋今年活動期間還在集的
+const xmasNow = isXmasSeason();
+const events = computed(() => {
+  const current = xmasEventId();
+  return Object.entries(stamps.value)
+    .filter(([id, s]) => isEventStampId(id) && (s.min >= XMAS_STAMP_MIN || (xmasNow && id === current)))
+    .concat(xmasNow && !stamps.value[current] ? [[current, { at: 0, last: 0, min: 0 }]] : [])
+    .map(([id, s]) => ({ id, year: id.slice(4), got: s.min >= XMAS_STAMP_MIN, min: s.min, at: s.at }))
+    .sort((a, b) => b.year.localeCompare(a.year));
+});
 const formatDate = (ms: number) => new Date(ms).toLocaleDateString(locale.value, { year: 'numeric', month: 'numeric', day: 'numeric' });
 // 章的階級＋離下一階還差多少
 function tierLine(min: number): string {
@@ -138,6 +161,11 @@ function subLine(id: string): string {
   50% {
     box-shadow: 0 0 12px rgba(150, 120, 255, 0.75);
   }
+}
+.stamp-xmas {
+  border-color: #2f8a4a;
+  box-shadow: inset 0 0 0 2px rgba(217, 72, 58, 0.5), 0 0 6px rgba(47, 138, 74, 0.5);
+  background: rgba(47, 138, 74, 0.14);
 }
 .tier-text-0 {
   color: #b0763a;

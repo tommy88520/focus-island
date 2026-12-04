@@ -4,6 +4,7 @@
 
 import { MIAOKOU_ITEMS } from './miaokou';
 import { isMarketDay, XY } from './xinyi';
+import { drawXmasTree, isXmasSeason } from './xmas';
 import {
   drawBambooFence,
   drawBanyan,
@@ -55,7 +56,9 @@ export type OutdoorKind =
   | 'mailbox'
   | 'oldBike'
   | 'laundry'
-  | 'marketTent';
+  | 'marketTent'
+  // 12 月才有：台北車站前的大聖誕樹（xmas.ts）
+  | 'xmasTree';
 
 export interface OutdoorProp {
   kind: OutdoorKind;
@@ -374,6 +377,8 @@ export function createOutdoorWorld(libraryWidth: number, libraryHeight: number, 
     ...[4, 10, 22, 28].map((x) => prop('streetTree', x, -4)),
     prop('streetLamp', 10, -5),
     prop('streetLamp', 21, -5),
+    // 12 月：左邊草坪中間一棵大聖誕樹（2×2 擋路）
+    ...(isXmasSeason() ? [prop('xmasTree', 6, -3.4, 2, 2)] : []),
     // 車站跟村子中間的小空地
     prop('streetTree', 29, -12),
     prop('streetTree', 30, -9),
@@ -426,6 +431,8 @@ export function createOutdoorWorld(libraryWidth: number, libraryHeight: number, 
       { x: 16, y: -2.4, text: { 'zh-TW': '🚉 台北車站 · 進大廳搭車', 'en-US': '🚉 Taipei Main Station · trains inside' } },
       { x: 40, y: 9.4, text: { 'zh-TW': '🏘️ 四四南村', 'en-US': '🏘️ Four Four South Village' } },
       { x: 43, y: -6.8, text: { 'zh-TW': "☕ 好丘 good cho's", 'en-US': "☕ Good Cho's" } },
+      // 聖誕樹的牌子：告訴大家有限定章
+      ...(isXmasSeason() ? [{ x: 7, y: -0.7, text: { 'zh-TW': '🎄 聖誕樹 · 限定章', 'en-US': '🎄 Xmas tree · stamp' } }] : []),
     ],
     mrtTriggers: [
       { station: 'main', x: XY.gates.x, y: XY.gates.y, r: 1.1 },
@@ -657,6 +664,9 @@ export function paintOutdoorProp(ctx: CanvasRenderingContext2D, prop: OutdoorPro
       break;
     case 'marketTent':
       if (isMarketDay()) drawMarketTent(ctx, prop.tx, prop.ty, variant, seconds);
+      break;
+    case 'xmasTree':
+      drawXmasTree(ctx, x + w / 2, y + h - 2, 2, seconds);
       break;
     case 'solid':
       break;

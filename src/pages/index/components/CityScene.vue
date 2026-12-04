@@ -139,6 +139,7 @@ import { drawRoadVehicle } from 'src/pages/index/pixel/miaokouArt';
 import type { CityDef, CityId, CityInfo, DrawCtx, Rect } from 'src/pages/index/pixel/city';
 import { CITY_META, type CityMeta } from 'src/pages/index/pixel/cityMeta';
 import { CITY_ORDER, COUNTRIES, COUNTRY_NAMES } from 'src/pages/index/pixel/city';
+import { drawXmasTree, isXmasSeason } from 'src/pages/index/pixel/xmas';
 
 const props = defineProps<{
   city: CityDef;
@@ -195,12 +196,15 @@ const flightGroups = computed(() => {
 // 碼頭能去的地方：其他有碼頭的地圖
 const pierCities = computed<CityMeta[]>(() => (CITY_ORDER as readonly CityId[]).filter((id) => id !== city.id && CITY_META[id].pier).map((id) => CITY_META[id]));
 
+// 12 月：這張地圖有指定位置就放一棵聖誕樹（擋路）
+const XMAS = isXmasSeason() && city.xmasTree ? city.xmasTree : null;
 const inRect = (x: number, y: number, r: Rect) => x > r.x0 && x < r.x1 && y > r.y0 && y < r.y1;
 const blocked = (x: number, y: number) =>
   x < 0.5 || x > W - 0.5 || y < 0.5 || y > H - 0.5 ||
   city.solid.some((r) => inRect(x, y, r)) ||
   SEATS.some((s) => Math.abs(x - s.x) < 0.42 && Math.abs(y - s.y) < 0.4) ||
-  (city.blocked?.(x, y) ?? false);
+  (city.blocked?.(x, y) ?? false) ||
+  (XMAS !== null && Math.abs(x - XMAS.x) < 1.6 && y > XMAS.y - 0.9 && y < XMAS.y + 0.2);
 
 // ── 點別人的名牌 ──
 const profilePerson = ref<ProfilePerson | null>(null);
@@ -662,6 +666,7 @@ function render(seconds: number): void {
 
   const items: { y: number; draw: () => void }[] = [];
   for (const p of city.props) items.push({ y: p.sortY ? p.sortY(d) : p.y, draw: () => p.draw(c, d) });
+  if (XMAS) items.push({ y: XMAS.y, draw: () => drawXmasTree(c, XMAS.x * T, XMAS.y * T, 2, seconds) });
   SEATS.forEach((spot, i) => items.push({ y: spot.y, draw: () => drawSeated(c, i, d) }));
   for (const w of WALKERS) {
     const p = walkerPos(w, seconds);
@@ -686,7 +691,8 @@ function render(seconds: number): void {
     c.beginPath();
     c.rect(0, 0, W * T, H * T);
     c.clip();
-    for (const l of city.lights) {
+    const xmasLights = XMAS ? [{ x: XMAS.x * T, y: XMAS.y * T - 40, r: 56, color: 'rgba(255, 220, 150, 0.3)' }, { x: XMAS.x * T, y: XMAS.y * T - 100, r: 28 + Math.sin(seconds * 3) * 4, color: 'rgba(255, 230, 120, 0.6)' }] : [];
+    for (const l of [...city.lights, ...xmasLights]) {
       const g = c.createRadialGradient(l.x, l.y, 0, l.x, l.y, l.r);
       g.addColorStop(0, l.color ?? 'rgba(255, 210, 140, 0.45)');
       g.addColorStop(1, 'rgba(0,0,0,0)');

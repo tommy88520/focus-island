@@ -961,6 +961,8 @@ export const SEOUL: CityDef = {
   background: '#d8ccc0',
   soundscape: 'market',
   paintGround: paintSeoulGround,
+  // 12 月的聖誕樹：首爾站前廣場
+  xmasTree: { x: 45.5, y: 41.4 },
   props,
   solid,
   seats: SEOUL_SEATS,

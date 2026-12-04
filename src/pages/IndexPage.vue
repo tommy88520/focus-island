@@ -402,6 +402,7 @@ import FocusSummaryCard from 'src/pages/index/components/FocusSummaryCard.vue';
 import type { FocusSummary } from 'src/pages/index/focusShareImage';
 import { isStampScene, minutesToNextTier, passportPlaces, stampCount, stampTier, unlockedSouvenirs, visitStamp } from 'src/pages/index/passport';
 import { GARDEN_ITEM_BY_ID } from 'src/pages/index/pixel/homeArt';
+import { isXmasSeason, XMAS_STAMP_MIN, xmasEventId } from 'src/pages/index/pixel/xmas';
 import SceneTransition from 'src/pages/index/components/SceneTransition.vue';
 import { playTransition, transition } from 'src/pages/index/sceneTransition';
 import LoginDialog from 'src/pages/index/components/LoginDialog.vue';
@@ -1324,6 +1325,14 @@ watch(
     // 只算番茄鐘跑著時多出來的那一分鐘（載入紀錄時數字跳上去不算）
     if (store.isRunning && now > before && now - before <= 2) {
       playerPrefs.value.coins += now - before;
+      // 聖誕活動：12 月專注的分鐘記在今年的限定章上，滿了跳提示
+      if (isXmasSeason()) {
+        const id = xmasEventId();
+        const ev = playerPrefs.value.stamps[id];
+        const min = (ev?.min ?? 0) + (now - before);
+        playerPrefs.value.stamps = { ...playerPrefs.value.stamps, [id]: { at: ev && ev.min >= XMAS_STAMP_MIN ? ev.at : Date.now(), last: Date.now(), min } };
+        if ((ev?.min ?? 0) < XMAS_STAMP_MIN && min >= XMAS_STAMP_MIN) showPassportToast(t.value.passport.xmasGot);
+      }
       // 旅行護照：專注的分鐘記在現在這張地圖
       const loc = sceneLocation.value;
       const stamp = playerPrefs.value.stamps[loc];

@@ -424,6 +424,8 @@ export const TOKYO: CityDef = {
   background: '#d6d0c2',
   soundscape: 'city',
   paintGround: paintTokyoGround,
+  // 12 月的聖誕樹：丸之內站前廣場
+  xmasTree: { x: 20.5, y: 39.6 },
   props,
   solid,
   blocked,

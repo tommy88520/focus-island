@@ -2232,6 +2232,13 @@ function drawNightLighting(c: CanvasRenderingContext2D, seconds: number, tint = 
       glow((prop.tx + 1.8) * TILE, (prop.ty + prop.h) * TILE - 18, 44, 'rgba(255, 200, 120, 0.42)');
       glow((prop.tx + prop.w - 2.2) * TILE, (prop.ty + prop.h) * TILE - 18, 50, 'rgba(255, 200, 120, 0.42)');
     }
+    // 聖誕樹：整棵發暖光、星星一閃一閃
+    if (prop.kind === 'xmasTree') {
+      const cx = (prop.tx + prop.w / 2) * TILE;
+      const base = (prop.ty + prop.h) * TILE;
+      glow(cx, base - 40, 56, 'rgba(255, 220, 150, 0.3)');
+      glow(cx, base - 100, 26 + Math.sin(seconds * 3) * 4, 'rgba(255, 230, 120, 0.6)');
+    }
     if (prop.kind === 'houseC') glow((prop.tx + 1) * TILE, (prop.ty + prop.h) * TILE - 18, 30, 'rgba(255, 210, 140, 0.3)');
     // 路燈：燈頭一團光＋照在地上的一圈
     if (prop.kind === 'streetLamp') {
