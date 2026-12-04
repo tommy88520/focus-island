@@ -308,7 +308,19 @@ export type ShopItemId =
   | 'mungBeanGarlic'
   | 'whaleSharkPlush'
   | 'rawChocolate'
-  | 'yolkPastry';
+  | 'yolkPastry'
+  | 'leiCha'
+  | 'hakkaBanTiao'
+  | 'hakkaMochi'
+  | 'kinmenPorridge'
+  | 'gongCandy'
+  | 'oysterMisua'
+  | 'jiguangBing'
+  | 'fishNoodle'
+  | 'furongPastry'
+  | 'grilledFlyingFish'
+  | 'lanyuTaro'
+  | 'coconutWater';
 
 export interface ShopItem {
   id: ShopItemId;

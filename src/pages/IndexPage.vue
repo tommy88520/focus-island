@@ -1180,7 +1180,9 @@ watch(sceneLocation, (to, from) => {
     playTransition('ship', names[to] ?? '');
     return;
   }
-  const domesticFlight = isCityId(to) && isCityId(from) && (CITY_META[to].line === 'flight' || CITY_META[from].line === 'flight');
+  // 國內線（沖繩、美國城市之間），或搭飛機才到得了的台灣離島（金門在機場那排，去回都是飛機）
+  const byPlane = (id: string) => isCityId(id) && id !== 'airport' && CITY_META[id].line === 'airport';
+  const domesticFlight = (isCityId(to) && isCityId(from) && (CITY_META[to].line === 'flight' || CITY_META[from].line === 'flight')) || byPlane(to) || byPlane(from);
   if (countryOf(to) !== countryOf(from) || domesticFlight) {
     playTransition('flight', names[to] ?? '');
     return;

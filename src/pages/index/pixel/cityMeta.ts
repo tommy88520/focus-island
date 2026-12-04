@@ -48,4 +48,8 @@ export const CITY_META: Record<CityId, CityMeta> = {
   aquarium: { id: 'aquarium', title: { 'zh-TW': '屏東 · 國立海洋生物博物館', 'en-US': 'Pingtung · National Museum of Marine Biology & Aquarium' }, stop: { 'zh-TW': '海生館（左營轉客運）', 'en-US': 'NMMBA Aquarium (bus via Zuoying)' }, emoji: '🐋', soundscape: 'beach', line: 'hsr' },
   keelungport: { id: 'keelungport', title: { 'zh-TW': '基隆 · 基隆港與海洋廣場', 'en-US': 'Keelung · Harbor & Ocean Plaza' }, stop: { 'zh-TW': '基隆港', 'en-US': 'Keelung Port' }, emoji: '🛳️', soundscape: 'city', line: 'tra', pier: true },
   keelungprison: { id: 'keelungprison', title: { 'zh-TW': '基隆 · 監獄裡的巧克力工場', 'en-US': 'Keelung · The Prison Chocolate Workshop' }, stop: { 'zh-TW': '基隆監獄', 'en-US': 'Keelung Prison' }, emoji: '🍫', soundscape: 'city', line: 'tra' },
+  miaoli: { id: 'miaoli', title: { 'zh-TW': '苗栗 · 舊山線勝興車站與龍騰斷橋', 'en-US': 'Miaoli · Old Mountain Line, Shengxing Station & Longteng Bridge' }, stop: { 'zh-TW': '苗栗（三義勝興車站）', 'en-US': 'Miaoli (Shengxing, Sanyi)' }, emoji: '🌉', soundscape: 'zoo', line: 'tra' },
+  kinmen: { id: 'kinmen', title: { 'zh-TW': '金門 · 莒光樓與模範街', 'en-US': 'Kinmen · Juguang Tower & Model Street' }, stop: { 'zh-TW': '金門（國內線飛機）', 'en-US': 'Kinmen (domestic flight)' }, emoji: '🦁', soundscape: 'beach', line: 'airport' },
+  matsu: { id: 'matsu', title: { 'zh-TW': '馬祖 · 南竿媽祖巨神像與藍眼淚', 'en-US': 'Matsu · Nangan Mazu Statue & Blue Tears' }, stop: { 'zh-TW': '馬祖（基隆轉船）', 'en-US': 'Matsu (ferry via Keelung)' }, emoji: '🌌', soundscape: 'beach', line: 'tra', pier: true },
+  lanyu: { id: 'lanyu', title: { 'zh-TW': '蘭嶼 · 拼板舟與飛魚季', 'en-US': 'Orchid Island · Tatala Canoes & Flying Fish Season' }, stop: { 'zh-TW': '蘭嶼（台東轉船）', 'en-US': 'Orchid Island (ferry via Taitung)' }, emoji: '🛶', soundscape: 'beach', line: 'tra', pier: true },
 };

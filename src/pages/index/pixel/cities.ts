@@ -50,6 +50,10 @@ const LOADERS: Record<CityId, () => Promise<CityDef>> = {
   aquarium: () => import('./aquariumArt').then((m) => m.AQUARIUM),
   keelungport: () => import('./keelungportArt').then((m) => m.KEELUNGPORT),
   keelungprison: () => import('./keelungprisonArt').then((m) => m.KEELUNGPRISON),
+  miaoli: () => import('./miaoliArt').then((m) => m.MIAOLI),
+  kinmen: () => import('./kinmenArt').then((m) => m.KINMEN),
+  matsu: () => import('./matsuArt').then((m) => m.MATSU),
+  lanyu: () => import('./lanyuArt').then((m) => m.LANYU),
 };
 
 const loaded = new Map<CityId, CityDef>();

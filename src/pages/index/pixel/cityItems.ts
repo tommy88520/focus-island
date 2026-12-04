@@ -326,4 +326,32 @@ export const KEELUNGPRISON_ITEMS = {
   yolkPastry: { id: 'yolkPastry', emoji: '🥮', price: 60, name: { 'zh-TW': '蛋黃酥', 'en-US': 'Egg yolk pastry' } },
 } satisfies Record<string, ShopItem>;
 
-export const CITY_ITEMS: ShopItem[] = [...Object.values(TAINAN_ITEMS), ...Object.values(TAICHUNG_ITEMS), ...Object.values(KAOHSIUNG_ITEMS), ...Object.values(TAMSUI_ITEMS), ...Object.values(SUNMOON_ITEMS), ...Object.values(HUALIEN_ITEMS), ...Object.values(KEELUNG_ITEMS), ...Object.values(HSINCHU_ITEMS), ...Object.values(CHIAYI_ITEMS), ...Object.values(YILAN_ITEMS), ...Object.values(TAITUNG_ITEMS), ...Object.values(KENTING_ITEMS), ...Object.values(PENGHU_ITEMS), ...Object.values(ALISHAN_ITEMS), ...Object.values(AIRPORT_ITEMS), ...Object.values(KYOTO_ITEMS), ...Object.values(OSAKA_ITEMS), ...Object.values(KOBE_ITEMS), ...Object.values(TOKYO_ITEMS), ...Object.values(NARA_ITEMS), ...Object.values(SAPPORO_ITEMS), ...Object.values(HIROSHIMA_ITEMS), ...Object.values(FUKUOKA_ITEMS), ...Object.values(OKINAWA_ITEMS), ...Object.values(SEOUL_ITEMS), ...Object.values(BANGKOK_ITEMS), ...Object.values(SANFRANCISCO_ITEMS), ...Object.values(LASVEGAS_ITEMS), ...Object.values(LOSANGELES_ITEMS), ...Object.values(NEWYORK_ITEMS), ...Object.values(KUALALUMPUR_ITEMS), ...Object.values(SHANGHAI_ITEMS), ...Object.values(KANAZAWA_ITEMS), ...Object.values(YOKOHAMA_ITEMS), ...Object.values(HAKODATE_ITEMS), ...Object.values(JIUFEN_ITEMS), ...Object.values(XIAOLIUQIU_ITEMS), ...Object.values(GREENISLAND_ITEMS), ...Object.values(LUKANG_ITEMS), ...Object.values(QINGJING_ITEMS), ...Object.values(AQUARIUM_ITEMS), ...Object.values(KEELUNGPRISON_ITEMS)];
+// 苗栗三義：客家擂茶、粄條、麻糬
+export const MIAOLI_ITEMS = {
+  leiCha: { id: 'leiCha', emoji: '🍵', price: 80, name: { 'zh-TW': '客家擂茶', 'en-US': 'Hakka pounded tea' } },
+  hakkaBanTiao: { id: 'hakkaBanTiao', emoji: '🍜', price: 70, name: { 'zh-TW': '客家粄條', 'en-US': 'Hakka flat rice noodles' } },
+  hakkaMochi: { id: 'hakkaMochi', emoji: '🍡', price: 40, name: { 'zh-TW': '客家麻糬', 'en-US': 'Hakka mochi' } },
+} satisfies Record<string, ShopItem>;
+
+// 金門：廣東粥、貢糖、石蚵麵線
+export const KINMEN_ITEMS = {
+  kinmenPorridge: { id: 'kinmenPorridge', emoji: '🥣', price: 70, name: { 'zh-TW': '金門廣東粥', 'en-US': 'Kinmen Cantonese congee' } },
+  gongCandy: { id: 'gongCandy', emoji: '🥜', price: 60, name: { 'zh-TW': '貢糖', 'en-US': 'Peanut gong candy' } },
+  oysterMisua: { id: 'oysterMisua', emoji: '🦪', price: 70, name: { 'zh-TW': '石蚵麵線', 'en-US': 'Oyster vermicelli' } },
+} satisfies Record<string, ShopItem>;
+
+// 馬祖：繼光餅、魚麵、芙蓉酥
+export const MATSU_ITEMS = {
+  jiguangBing: { id: 'jiguangBing', emoji: '🥯', price: 50, name: { 'zh-TW': '繼光餅', 'en-US': 'Jiguang bagel' } },
+  fishNoodle: { id: 'fishNoodle', emoji: '🍜', price: 90, name: { 'zh-TW': '馬祖魚麵', 'en-US': 'Matsu fish noodles' } },
+  furongPastry: { id: 'furongPastry', emoji: '🍪', price: 50, name: { 'zh-TW': '芙蓉酥', 'en-US': 'Furong pastry' } },
+} satisfies Record<string, ShopItem>;
+
+// 蘭嶼：烤飛魚、水芋頭、椰子水
+export const LANYU_ITEMS = {
+  grilledFlyingFish: { id: 'grilledFlyingFish', emoji: '🐟', price: 120, name: { 'zh-TW': '烤飛魚', 'en-US': 'Grilled flying fish' } },
+  lanyuTaro: { id: 'lanyuTaro', emoji: '🍠', price: 60, name: { 'zh-TW': '水芋頭', 'en-US': 'Steamed taro' } },
+  coconutWater: { id: 'coconutWater', emoji: '🥥', price: 80, name: { 'zh-TW': '椰子水', 'en-US': 'Coconut water' } },
+} satisfies Record<string, ShopItem>;
+
+export const CITY_ITEMS: ShopItem[] = [...Object.values(TAINAN_ITEMS), ...Object.values(TAICHUNG_ITEMS), ...Object.values(KAOHSIUNG_ITEMS), ...Object.values(TAMSUI_ITEMS), ...Object.values(SUNMOON_ITEMS), ...Object.values(HUALIEN_ITEMS), ...Object.values(KEELUNG_ITEMS), ...Object.values(HSINCHU_ITEMS), ...Object.values(CHIAYI_ITEMS), ...Object.values(YILAN_ITEMS), ...Object.values(TAITUNG_ITEMS), ...Object.values(KENTING_ITEMS), ...Object.values(PENGHU_ITEMS), ...Object.values(ALISHAN_ITEMS), ...Object.values(AIRPORT_ITEMS), ...Object.values(KYOTO_ITEMS), ...Object.values(OSAKA_ITEMS), ...Object.values(KOBE_ITEMS), ...Object.values(TOKYO_ITEMS), ...Object.values(NARA_ITEMS), ...Object.values(SAPPORO_ITEMS), ...Object.values(HIROSHIMA_ITEMS), ...Object.values(FUKUOKA_ITEMS), ...Object.values(OKINAWA_ITEMS), ...Object.values(SEOUL_ITEMS), ...Object.values(BANGKOK_ITEMS), ...Object.values(SANFRANCISCO_ITEMS), ...Object.values(LASVEGAS_ITEMS), ...Object.values(LOSANGELES_ITEMS), ...Object.values(NEWYORK_ITEMS), ...Object.values(KUALALUMPUR_ITEMS), ...Object.values(SHANGHAI_ITEMS), ...Object.values(KANAZAWA_ITEMS), ...Object.values(YOKOHAMA_ITEMS), ...Object.values(HAKODATE_ITEMS), ...Object.values(JIUFEN_ITEMS), ...Object.values(XIAOLIUQIU_ITEMS), ...Object.values(GREENISLAND_ITEMS), ...Object.values(LUKANG_ITEMS), ...Object.values(QINGJING_ITEMS), ...Object.values(AQUARIUM_ITEMS), ...Object.values(KEELUNGPRISON_ITEMS), ...Object.values(MIAOLI_ITEMS), ...Object.values(KINMEN_ITEMS), ...Object.values(MATSU_ITEMS), ...Object.values(LANYU_ITEMS)];
