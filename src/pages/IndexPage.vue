@@ -99,6 +99,7 @@
           <FriendsPanel v-if="friendsOpen && sceneLocation !== 'home'" @close="friendsOpen = false" @visit="visitFromMap" />
           <PassportPanel v-if="passportOpen && sceneLocation !== 'home'" @close="passportOpen = false" />
           <div v-if="useCanvasScene && passportToast && !passportOpen && !friendsOpen" class="pixel-panel pointer-events-none absolute left-1/2 top-14 z-30 -translate-x-1/2 whitespace-nowrap px-3 py-1.5 text-xs font-black" role="status">{{ passportToast }}</div>
+          <FocusSummaryCard v-if="focusSummary && useCanvasScene" :data="focusSummary" :scene-root="sceneShellRef" @close="focusSummary = null" />
           <HomeScene
             v-if="useCanvasScene && sceneLocation === 'home'"
             ref="homeSceneRef"
@@ -397,7 +398,10 @@ import BeitouScene from 'src/pages/index/components/BeitouScene.vue';
 import HomeScene from 'src/pages/index/components/HomeScene.vue';
 import FriendsPanel from 'src/pages/index/components/FriendsPanel.vue';
 import PassportPanel from 'src/pages/index/components/PassportPanel.vue';
-import { isStampScene, passportPlaces, stampCount, visitStamp } from 'src/pages/index/passport';
+import FocusSummaryCard from 'src/pages/index/components/FocusSummaryCard.vue';
+import type { FocusSummary } from 'src/pages/index/focusShareImage';
+import { isStampScene, minutesToNextTier, passportPlaces, stampCount, stampTier, unlockedSouvenirs, visitStamp } from 'src/pages/index/passport';
+import { GARDEN_ITEM_BY_ID } from 'src/pages/index/pixel/homeArt';
 import SceneTransition from 'src/pages/index/components/SceneTransition.vue';
 import { playTransition, transition } from 'src/pages/index/sceneTransition';
 import LoginDialog from 'src/pages/index/components/LoginDialog.vue';
@@ -432,7 +436,7 @@ import {
   formatTime as formatTimeHelper,
 } from 'src/pages/index/functions/uiHelpers';
 import { useLocale } from 'src/composables/useLocale';
-import { usePlayerPrefs } from 'src/composables/usePlayerPrefs';
+import { usePlayerPrefs, type Stamp } from 'src/composables/usePlayerPrefs';
 import { GROUP_FOCUS_S, groupPhaseAt } from 'src/composables/groupFocus';
 import { requestNotifyPermission, sendFocusNotification } from 'src/composables/focusNotify';
 const $q = useQuasar();
@@ -1191,15 +1195,24 @@ watch(
     const { stamps, isNew } = visitStamp(playerPrefs.value.stamps, loc);
     playerPrefs.value.stamps = stamps;
     if (!isNew) return;
-    const t0 = t.value;
-    const place = passportPlaces({ park: t0.riverPark.title, beitou: t0.beitou.title, miaokou: t0.miaokou.title, shilin: t0.shilin.title, zoo: t0.zoo.title, f1Hub: t0.f1Hub.title, f1: t0.f1.title }, locale.value).find((p) => p.id === loc);
-    passportToast.value = t0.passport.newStamp(place ? `${place.emoji} ${place.name}` : loc, stampCount(stamps));
-    window.clearTimeout(passportToastTimer);
-    // 過場播完才看得到：多留一點時間
-    passportToastTimer = window.setTimeout(() => (passportToast.value = ''), 6000);
+    const place = placeOf(loc);
+    showPassportToast(t.value.passport.newStamp(`${place.emoji} ${place.name}`, stampCount(stamps)));
   },
   { immediate: true },
 );
+function showPassportToast(text: string): void {
+  passportToast.value = text;
+  window.clearTimeout(passportToastTimer);
+  // 過場播完才看得到：多留一點時間
+  passportToastTimer = window.setTimeout(() => (passportToast.value = ''), 6000);
+}
+// 地圖的 emoji＋名字（護照、結算卡用）；圖書館、家不在護照裡
+function placeOf(loc: string): { emoji: string; name: string } {
+  const t0 = t.value;
+  if (loc === 'home') return { emoji: '', name: t0.summary.home };
+  const place = passportPlaces({ park: t0.riverPark.title, beitou: t0.beitou.title, miaokou: t0.miaokou.title, shilin: t0.shilin.title, zoo: t0.zoo.title, f1Hub: t0.f1Hub.title, f1: t0.f1.title }, locale.value).find((p) => p.id === loc);
+  return place ? { emoji: place.emoji, name: place.name } : { emoji: '', name: t0.summary.library };
+}
 // 回到圖書館就不用再記獨立地圖
 watch(sceneLocation, (location) => {
   if (location === 'library') forgetScene();
@@ -1314,8 +1327,72 @@ watch(
       // 旅行護照：專注的分鐘記在現在這張地圖
       const loc = sceneLocation.value;
       const stamp = playerPrefs.value.stamps[loc];
-      if (isStampScene(loc) && stamp) playerPrefs.value.stamps = { ...playerPrefs.value.stamps, [loc]: { ...stamp, min: stamp.min + (now - before) } };
+      if (isStampScene(loc) && stamp) {
+        const min = stamp.min + (now - before);
+        playerPrefs.value.stamps = { ...playerPrefs.value.stamps, [loc]: { ...stamp, min } };
+        // 章升級了（銀／金／彩虹）：跳一下提示
+        if (stampTier(min) > stampTier(stamp.min)) {
+          const place = placeOf(loc);
+          showPassportToast(t.value.passport.tierUp(`${place.emoji} ${place.name}`, t.value.passport.tierNames[stampTier(min)] ?? ''));
+        }
+      }
     }
+  },
+);
+
+// ── 專注結算卡：開始專注時記下當時的數字，一段專注完成（番茄鐘倒數到 0）時算出這次的結果跳卡片 ──
+interface FocusStart {
+  sec: number;
+  coins: number;
+  day: string;
+  stamps: Record<string, Stamp>;
+}
+let focusStart: FocusStart | null = null;
+const focusSummary = ref<FocusSummary | null>(null);
+watch(
+  () => store.isRunning,
+  (running) => {
+    // 暫停再繼續還是同一段：只在沒有紀錄時記
+    if (running && !focusStart) focusStart = { sec: store.todayFocusedSeconds, coins: playerPrefs.value.coins, day: store.todayKey, stamps: playerPrefs.value.stamps };
+  },
+);
+// 按了重設（沒在跑、回到整段的時間）：下一次是新的一段
+watch(
+  () => store.timeLeft,
+  (left) => {
+    if (!store.isRunning && left === store.baseDuration) focusStart = null;
+  },
+);
+watch(
+  () => store.lifetimeSessions,
+  (now, before) => {
+    if (now !== before + 1 || !focusStart) return;
+    const start = focusStart;
+    focusStart = null;
+    // 專注幣、護照分鐘是看「今天的分鐘數」變了才加，等那個 watch 跑完再算
+    window.setTimeout(() => {
+      const loc = sceneLocation.value;
+      const sameDay = start.day === store.todayKey;
+      const minutes = Math.max(1, Math.round((sameDay ? store.todayFocusedSeconds - start.sec : store.todayFocusedSeconds) / 60));
+      const stamp = isStampScene(loc) ? playerPrefs.value.stamps[loc] : undefined;
+      const before = start.stamps[loc];
+      const place = placeOf(loc);
+      const oldSouvenirs = unlockedSouvenirs(start.stamps);
+      const fresh = [...unlockedSouvenirs(playerPrefs.value.stamps)].find((id) => !oldSouvenirs.has(id));
+      focusSummary.value = {
+        minutes,
+        coins: Math.max(0, playerPrefs.value.coins - start.coins),
+        placeEmoji: place.emoji,
+        placeName: place.name,
+        placeMin: stamp ? stamp.min : null,
+        tierBefore: stamp ? stampTier(before?.min ?? 0) : null,
+        tierAfter: stamp ? stampTier(stamp.min) : null,
+        nextIn: stamp ? minutesToNextTier(stamp.min) : null,
+        todayMin: store.todayFocusedMinutes,
+        goalMin: Math.round(playerPrefs.value.dailyGoalHours * 60),
+        souvenir: fresh ? (GARDEN_ITEM_BY_ID[fresh]?.name[locale.value] ?? null) : null,
+      };
+    }, 300);
   },
 );
 

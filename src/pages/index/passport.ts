@@ -59,3 +59,54 @@ export function visitStamp(stamps: Record<string, Stamp>, id: string, now = Date
 export function stampCount(stamps: Record<string, Stamp>): number {
   return Object.keys(stamps).filter(isStampScene).length;
 }
+
+// ── 收集冊：章分四階，用那張地圖累計專注的分鐘算（不另存）──
+// 0 到過（銅）、1 專注 25 分（銀）、2 專注 60 分（金）、3 專注 180 分（彩虹）
+export type StampTier = 0 | 1 | 2 | 3;
+export const TIER_MIN = [0, 25, 60, 180] as const;
+export function stampTier(min: number): StampTier {
+  return min >= TIER_MIN[3] ? 3 : min >= TIER_MIN[2] ? 2 : min >= TIER_MIN[1] ? 1 : 0;
+}
+// 離下一階還差幾分鐘（已經最高階回 null）
+export function minutesToNextTier(min: number): number | null {
+  const tier = stampTier(min);
+  return tier >= 3 ? null : (TIER_MIN[tier + 1] ?? 0) - min;
+}
+
+// 每一區集滿（每張至少銀章）送一個家裡花園的紀念品（homeArt 的 GARDEN_ITEMS id）
+export const REGION_SOUVENIR: Record<Region, string> = {
+  taipei: 'sv101',
+  tw: 'svbear',
+  jp: 'svtorii',
+  kr: 'svlantern',
+  th: 'svtuktuk',
+  us: 'svliberty',
+  my: 'svtwin',
+  cn: 'svpearl',
+};
+export const SOUVENIR_REGION = Object.fromEntries(Object.entries(REGION_SOUVENIR).map(([r, id]) => [id, r])) as Record<string, Region | undefined>;
+
+// 只看 id 和分區，不需要地名（判斷解鎖用）
+function regionPlaceIds(region: Region): string[] {
+  if (region === 'taipei') return [...TAIPEI_PLACES];
+  return CITY_ORDER.filter((id) => (CITY_META[id].country ?? 'tw') === region);
+}
+// 一區集了幾張銀章以上／共幾張
+export function regionSilver(stamps: Record<string, Stamp>, region: Region): { done: number; total: number } {
+  const ids = regionPlaceIds(region);
+  return { done: ids.filter((id) => !!stamps[id] && stampTier(stamps[id].min) >= 1).length, total: ids.length };
+}
+export function regionComplete(stamps: Record<string, Stamp>, region: Region): boolean {
+  const { done, total } = regionSilver(stamps, region);
+  return total > 0 && done >= total;
+}
+// 解鎖了哪些紀念品
+export function unlockedSouvenirs(stamps: Record<string, Stamp>): Set<string> {
+  return new Set(REGION_ORDER.filter((r) => regionComplete(stamps, r)).map((r) => REGION_SOUVENIR[r]));
+}
+// 這張地圖屬於哪一區
+export function regionOf(id: string): Region | null {
+  if ((TAIPEI_PLACES as readonly string[]).includes(id)) return 'taipei';
+  if ((CITY_ORDER as readonly string[]).includes(id)) return CITY_META[id as (typeof CITY_ORDER)[number]].country ?? 'tw';
+  return null;
+}
