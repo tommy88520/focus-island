@@ -52,7 +52,7 @@
         <p class="!mb-1.5 text-[11px] font-bold leading-snug">{{ t.home.decorating }}</p>
         <div class="grid grid-cols-5 gap-1.5 sm:grid-cols-10">
           <button
-            v-for="item in GARDEN_ITEMS"
+            v-for="item in paletteItems"
             :key="item.id"
             type="button"
             class="pixel-btn !flex h-auto flex-col items-center gap-0 px-0.5 py-1 text-[10px]"
@@ -62,7 +62,7 @@
           >
             <span class="text-base leading-none">{{ item.emoji }}</span>
             <span class="line-clamp-2 min-h-[2.2em] w-full break-all font-black leading-tight">{{ item.name[locale] }}</span>
-            <span class="text-[9px]">🪙{{ item.price }}</span>
+            <span class="text-[9px]">{{ item.souvenir ? `🎁${t.home.souvenir}` : `🪙${item.price}` }}</span>
           </button>
         </div>
         <div class="mt-2 !flex !flex-nowrap items-center justify-between gap-2">
@@ -178,6 +178,7 @@ import type { MyPosition, RemotePlayer } from 'src/pages/index/composables/useLi
 import { createPositionSync, createRemoteView, remoteColors, remoteLabel, type ShownRemote } from 'src/pages/index/sceneRemotes';
 import SceneHint from 'src/pages/index/components/SceneHint.vue';
 import { AVATAR_SIZE, getAvatarFrame, lookColors, SEATED_ROWS, type AvatarColors } from 'src/pages/index/pixel/pixelArt';
+import { unlockedSouvenirs } from 'src/pages/index/passport';
 import { drawGardenItem, drawMermaidFountain, GARDEN_ITEM_BY_ID, GARDEN_ITEMS, MERMAID_FOUNTAIN, paintFountainPlaza, STARTER_GARDEN, VILLA_GARDEN } from 'src/pages/index/pixel/homeArt';
 import { px, seeded, pillTextWidth, fillPillText, canvasDpr, drawLayer, layerCanvas } from 'src/pages/index/pixel/pixelUtil';
 import { rememberScene, takeArrival } from 'src/pages/index/shareLocation';
@@ -554,6 +555,11 @@ function closePanel(): void {
 
 // ── 布置花園（草稿） ──
 const selectedItem = ref<string | null>(null);
+// 花園清單：一般擺設＋旅行護照集滿一區解鎖的紀念品
+const paletteItems = computed(() => {
+  const unlocked = unlockedSouvenirs(prefs.value.stamps);
+  return GARDEN_ITEMS.filter((item) => !item.souvenir || unlocked.has(item.id));
+});
 const gardenCost = computed(() => {
   const draft = gardenDraft.value;
   if (!draft) return 0;

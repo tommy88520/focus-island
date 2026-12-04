@@ -13,7 +13,7 @@
       <div class="mt-3 space-y-1.5 text-left">
         <p v-if="data.placeMin !== null" class="!mb-0 text-[11px] leading-snug">
           🛂 {{ t.summary.placeTotal(data.placeMin) }}
-          <span class="text-[color:var(--px-muted)]">· {{ data.nextIn === null ? t.passport.maxTier : t.passport.nextTier(data.nextIn, tierName(((data.tierAfter ?? 0) + 1) as StampTier)) }}</span>
+          <span class="text-[color:var(--px-muted)]">· {{ data.nextIn === null ? t.passport.maxTier : t.passport.nextTier(data.nextIn, t.passport.tierShort[(data.tierAfter ?? 0) + 1] ?? '') }}</span>
         </p>
         <div>
           <p class="!mb-0.5 text-[11px] font-bold">{{ t.summary.today(data.todayMin, data.goalMin) }}</p>

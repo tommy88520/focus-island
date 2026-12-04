@@ -12,6 +12,8 @@ export interface GardenItem {
   w: number;
   h: number;
   name: { 'zh-TW': string; 'en-US': string };
+  // 旅行護照集滿一區才有的紀念品（不用錢、沒解鎖不出現在清單）
+  souvenir?: boolean;
 }
 
 export const GARDEN_ITEMS: GardenItem[] = [
@@ -26,6 +28,15 @@ export const GARDEN_ITEMS: GardenItem[] = [
   { id: 'lamp', emoji: '🏮', price: 30, w: 1, h: 1, name: { 'zh-TW': '路燈', 'en-US': 'Lamp' } },
   { id: 'pond', emoji: '🪷', price: 120, w: 2, h: 2, name: { 'zh-TW': '荷花池', 'en-US': 'Lily pond' } },
   { id: 'fountain', emoji: '⛲', price: 150, w: 2, h: 2, name: { 'zh-TW': '噴水池', 'en-US': 'Fountain' } },
+  // 紀念品（passport.ts 的 REGION_SOUVENIR）
+  { id: 'sv101', emoji: '🏙️', price: 0, w: 1, h: 1, souvenir: true, name: { 'zh-TW': '101 模型', 'en-US': 'Taipei 101 model' } },
+  { id: 'svbear', emoji: '🐻', price: 0, w: 1, h: 1, souvenir: true, name: { 'zh-TW': '台灣黑熊', 'en-US': 'Formosan bear' } },
+  { id: 'svtorii', emoji: '⛩️', price: 0, w: 2, h: 1, souvenir: true, name: { 'zh-TW': '日本鳥居', 'en-US': 'Torii gate' } },
+  { id: 'svlantern', emoji: '🏮', price: 0, w: 1, h: 1, souvenir: true, name: { 'zh-TW': '韓國燈籠', 'en-US': 'Korean lantern' } },
+  { id: 'svtuktuk', emoji: '🛺', price: 0, w: 2, h: 1, souvenir: true, name: { 'zh-TW': '嘟嘟車', 'en-US': 'Tuk-tuk' } },
+  { id: 'svliberty', emoji: '🗽', price: 0, w: 1, h: 1, souvenir: true, name: { 'zh-TW': '自由女神像', 'en-US': 'Liberty statue' } },
+  { id: 'svtwin', emoji: '🏢', price: 0, w: 2, h: 1, souvenir: true, name: { 'zh-TW': '雙子星塔', 'en-US': 'Twin towers' } },
+  { id: 'svpearl', emoji: '🗼', price: 0, w: 1, h: 1, souvenir: true, name: { 'zh-TW': '東方明珠', 'en-US': 'Pearl Tower' } },
 ];
 
 // 第一次回家送的擺設（不用錢），花園才不會空空的
@@ -213,6 +224,167 @@ export function drawGardenItem(c: CanvasRenderingContext2D, id: string, tx: numb
       px(c, 'rgba(255, 255, 255, 0.9)', x + 15, y - 7 - Math.round(k * 2), 2, 2);
       px(c, 'rgba(200, 240, 234, 0.8)', x + 12 - Math.round(k * 3), y - 4 + Math.round(k * 12), 2, 2);
       px(c, 'rgba(200, 240, 234, 0.8)', x + 18 + Math.round(k * 3), y - 4 + Math.round(k * 12), 2, 2);
+      break;
+    }
+    default:
+      if (id.startsWith('sv')) drawSouvenir(c, id, x, y, seconds, lit);
+      break;
+  }
+}
+
+// 紀念品：每個都站在一塊石頭底座上（看得出是「擺飾」），x、y 是左上角那格的像素座標
+function drawSouvenir(c: CanvasRenderingContext2D, id: string, x: number, y: number, seconds: number, lit: boolean): void {
+  const base = (w: number) => {
+    px(c, 'rgba(0,0,0,0.2)', x + 1, y + 13, w * T - 2, 3);
+    px(c, '#8d8a83', x + 2, y + 11, w * T - 4, 3);
+    px(c, '#b8b4aa', x + 2, y + 11, w * T - 4, 1);
+  };
+  switch (id) {
+    case 'sv101': {
+      // 台北 101：一節一節往上收、頂端天線
+      base(1);
+      const glass = '#5d8f8a';
+      const edge = '#3f6b67';
+      px(c, edge, x + 5, y + 6, 6, 5);
+      px(c, glass, x + 6, y + 6, 4, 5);
+      for (let i = 0; i < 4; i += 1) {
+        const yy = y + 4 - i * 4;
+        px(c, edge, x + 4, yy - 1, 8, 1);
+        px(c, edge, x + 5, yy - 4, 6, 4);
+        px(c, glass, x + 6, yy - 4, 4, 3);
+        px(c, '#8fc4bd', x + 6, yy - 4, 1, 3);
+      }
+      px(c, edge, x + 6, y - 15, 4, 3);
+      px(c, '#9aa3ab', x + 7, y - 21, 2, 6);
+      px(c, lit && Math.floor(seconds * 2) % 2 === 0 ? '#ff5a4a' : '#b23a30', x + 7, y - 22, 2, 1);
+      break;
+    }
+    case 'svbear': {
+      // 台灣黑熊：黑色坐姿、胸口白色 V 字
+      base(1);
+      px(c, '#1f1d22', x + 3, y + 2, 10, 9);
+      px(c, '#1f1d22', x + 4, y - 4, 8, 7);
+      px(c, '#1f1d22', x + 3, y - 6, 3, 3);
+      px(c, '#1f1d22', x + 10, y - 6, 3, 3);
+      px(c, '#3a3640', x + 4, y - 5, 1, 1);
+      px(c, '#3a3640', x + 11, y - 5, 1, 1);
+      px(c, '#7a5a3e', x + 6, y - 1, 4, 3);
+      px(c, '#111', x + 7, y - 1, 2, 1);
+      px(c, '#f4eee2', x + 5, y - 3, 1, 1);
+      px(c, '#f4eee2', x + 10, y - 3, 1, 1);
+      // 白色 V
+      px(c, '#f4eee2', x + 5, y + 3, 2, 1);
+      px(c, '#f4eee2', x + 9, y + 3, 2, 1);
+      px(c, '#f4eee2', x + 6, y + 4, 2, 1);
+      px(c, '#f4eee2', x + 8, y + 4, 2, 1);
+      px(c, '#f4eee2', x + 7, y + 5, 2, 1);
+      px(c, '#2c2a30', x + 3, y + 9, 3, 2);
+      px(c, '#2c2a30', x + 10, y + 9, 3, 2);
+      break;
+    }
+    case 'svtorii': {
+      // 紅色鳥居（兩格寬）
+      px(c, 'rgba(0,0,0,0.2)', x + 3, y + 13, 26, 3);
+      px(c, '#3a3d45', x + 5, y + 11, 5, 3);
+      px(c, '#3a3d45', x + 22, y + 11, 5, 3);
+      px(c, '#d23b2a', x + 6, y - 10, 3, 21);
+      px(c, '#d23b2a', x + 23, y - 10, 3, 21);
+      px(c, '#a82a1e', x + 8, y - 10, 1, 21);
+      px(c, '#a82a1e', x + 25, y - 10, 1, 21);
+      // 笠木（上面黑、兩端翹起）＋貫
+      px(c, '#2b2522', x + 1, y - 16, 30, 3);
+      px(c, '#2b2522', x, y - 17, 2, 2);
+      px(c, '#2b2522', x + 30, y - 17, 2, 2);
+      px(c, '#d23b2a', x + 2, y - 13, 28, 3);
+      px(c, '#d23b2a', x + 3, y - 7, 26, 2);
+      px(c, '#f2d16b', x + 14, y - 12, 4, 5);
+      break;
+    }
+    case 'svlantern': {
+      // 韓國紗燈：木架吊一盞紅藍燈籠，晚上會亮
+      base(1);
+      px(c, '#6b4a2f', x + 2, y - 10, 2, 21);
+      px(c, '#6b4a2f', x + 2, y - 11, 10, 2);
+      px(c, '#3a3d45', x + 10, y - 9, 1, 3);
+      const glow = lit ? '#ff9a7a' : '#d9483a';
+      px(c, '#2b4a8a', x + 7, y - 6, 8, 2);
+      px(c, glow, x + 7, y - 4, 8, 8);
+      px(c, lit ? '#ffd2a8' : '#ef6a5a', x + 8, y - 3, 2, 6);
+      px(c, '#2b4a8a', x + 7, y + 4, 8, 2);
+      px(c, '#f2d16b', x + 10, y + 6, 2, 3);
+      if (lit) px(c, 'rgba(255, 200, 140, 0.25)', x + 4, y - 7, 14, 16);
+      break;
+    }
+    case 'svtuktuk': {
+      // 泰國嘟嘟車（兩格寬）：藍綠車身、黃頂棚
+      px(c, 'rgba(0,0,0,0.2)', x + 2, y + 13, 28, 3);
+      px(c, '#f2c230', x + 4, y - 6, 24, 3);
+      px(c, '#d9a51c', x + 4, y - 4, 24, 1);
+      px(c, '#3a3d45', x + 5, y - 3, 1, 8);
+      px(c, '#3a3d45', x + 26, y - 3, 1, 8);
+      px(c, '#1f9d8f', x + 3, y + 4, 26, 6);
+      px(c, '#2bbfae', x + 3, y + 4, 26, 1);
+      px(c, '#8fd6ff', x + 22, y - 2, 4, 5);
+      px(c, '#7a3b2e', x + 8, y + 1, 10, 3);
+      px(c, '#f4eee2', x + 27, y + 6, 2, 2);
+      for (const wx of [6, 24]) {
+        px(c, '#1f1d22', x + wx - 1, y + 9, 5, 5);
+        px(c, '#9aa3ab', x + wx + 1, y + 11, 1, 1);
+      }
+      break;
+    }
+    case 'svliberty': {
+      // 自由女神：綠色長袍、舉火炬、頭冠
+      base(1);
+      const g = '#5fa38e';
+      const d = '#3f7d6a';
+      px(c, '#8d8a83', x + 4, y + 6, 8, 5);
+      px(c, d, x + 5, y - 4, 6, 10);
+      px(c, g, x + 6, y - 4, 3, 10);
+      px(c, g, x + 6, y - 8, 4, 4);
+      px(c, d, x + 5, y - 10, 6, 2);
+      px(c, d, x + 5, y - 11, 1, 1);
+      px(c, d, x + 7, y - 12, 1, 1);
+      px(c, d, x + 10, y - 11, 1, 1);
+      px(c, g, x + 10, y - 14, 2, 8);
+      px(c, '#c9a24a', x + 10, y - 16, 2, 2);
+      const f = Math.floor(seconds * 4) % 2;
+      px(c, lit ? '#ffd36b' : '#f2a33a', x + 10, y - 19 + f, 2, 3 - f);
+      px(c, '#e8dfb8', x + 4, y - 3, 2, 4);
+      break;
+    }
+    case 'svtwin': {
+      // 吉隆坡雙子星（兩格寬）：兩座銀色尖塔、中間天橋
+      px(c, 'rgba(0,0,0,0.2)', x + 2, y + 13, 28, 3);
+      px(c, '#8d8a83', x + 3, y + 11, 26, 3);
+      for (const tx of [6, 19]) {
+        px(c, '#8a96a3', x + tx, y - 10, 7, 21);
+        px(c, '#c9d3dc', x + tx + 1, y - 10, 2, 21);
+        px(c, '#8a96a3', x + tx + 1, y - 14, 5, 4);
+        px(c, '#8a96a3', x + tx + 2, y - 17, 3, 3);
+        px(c, '#c9d3dc', x + tx + 3, y - 23, 1, 6);
+        for (let k = 0; k < 5; k += 1) px(c, lit ? '#ffe9a8' : '#5f6b78', x + tx + 4, y - 7 + k * 4, 2, 1);
+      }
+      px(c, '#5f6b78', x + 13, y - 2, 6, 2);
+      break;
+    }
+    case 'svpearl': {
+      // 上海東方明珠：三根柱子、兩顆粉紅球
+      base(1);
+      px(c, '#b8b4aa', x + 4, y + 2, 2, 9);
+      px(c, '#b8b4aa', x + 10, y + 2, 2, 9);
+      px(c, '#9aa3ab', x + 7, y - 16, 2, 20);
+      const ball = (cy: number, r: number) => {
+        c.fillStyle = '#c94a7a';
+        c.beginPath();
+        c.arc(x + 8, cy, r, 0, Math.PI * 2);
+        c.fill();
+        px(c, '#f29ab8', x + 6, cy - r + 1, 2, 2);
+      };
+      ball(y + 1, 4);
+      ball(y - 11, 3);
+      px(c, '#9aa3ab', x + 7, y - 22, 2, 6);
+      px(c, lit ? '#ff5a8a' : '#c94a7a', x + 7, y - 23, 2, 1);
       break;
     }
     default:
