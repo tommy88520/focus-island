@@ -78,6 +78,10 @@
           🤫 {{ t.settingsPage.whispersLabel }}
           <input :checked="!prefs.whispersOff" type="checkbox" class="h-4 w-4 accent-amber-400" @change="prefs.whispersOff = !($event.target as HTMLInputElement).checked" />
         </label>
+        <label class="pixel-field !flex items-center justify-between gap-3 px-3 py-2.5 text-sm font-bold">
+          <span>👻 {{ t.settingsPage.hidePresenceLabel }}<span class="block text-[11px] font-normal text-[color:var(--px-muted)]">{{ t.settingsPage.hidePresenceHint }}</span></span>
+          <input v-model="prefs.hidePresence" type="checkbox" class="h-4 w-4 shrink-0 accent-amber-400" />
+        </label>
         <label class="pixel-field !flex items-center justify-between px-3 py-2.5 text-sm font-bold">
           📺 {{ t.settingsPage.watchInvitesLabel }}
           <input :checked="!prefs.watchInvitesOff" type="checkbox" class="h-4 w-4 accent-amber-400" @change="prefs.watchInvitesOff = !($event.target as HTMLInputElement).checked" />

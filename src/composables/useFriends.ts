@@ -13,13 +13,83 @@ export interface FriendProfile {
   theme?: 'villa';
 }
 
+// 好友在線、在哪（後端從即時連線拿；隱身或離線就是 online:false）
+export interface FriendPresence {
+  online: boolean;
+  scene: string;
+  room: string;
+  x: number;
+  y: number;
+  seated: boolean;
+  focusing: boolean;
+  inHome: '' | 'own' | 'other';
+}
+
+// 好友清單的一列：公開資料＋在線＋最近 30 天每天專注秒數
+export interface Friend extends FriendProfile {
+  presence: FriendPresence;
+  days: [string, number][];
+}
+
+export interface FocusStats {
+  todayMin: number;
+  weekMin: number;
+  streak: number;
+}
+
+const dateKey = (d: Date) => d.toLocaleDateString('sv-SE');
+
+// 從「每天專注秒數」算今天、本週（週一到今天，本地日期）、連續天數（今天還沒專注不算斷）
+export function statsOf(days: [string, number][]): FocusStats {
+  const byDate = new Map(days);
+  const today = new Date();
+  const todayMin = Math.floor((byDate.get(dateKey(today)) ?? 0) / 60);
+  const monday = new Date(today);
+  monday.setDate(today.getDate() - ((today.getDay() + 6) % 7));
+  let weekSec = 0;
+  for (const d = new Date(monday); dateKey(d) <= dateKey(today); d.setDate(d.getDate() + 1)) weekSec += byDate.get(dateKey(d)) ?? 0;
+  let streak = 0;
+  for (let i = 0; i < 400; i++) {
+    const d = new Date(today);
+    d.setDate(today.getDate() - i);
+    if ((byDate.get(dateKey(d)) ?? 0) > 0) streak++;
+    else if (i > 0) break;
+  }
+  return { todayMin, weekMin: Math.floor(weekSec / 60), streak };
+}
+
+function parsePresence(raw: unknown): FriendPresence {
+  const p = (raw ?? {}) as Record<string, unknown>;
+  const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : 0);
+  return {
+    online: p.online === true,
+    scene: typeof p.scene === 'string' ? p.scene : '',
+    room: typeof p.room === 'string' ? p.room : '',
+    x: num(p.x),
+    y: num(p.y),
+    seated: p.seated === true,
+    focusing: p.focusing === true,
+    inHome: p.inHome === 'own' || p.inHome === 'other' ? p.inHome : '',
+  };
+}
+
+function parseFriend(raw: unknown): Friend | null {
+  const base = parseProfile(raw);
+  if (!base) return null;
+  const r = raw as { presence?: unknown; days?: unknown };
+  const days = Array.isArray(r.days)
+    ? r.days.filter((d): d is [string, number] => Array.isArray(d) && typeof d[0] === 'string' && typeof d[1] === 'number').slice(-31)
+    : [];
+  return { ...base, presence: parsePresence(r.presence), days };
+}
+
 export interface FriendHome {
   profile: FriendProfile;
   garden: GardenPlacement[];
 }
 
 const myCode = ref('');
-const friends = ref<FriendProfile[]>([]);
+const friends = ref<Friend[]>([]);
 const incoming = ref<FriendProfile[]>([]);
 const outgoing = ref<FriendProfile[]>([]);
 const loading = ref(false);
@@ -51,7 +121,7 @@ export function useFriends() {
       if (!res.ok) return;
       const body = (await res.json()) as Record<string, unknown>;
       myCode.value = typeof body.code === 'string' ? body.code : '';
-      friends.value = list(body.friends);
+      friends.value = Array.isArray(body.friends) ? body.friends.map(parseFriend).filter((p): p is Friend => !!p) : [];
       incoming.value = list(body.incoming);
       outgoing.value = list(body.outgoing);
     } catch {
