@@ -17,6 +17,7 @@ import {
 } from 'src/pages/index/actions/floorTrafficActions';
 import { fetchSeatSnapshotAction, type SeatSnapshotItem } from 'src/pages/index/actions/seatSnapshotActions';
 import { fetchWebSocketTokenAction } from 'src/pages/index/actions/webSocketTokenActions';
+import { useAccount } from 'src/composables/useAccount';
 
 const DEFAULT_FLOOR_CAPACITY = 288;
 const TOKEN_RETRY_DELAYS_MS = [2000, 5000, 10000];
@@ -273,6 +274,7 @@ interface UseLibrarySocketOptions {
  */
 export function useLibrarySocket(options: UseLibrarySocketOptions) {
   const { t, locale } = useLocale();
+  const { session: accountSession } = useAccount();
   const {
     userId,
     sessionId,
@@ -561,6 +563,8 @@ export function useLibrarySocket(options: UseLibrarySocketOptions) {
         ...(apiBaseUrl ? { apiBaseUrl } : {}),
         ...(wsBaseUrl ? { wsBaseUrl } : {}),
         clientNonce: `${userId.value}-${Date.now()}`,
+        // 登入的帳號（g_…）帶 session：伺服器核對後才記全服排行的專注時間
+        ...(userId.value.startsWith('g_') && accountSession.value ? { authToken: accountSession.value } : {}),
       });
     } catch (err) {
       console.error('[WS Token Request] Unexpected error:', err);

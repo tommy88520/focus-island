@@ -30,6 +30,7 @@ export async function fetchWebSocketTokenAction(params: {
   apiBaseUrl?: string;
   wsBaseUrl?: string;
   clientNonce?: string;
+  authToken?: string;
 }) {
   const endpoint = `${resolveHttpBaseUrl(params.apiBaseUrl, params.wsBaseUrl)}/api/v1/library/ws-token`;
   const IS_DEV = import.meta.env.DEV;
@@ -41,6 +42,8 @@ export async function fetchWebSocketTokenAction(params: {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
+        // 登入的帳號帶上 session：後端核對過才算全服排行的專注時間（沒帶照樣拿得到 token）
+        ...(params.authToken ? { Authorization: `Bearer ${params.authToken}` } : {}),
       },
       body: JSON.stringify({
         roomID: params.roomID,

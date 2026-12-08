@@ -14,8 +14,60 @@
       <button type="button" class="pixel-btn h-9 text-xs" :class="{ 'pixel-btn--primary': tab === 'rank' }" @click="tab = 'rank'">🏆 {{ t.friends.tabRank }}</button>
     </div>
 
-    <!-- 本週排行：自己＋好友，本週專注分鐘由多到少 -->
+    <!-- 排行榜：好友（本週，各自裝置回報）／全服（伺服器記的，本週或今天） -->
     <div v-if="tab === 'rank'" class="mt-2 min-h-0 flex-1 space-y-1.5 overflow-y-auto">
+      <div class="!flex !flex-nowrap gap-1.5">
+        <button type="button" class="pixel-btn h-9 min-w-0 flex-1 px-1 text-xs" :class="{ 'pixel-btn--active': rankScope === 'friends' }" @click="rankScope = 'friends'">👥 {{ t.friends.scopeFriends }}</button>
+        <button type="button" class="pixel-btn h-9 min-w-0 flex-1 px-1 text-xs" :class="{ 'pixel-btn--active': rankScope === 'global' }" @click="showGlobal(rankPeriod)">🌏 {{ t.friends.scopeGlobal }}</button>
+        <template v-if="rankScope === 'global'">
+          <button type="button" class="pixel-btn h-9 min-w-0 flex-1 px-1 text-xs" :class="{ 'pixel-btn--active': rankPeriod === 'week' }" @click="showGlobal('week')">{{ t.friends.periodWeek }}</button>
+          <button type="button" class="pixel-btn h-9 min-w-0 flex-1 px-1 text-xs" :class="{ 'pixel-btn--active': rankPeriod === 'day' }" @click="showGlobal('day')">{{ t.friends.periodDay }}</button>
+        </template>
+      </div>
+
+      <!-- 全服 -->
+      <template v-if="rankScope === 'global'">
+        <p class="!mb-1 text-[11px] font-bold text-[color:var(--px-muted)]">{{ t.friends.globalHint }}</p>
+        <div v-if="globalState.status === 'loading'" class="pixel-field px-3 py-3 text-xs">{{ t.friends.globalLoading }}</div>
+        <div v-else-if="globalState.status === 'soon'" class="pixel-field px-3 py-5 text-center">
+          <p class="!mb-1 text-3xl">🏗️</p>
+          <p class="!mb-1 text-sm font-black">{{ t.friends.globalSoon }}</p>
+          <p class="!mb-0 text-[11px] leading-snug text-[color:var(--px-muted)]">{{ t.friends.globalSoonBody }}</p>
+        </div>
+        <div v-else-if="globalState.status === 'error'" class="pixel-field px-3 py-3 text-xs">{{ t.friends.globalError }}</div>
+        <template v-else>
+          <div
+            v-for="row in globalState.data.top"
+            :key="row.userId"
+            class="pixel-field !flex !flex-nowrap items-center gap-2 px-2 py-1.5"
+            :class="{ 'ring-2 ring-amber-400': row.userId === globalState.data.me?.userId }"
+          >
+            <span class="w-6 shrink-0 text-center text-sm font-black">{{ rankMedal(row.rank) }}</span>
+            <FriendAvatar :look="row.look" />
+            <p class="!mb-0 min-w-0 flex-1 truncate text-sm font-bold">
+              {{ row.name }}<span v-if="row.userId === globalState.data.me?.userId" class="ml-1 text-[10px] text-[color:var(--px-muted)]">{{ t.friends.me }}</span>
+            </p>
+            <span class="shrink-0 text-sm font-black">{{ t.friends.weekMin(row.minutes) }}</span>
+          </div>
+          <p v-if="!globalState.data.top.length" class="pixel-field !mb-0 px-3 py-3 text-xs">{{ t.friends.globalEmpty }}</p>
+          <!-- 我不在前 50：分隔一下，再放我的那一列 -->
+          <template v-if="globalState.data.me && meOutsideTop">
+            <p class="!mb-0 text-center text-xs font-black text-[color:var(--px-muted)]">⋯</p>
+            <div class="pixel-field !flex !flex-nowrap items-center gap-2 px-2 py-1.5 ring-2 ring-amber-400">
+              <span class="w-6 shrink-0 text-center text-xs font-black">{{ globalState.data.me.rank }}</span>
+              <FriendAvatar :look="globalState.data.me.look" />
+              <p class="!mb-0 min-w-0 flex-1 truncate text-sm font-bold">
+                {{ globalState.data.me.name }}<span class="ml-1 text-[10px] text-[color:var(--px-muted)]">{{ t.friends.me }}</span>
+              </p>
+              <span class="shrink-0 text-sm font-black">{{ t.friends.weekMin(globalState.data.me.minutes) }}</span>
+            </div>
+          </template>
+          <p v-if="globalState.data.meHidden" class="!mb-0 pt-1 text-[10px] leading-snug text-[color:var(--px-muted)]">{{ t.friends.globalHidden }}</p>
+        </template>
+      </template>
+
+      <!-- 好友：自己＋好友，本週專注分鐘由多到少 -->
+      <template v-else>
       <p class="!mb-1 text-[11px] font-bold text-[color:var(--px-muted)]">{{ t.friends.rankHint }}</p>
       <div
         v-for="(row, i) in ranking"
@@ -38,6 +90,7 @@
         <p class="font-pixel !mb-0 text-base font-bold tracking-[0.2em]">{{ myCode || '……' }}</p>
       </div>
       <p class="!mb-0 pt-1 text-[10px] leading-snug text-[color:var(--px-muted)]">{{ t.friends.rankNote }}</p>
+      </template>
     </div>
 
     <div v-else class="mt-2 min-h-0 flex-1 space-y-3 overflow-y-auto">
@@ -133,6 +186,7 @@ import { useLocale } from 'src/composables/useLocale';
 import { statsOf, useFriends, type FocusStats, type Friend, type FriendProfile } from 'src/composables/useFriends';
 import type { Look } from 'src/composables/usePlayerPrefs';
 import FriendAvatar from 'src/pages/index/components/FriendAvatar.vue';
+import { useLeaderboard, type LeaderPeriod } from 'src/composables/useLeaderboard';
 import { canMeet } from 'src/pages/index/friendTravel';
 
 const props = defineProps<{
@@ -194,6 +248,24 @@ const ranking = computed(() =>
   ].sort((a, b) => b.stats.weekMin - a.stats.weekMin || b.stats.streak - a.stats.streak),
 );
 const medal = (i: number) => ['🥇', '🥈', '🥉'][i] ?? String(i + 1);
+
+// 全服排行（後端還沒部署時顯示「即將開放」）
+const rankScope = ref<'friends' | 'global'>('friends');
+const rankPeriod = ref<LeaderPeriod>('week');
+const leaderboard = useLeaderboard();
+const globalState = computed(() => leaderboard.states.value[rankPeriod.value]);
+const rankMedal = (rank: number) => ['🥇', '🥈', '🥉'][rank - 1] ?? String(rank);
+const meOutsideTop = computed(() => {
+  const g = globalState.value;
+  if (g.status !== 'ok' || !g.data.me) return false;
+  const me = g.data.me.userId;
+  return !g.data.top.some((r) => r.userId === me);
+});
+function showGlobal(period: LeaderPeriod): void {
+  rankScope.value = 'global';
+  rankPeriod.value = period;
+  void leaderboard.load(period);
+}
 
 function confirmRemove(p: FriendProfile): void {
   if (window.confirm(t.value.friends.removeConfirm(p.name))) void remove(p.code);
