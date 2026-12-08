@@ -24,11 +24,12 @@
       <section v-if="events.length">
         <p class="!mb-1 text-[11px] font-black tracking-wide">{{ t.passport.eventRegion }}</p>
         <p v-if="xmasNow" class="!mb-1.5 text-[10px] leading-snug text-[color:var(--px-muted)]">{{ t.passport.xmasHint(XMAS_STAMP_MIN) }}</p>
+        <p v-if="lunarNow" class="!mb-1.5 text-[10px] leading-snug text-[color:var(--px-muted)]">{{ t.passport.lunarHint(LUNAR_STAMP_MIN) }}</p>
         <div class="grid grid-cols-3 gap-1.5 sm:grid-cols-4">
           <div v-for="ev in events" :key="ev.id" class="pixel-field !flex min-w-0 flex-col items-center px-1 pb-1.5 pt-2 text-center" :class="{ 'opacity-60': !ev.got }">
-            <span class="!flex h-11 w-11 items-center justify-center rounded-full text-2xl" :class="ev.got ? 'stamp-ink stamp-xmas' : 'stamp-empty'">🎄</span>
-            <span class="mt-1 block w-full truncate text-[11px] font-bold leading-tight">{{ t.passport.xmasName(ev.year) }}</span>
-            <span class="block w-full truncate text-[10px] leading-tight text-[color:var(--px-muted)]">{{ ev.got ? t.passport.gotOn(formatDate(ev.at)) : t.passport.xmasProgress(ev.min, XMAS_STAMP_MIN) }}</span>
+            <span class="!flex h-11 w-11 items-center justify-center rounded-full text-2xl" :class="ev.got ? `stamp-ink stamp-${ev.kind}` : 'stamp-empty'">{{ ev.kind === 'lunar' ? '🧧' : '🎄' }}</span>
+            <span class="mt-1 block w-full truncate text-[11px] font-bold leading-tight">{{ ev.kind === 'lunar' ? t.passport.lunarName(ev.year) : t.passport.xmasName(ev.year) }}</span>
+            <span class="block w-full truncate text-[10px] leading-tight text-[color:var(--px-muted)]">{{ ev.got ? t.passport.gotOn(formatDate(ev.at)) : t.passport.xmasProgress(ev.min, ev.goal) }}</span>
           </div>
         </div>
       </section>
@@ -71,6 +72,7 @@ import { usePlayerPrefs } from 'src/composables/usePlayerPrefs';
 import { REGION_ORDER, REGION_SOUVENIR, isStampScene, type PassportPlace, minutesToNextTier, passportPlaces, regionSilver, regionTitle, stampCount, stampTier } from 'src/pages/index/passport';
 import { GARDEN_ITEM_BY_ID } from 'src/pages/index/pixel/homeArt';
 import { isEventStampId, isXmasSeason, XMAS_STAMP_MIN, xmasEventId } from 'src/pages/index/pixel/xmas';
+import { LUNAR_STAMP_MIN, lunarEventId, lunarSeason } from 'src/pages/index/pixel/lunar';
 
 const emit = defineEmits<{ close: [] }>();
 const { t, locale } = useLocale();
@@ -105,13 +107,20 @@ const groups = computed(() =>
 
 // 活動章：拿過的（滿 25 分）＋今年活動期間還在集的
 const xmasNow = isXmasSeason();
+const lunarNow = lunarSeason() !== null;
 const events = computed(() => {
-  const current = xmasEventId();
+  // 現在正在辦的活動（還沒開始集也先放一格空的）
+  const live = [...(xmasNow ? [xmasEventId()] : []), ...(lunarNow ? [lunarEventId()] : [])];
+  const goalOf = (id: string) => (id.startsWith('lunar') ? LUNAR_STAMP_MIN : XMAS_STAMP_MIN);
   return Object.entries(stamps.value)
-    .filter(([id, s]) => isEventStampId(id) && (s.min >= XMAS_STAMP_MIN || (xmasNow && id === current)))
-    .concat(xmasNow && !stamps.value[current] ? [[current, { at: 0, last: 0, min: 0 }]] : [])
-    .map(([id, s]) => ({ id, year: id.slice(4), got: s.min >= XMAS_STAMP_MIN, min: s.min, at: s.at }))
-    .sort((a, b) => b.year.localeCompare(a.year));
+    .filter(([id, s]) => isEventStampId(id) && (s.min >= goalOf(id) || live.includes(id)))
+    .concat(live.filter((id) => !stamps.value[id]).map((id) => [id, { at: 0, last: 0, min: 0 }]))
+    .map(([id, s]) => {
+      const kind = id.startsWith('lunar') ? ('lunar' as const) : ('xmas' as const);
+      return { id, kind, year: id.replace(/^\D+/, ''), goal: goalOf(id), got: s.min >= goalOf(id), min: s.min, at: s.at };
+    })
+    // 正在辦的排前面，其他照年份新到舊（同一年聖誕比較晚，排前面）
+    .sort((a, b) => Number(live.includes(b.id)) - Number(live.includes(a.id)) || b.year.localeCompare(a.year) || (a.kind === 'lunar' ? 1 : -1));
 });
 const formatDate = (ms: number) => new Date(ms).toLocaleDateString(locale.value, { year: 'numeric', month: 'numeric', day: 'numeric' });
 // 章的階級＋離下一階還差多少
@@ -170,6 +179,11 @@ function subLine(id: string): string {
   border-color: #2f8a4a;
   box-shadow: inset 0 0 0 2px rgba(217, 72, 58, 0.5), 0 0 6px rgba(47, 138, 74, 0.5);
   background: rgba(47, 138, 74, 0.14);
+}
+.stamp-lunar {
+  border-color: #c9271f;
+  box-shadow: inset 0 0 0 2px rgba(224, 178, 58, 0.6), 0 0 6px rgba(201, 39, 31, 0.5);
+  background: rgba(201, 39, 31, 0.12);
 }
 .tier-text-0 {
   color: #b0763a;

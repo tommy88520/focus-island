@@ -881,6 +881,8 @@ export const KUALALUMPUR: CityDef = {
   title: { 'zh-TW': '吉隆坡 · 雙子星塔與亞羅街', 'en-US': 'Kuala Lumpur · Twin Towers & Jalan Alor' },
   stop: { 'zh-TW': '吉隆坡（KL Sentral）', 'en-US': 'Kuala Lumpur (KL Sentral)' },
   emoji: '🕌',
+  // 農曆新年掛一串燈籠（lunar.ts）
+  lunarSpot: { x: 37, y: 24, w: 6 },
   station: {
     x: stationX,
     y: KL.station.line + 0.6,

@@ -146,6 +146,8 @@ export function useAccount() {
         // 每日任務、連續天數獎勵也合起來（不會在另一台再領一次）
         quest: mergeQuestDay(local.prefs.quest, cloud.prefs.quest),
         streakPaid: [...new Set([...(local.prefs.streakPaid ?? []), ...(cloud.prefs.streakPaid ?? [])])].slice(-40),
+        // 農曆新年紅包：哪一台領過就算領過
+        redEnvelopes: [...new Set([...(local.prefs.redEnvelopes ?? []), ...(cloud.prefs.redEnvelopes ?? [])])].slice(-20),
       }),
       progress: mergeProgress(local.progress, cloud.progress),
       ...(cloud.displayName || local.displayName ? { displayName: cloud.displayName || local.displayName } : {}),

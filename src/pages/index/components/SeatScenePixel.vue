@@ -298,6 +298,9 @@ import {
   type OutdoorKind,
   drawCartoonTruck,
 } from 'src/pages/index/pixel/pixelWorld';
+import { lanternRackSpots, lunarSeason, RACK_H } from 'src/pages/index/pixel/lunar';
+// 農曆新年期間路燈掛燈籠（載入時算一次）
+const LUNAR_LAMPS = lunarSeason() !== null;
 import { Notify } from 'quasar';
 import { useDailyQuests } from 'src/composables/useDailyQuests';
 import { TRUCK_HALF_W, TRUCK_LANE_X, TRUCK_LEN, TRUCK_PERIOD, TRUCK_RUN } from 'src/pages/index/secrets';
@@ -2286,6 +2289,11 @@ function drawNightLighting(c: CanvasRenderingContext2D, seconds: number, tint = 
       glow(cx, base - 40, 56, 'rgba(255, 220, 150, 0.3)');
       glow(cx, base - 100, 26 + Math.sin(seconds * 3) * 4, 'rgba(255, 230, 120, 0.6)');
     }
+    // 農曆新年：燈籠架三顆大燈籠、路燈上的小燈籠發紅光
+    if (prop.kind === 'lunarDecor' && prop.variant === 1) {
+      for (const [lx, s, , dy] of lanternRackSpots(prop.tx * TILE, prop.w * TILE)) glow(lx, (prop.ty + prop.h) * TILE - RACK_H + dy + 6 * s, 10 + 8 * s, 'rgba(255, 120, 80, 0.4)');
+    }
+    if (prop.kind === 'streetLamp' && LUNAR_LAMPS) glow(prop.tx * TILE + 5, prop.ty * TILE - 12, 14, 'rgba(255, 110, 70, 0.4)');
     if (prop.kind === 'houseC') glow((prop.tx + 1) * TILE, (prop.ty + prop.h) * TILE - 18, 30, 'rgba(255, 210, 140, 0.3)');
     // 路燈：燈頭一團光＋照在地上的一圈
     if (prop.kind === 'streetLamp') {

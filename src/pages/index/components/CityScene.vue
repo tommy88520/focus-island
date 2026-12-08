@@ -139,6 +139,7 @@ import { drawRoadVehicle } from 'src/pages/index/pixel/miaokouArt';
 import type { CityDef, CityId, CityInfo, DrawCtx, Rect } from 'src/pages/index/pixel/city';
 import { CITY_META, type CityMeta } from 'src/pages/index/pixel/cityMeta';
 import { CITY_ORDER, COUNTRIES, COUNTRY_NAMES } from 'src/pages/index/pixel/city';
+import { drawLanternPosts, lunarSeason, lunarStringLights } from 'src/pages/index/pixel/lunar';
 import { drawXmasTree, isXmasSeason } from 'src/pages/index/pixel/xmas';
 
 const props = defineProps<{
@@ -200,6 +201,7 @@ const pierCities = computed<CityMeta[]>(() => (CITY_ORDER as readonly CityId[]).
 
 // 12 月：這張地圖有指定位置就放一棵聖誕樹（擋路）
 const XMAS = isXmasSeason() && city.xmasTree ? city.xmasTree : null;
+const LUNAR = lunarSeason() && city.lunarSpot ? city.lunarSpot : null;
 const inRect = (x: number, y: number, r: Rect) => x > r.x0 && x < r.x1 && y > r.y0 && y < r.y1;
 const blocked = (x: number, y: number) =>
   x < 0.5 || x > W - 0.5 || y < 0.5 || y > H - 0.5 ||
@@ -697,6 +699,7 @@ function render(seconds: number): void {
   const items: { y: number; draw: () => void }[] = [];
   for (const p of city.props) items.push({ y: p.sortY ? p.sortY(d) : p.y, draw: () => p.draw(c, d) });
   if (XMAS) items.push({ y: XMAS.y, draw: () => drawXmasTree(c, XMAS.x * T, XMAS.y * T, 2, seconds) });
+  if (LUNAR) items.push({ y: LUNAR.y, draw: () => drawLanternPosts(c, LUNAR.x * T, LUNAR.y * T, LUNAR.w * T, seconds, d.night) });
   SEATS.forEach((spot, i) => items.push({ y: spot.y, draw: () => drawSeated(c, i, d) }));
   for (const w of WALKERS) {
     const p = walkerPos(w, seconds);
@@ -722,7 +725,8 @@ function render(seconds: number): void {
     c.rect(0, 0, W * T, H * T);
     c.clip();
     const xmasLights = XMAS ? [{ x: XMAS.x * T, y: XMAS.y * T - 40, r: 56, color: 'rgba(255, 220, 150, 0.3)' }, { x: XMAS.x * T, y: XMAS.y * T - 100, r: 28 + Math.sin(seconds * 3) * 4, color: 'rgba(255, 230, 120, 0.6)' }] : [];
-    for (const l of [...city.lights, ...xmasLights]) {
+    const lunarLights = LUNAR ? lunarStringLights(LUNAR) : [];
+    for (const l of [...city.lights, ...xmasLights, ...lunarLights]) {
       const g = c.createRadialGradient(l.x, l.y, 0, l.x, l.y, l.r);
       g.addColorStop(0, l.color ?? 'rgba(255, 210, 140, 0.45)');
       g.addColorStop(1, 'rgba(0,0,0,0)');

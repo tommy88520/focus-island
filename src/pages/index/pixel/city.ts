@@ -154,6 +154,8 @@ export interface CityDef {
   nightTint?: string;
   // 12 月放大聖誕樹的地方（格；樹幹底部中心），要留 4 格寬、6 格高的空地（xmas.ts）
   xmasTree?: { x: number; y: number };
+  // 農曆新年掛一串燈籠的地方（格）：x 左柱、y 地面、w 寬；柱子不擋路，要選不會擋住座位、店家的地方（lunar.ts）
+  lunarSpot?: { x: number; y: number; w: number };
   // 晚上會亮的燈（世界座標 px）
   lights: { x: number; y: number; r: number; color?: string }[];
   hintDesktop: Text2;

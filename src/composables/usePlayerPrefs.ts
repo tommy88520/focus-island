@@ -114,6 +114,8 @@ export interface PlayerPrefs {
   hidePresence: boolean;
   // 連續天數的獎勵發過哪些（「連續開始那天:天數」，同一段連續只發一次）
   streakPaid: string[];
+  // 農曆新年紅包領過的年份（"2027"…；一年只發一次，雲端同步取聯集）
+  redEnvelopes: string[];
 }
 
 const COIN_FLOOR = 300;
@@ -123,7 +125,7 @@ export function applyCoinFloor(p: PlayerPrefs): PlayerPrefs {
   return p.coinFloor300 ? p : { ...p, coins: Math.max(p.coins, COIN_FLOOR), coinFloor300: true };
 }
 
-const DEFAULTS: PlayerPrefs = { dailyGoalHours: 6, hair: 0, shirt: 0, body: 0, acc: 0, ownedAcc: [], whispersOff: false, blocked: [], watchInvitesOff: false, carLivery: 0, garden: [], homeVisited: false, villaGarden: false, doNotDisturb: false, groupFocus: false, notifications: false, sceneClock: true, coins: COIN_FLOOR, coinFloor300: true, stamps: {}, quest: { day: '', places: {}, done: [] }, streakPaid: [], hidePresence: false };
+const DEFAULTS: PlayerPrefs = { dailyGoalHours: 6, hair: 0, shirt: 0, body: 0, acc: 0, ownedAcc: [], whispersOff: false, blocked: [], watchInvitesOff: false, carLivery: 0, garden: [], homeVisited: false, villaGarden: false, doNotDisturb: false, groupFocus: false, notifications: false, sceneClock: true, coins: COIN_FLOOR, coinFloor300: true, stamps: {}, quest: { day: '', places: {}, done: [] }, streakPaid: [], hidePresence: false, redEnvelopes: [] };
 
 function load(): PlayerPrefs {
   try {
@@ -153,6 +155,7 @@ function load(): PlayerPrefs {
       quest: cleanQuestDay(parsed.quest),
       hidePresence: parsed.hidePresence === true,
       streakPaid: Array.isArray(parsed.streakPaid) ? parsed.streakPaid.filter((v): v is string => typeof v === 'string').slice(-40) : [],
+      redEnvelopes: Array.isArray(parsed.redEnvelopes) ? parsed.redEnvelopes.filter((v): v is string => typeof v === 'string' && /^\d{4}$/.test(v)).slice(-20) : [],
     };
   } catch {
     return { ...DEFAULTS };

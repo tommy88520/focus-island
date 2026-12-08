@@ -1306,6 +1306,8 @@ export const SHANGHAI: CityDef = {
   title: { 'zh-TW': '上海 · 外灘與豫園', 'en-US': 'Shanghai · The Bund & Yuyuan' },
   stop: { 'zh-TW': '上海（地鐵往浦東機場）', 'en-US': 'Shanghai (Metro to Pudong Airport)' },
   emoji: '🌃',
+  // 農曆新年掛一串燈籠（lunar.ts）
+  lunarSpot: { x: 19, y: 29.5, w: 10 },
   station: {
     x: stationX,
     y: SH.station.line + 0.6,

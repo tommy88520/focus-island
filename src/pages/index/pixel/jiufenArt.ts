@@ -883,6 +883,8 @@ export const JIUFEN: CityDef = {
   title: { 'zh-TW': '九份 · 老街', 'en-US': 'Jiufen · Old Street' },
   stop: { 'zh-TW': '九份', 'en-US': 'Jiufen' },
   emoji: '🏮',
+  // 農曆新年掛一串燈籠（lunar.ts）
+  lunarSpot: { x: 32.5, y: 12.3, w: 8 },
   station: {
     x: stationX,
     y: JF.roadY0 - 0.9,

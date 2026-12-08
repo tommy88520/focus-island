@@ -1,24 +1,26 @@
 // 聖誕活動（每年 12 月，台灣時間）：主地圖台北車站前一棵大聖誕樹、幾張城市地圖各一棵小的；
 // 活動期間專注滿 25 分鐘拿「聖誕限定章」（護照的活動分區，id = xmasYYYY）。全部用時間算，不加伺服器狀態。
 
+import { eventNow } from '../eventClock';
 import { px } from './pixelUtil';
 
 function taiwanDate(now: Date): Date {
   return new Date(now.getTime() + (now.getTimezoneOffset() + 480) * 60_000);
 }
 
-export function isXmasSeason(now = new Date()): boolean {
+export function isXmasSeason(now = eventNow()): boolean {
   return taiwanDate(now).getMonth() === 11;
 }
 
 // 今年的限定章 id（存進 PlayerPrefs.stamps；id 只能英數）
-export function xmasEventId(now = new Date()): string {
+export function xmasEventId(now = eventNow()): string {
   return `xmas${taiwanDate(now).getFullYear()}`;
 }
 export const XMAS_STAMP_MIN = 25;
 
+// 活動限定章（聖誕 xmasYYYY、農曆新年 lunarYYYY）：不算進一般章數
 export function isEventStampId(id: string): boolean {
-  return /^xmas\d{4}$/.test(id);
+  return /^(xmas|lunar)\d{4}$/.test(id);
 }
 
 const BULBS = ['#ff4a4a', '#ffd34a', '#4ab8ff', '#7dff7a', '#ff8ad8'];

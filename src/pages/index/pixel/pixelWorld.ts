@@ -4,6 +4,7 @@
 
 import { MIAOKOU_ITEMS } from './miaokou';
 import { isMarketDay, XY } from './xinyi';
+import { drawLantern, drawLanternRack, drawZodiac, lunarSeason } from './lunar';
 import { drawXmasTree, isXmasSeason } from './xmas';
 import {
   drawBambooFence,
@@ -58,7 +59,9 @@ export type OutdoorKind =
   | 'laundry'
   | 'marketTent'
   // 12 月才有：台北車站前的大聖誕樹（xmas.ts）
-  | 'xmasTree';
+  | 'xmasTree'
+  // 農曆新年才有（lunar.ts）：站前右邊草坪的生肖擺飾、燈籠架（variant 0 生肖、1 燈籠架）
+  | 'lunarDecor';
 
 export interface OutdoorProp {
   kind: OutdoorKind;
@@ -397,6 +400,8 @@ export function createOutdoorWorld(libraryWidth: number, libraryHeight: number, 
     prop('streetLamp', 21, -5),
     // 12 月：左邊草坪中間一棵大聖誕樹（2×2 擋路）
     ...(isXmasSeason() ? [prop('xmasTree', 6, -3.4, 2, 2)] : []),
+    // 農曆新年：右邊草坪長椅兩側，左邊生肖、右邊燈籠架（各擋一小塊）
+    ...(lunarSeason() ? [prop('lunarDecor', 22.4, -3.1, 1.6, 1.3, true, 0), prop('lunarDecor', 26.4, -3.4, 1.4, 1.4, true, 1)] : []),
     // 車站跟村子中間的小空地
     prop('streetTree', 29, -12),
     prop('streetTree', 30, -9),
@@ -451,6 +456,7 @@ export function createOutdoorWorld(libraryWidth: number, libraryHeight: number, 
       { x: 43, y: -6.8, text: { 'zh-TW': "☕ 好丘 good cho's", 'en-US': "☕ Good Cho's" } },
       // 聖誕樹的牌子：告訴大家有限定章
       ...(isXmasSeason() ? [{ x: 7, y: -0.7, text: { 'zh-TW': '🎄 聖誕樹 · 限定章', 'en-US': '🎄 Xmas tree · stamp' } }] : []),
+      ...(lunarSeason() ? [{ x: 25, y: -0.7, text: { 'zh-TW': '🧧 新春快樂 · 限定章', 'en-US': '🧧 Lunar New Year · stamp' } }] : []),
     ],
     mrtTriggers: [
       { station: 'main', x: XY.gates.x, y: XY.gates.y, r: 1.1 },
@@ -574,6 +580,9 @@ function paintTower101(ctx: CanvasRenderingContext2D, x: number, y: number, w: n
   }
 }
 
+// 載入時算一次（活動跨日開始結束時，重新整理才會換）
+const LUNAR_NOW = lunarSeason();
+
 export function paintOutdoorProp(ctx: CanvasRenderingContext2D, prop: OutdoorProp, seconds: number, night: boolean): void {
   const x = prop.tx * TILE;
   const y = prop.ty * TILE;
@@ -645,6 +654,8 @@ export function paintOutdoorProp(ctx: CanvasRenderingContext2D, prop: OutdoorPro
       px(ctx, '#3d424c', x + 7, y - 26, 6, 2);
       px(ctx, '#2f333b', x + 10, y - 25, 6, 3);
       px(ctx, night ? '#fff1a8' : '#cfd5de', x + 11, y - 22, 4, 2);
+      // 農曆新年：燈柱上掛一顆紅燈籠
+      if (LUNAR_NOW) drawLantern(ctx, x + 5, y - 20, 1, seconds + prop.tx, night);
       break;
     }
     case 'stationGates':
@@ -686,6 +697,12 @@ export function paintOutdoorProp(ctx: CanvasRenderingContext2D, prop: OutdoorPro
     case 'xmasTree':
       drawXmasTree(ctx, x + w / 2, y + h - 2, 2, seconds);
       break;
+    case 'lunarDecor': {
+      if (!LUNAR_NOW) break;
+      if (variant === 0) drawZodiac(ctx, LUNAR_NOW.zodiac, x + w / 2, y + h, seconds);
+      else drawLanternRack(ctx, x, y + h, w, seconds, night);
+      break;
+    }
     case 'solid':
       break;
   }

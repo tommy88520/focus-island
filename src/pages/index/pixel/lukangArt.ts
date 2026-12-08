@@ -1705,6 +1705,8 @@ export const LUKANG: CityDef = {
   title: { 'zh-TW': '鹿港 · 天后宮與老街', 'en-US': 'Lukang · Mazu Temple & Old Street' },
   stop: { 'zh-TW': '鹿港（彰化轉客運）', 'en-US': 'Lukang (bus from Changhua)' },
   emoji: '🛕',
+  // 農曆新年掛一串燈籠（lunar.ts）
+  lunarSpot: { x: 24, y: 34.3, w: 10 },
   station: {
     x: LK.stationX,
     y: LK.roadS - 0.8,

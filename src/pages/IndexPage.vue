@@ -122,6 +122,7 @@
           <PassportPanel v-if="passportOpen && sceneLocation !== 'home'" @close="passportOpen = false" />
           <div v-if="useCanvasScene && passportToast && !passportOpen && !friendsOpen" class="pixel-panel pointer-events-none absolute left-1/2 top-14 z-30 -translate-x-1/2 whitespace-nowrap px-3 py-1.5 text-xs font-black" role="status">{{ passportToast }}</div>
           <FocusSummaryCard v-if="focusSummary && useCanvasScene" :data="focusSummary" :scene-root="sceneShellRef" @close="focusSummary = null" />
+          <RedEnvelopeCard v-if="redEnvelope && useCanvasScene && !focusSummary" :coins="redEnvelope" @close="redEnvelope = 0" />
           <HomeScene
             v-if="useCanvasScene && sceneLocation === 'home'"
             ref="homeSceneRef"
@@ -422,10 +423,12 @@ import HomeScene from 'src/pages/index/components/HomeScene.vue';
 import FriendsPanel from 'src/pages/index/components/FriendsPanel.vue';
 import PassportPanel from 'src/pages/index/components/PassportPanel.vue';
 import FocusSummaryCard from 'src/pages/index/components/FocusSummaryCard.vue';
+import RedEnvelopeCard from 'src/pages/index/components/RedEnvelopeCard.vue';
 import type { FocusSummary } from 'src/pages/index/focusShareImage';
 import { isStampScene, minutesToNextTier, passportPlaces, stampCount, stampTier, unlockedSouvenirs, visitStamp } from 'src/pages/index/passport';
 import { GARDEN_ITEM_BY_ID } from 'src/pages/index/pixel/homeArt';
 import { isXmasSeason, XMAS_STAMP_MIN, xmasEventId } from 'src/pages/index/pixel/xmas';
+import { LUNAR_GIFT_COINS, LUNAR_STAMP_MIN, lunarEventId, lunarSeason } from 'src/pages/index/pixel/lunar';
 import SceneTransition from 'src/pages/index/components/SceneTransition.vue';
 import { playTransition, transition } from 'src/pages/index/sceneTransition';
 import LoginDialog from 'src/pages/index/components/LoginDialog.vue';
@@ -1251,6 +1254,24 @@ watch(
 );
 // 登入了：背景抓一次好友清單（有人邀請你，家裡的好友鈕會有紅點）
 if (account.session.value) onMounted(() => window.setTimeout(() => void friendsApi.refresh(), 3000));
+
+// 農曆新年紅包：活動期間第一次打開網站送 88 枚專注幣（一年一次）。
+// 有登入的話等雲端同步完再發（同步時專注幣以雲端那份為準，先發會被蓋掉；領過的年份兩邊取聯集）
+const redEnvelope = ref(0);
+function tryRedEnvelope(): void {
+  const season = lunarSeason();
+  if (!season) return;
+  if (account.syncing.value) {
+    window.setTimeout(tryRedEnvelope, 1500);
+    return;
+  }
+  const year = String(season.year);
+  if (playerPrefs.value.redEnvelopes.includes(year)) return;
+  playerPrefs.value.redEnvelopes = [...playerPrefs.value.redEnvelopes, year].slice(-20);
+  playerPrefs.value.coins += LUNAR_GIFT_COINS;
+  redEnvelope.value = LUNAR_GIFT_COINS;
+}
+if (lunarSeason()) onMounted(() => window.setTimeout(tryRedEnvelope, 3500));
 const homeSceneRef = ref<(SceneHandle & { requestLeave: () => boolean; guardThen: (action: () => void) => void }) | null>(null);
 // 換地圖的過場：還沒有人先叫過場（例如捷運面板），就依目的地自己挑一個
 watch(sceneLocation, (to, from) => {
@@ -1453,6 +1474,14 @@ watch(
         const min = (ev?.min ?? 0) + (now - before);
         playerPrefs.value.stamps = { ...playerPrefs.value.stamps, [id]: { at: ev && ev.min >= XMAS_STAMP_MIN ? ev.at : Date.now(), last: Date.now(), min } };
         if ((ev?.min ?? 0) < XMAS_STAMP_MIN && min >= XMAS_STAMP_MIN) showPassportToast(t.value.passport.xmasGot);
+      }
+      // 農曆新年活動：一樣記在今年的新春限定章上
+      if (lunarSeason()) {
+        const id = lunarEventId();
+        const ev = playerPrefs.value.stamps[id];
+        const min = (ev?.min ?? 0) + (now - before);
+        playerPrefs.value.stamps = { ...playerPrefs.value.stamps, [id]: { at: ev && ev.min >= LUNAR_STAMP_MIN ? ev.at : Date.now(), last: Date.now(), min } };
+        if ((ev?.min ?? 0) < LUNAR_STAMP_MIN && min >= LUNAR_STAMP_MIN) showPassportToast(t.value.passport.lunarGot);
       }
       // 旅行護照：專注的分鐘記在現在這張地圖
       const loc = sceneLocation.value;

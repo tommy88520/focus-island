@@ -989,6 +989,8 @@ export const TAINAN: CityDef = {
   title: { 'zh-TW': '臺南 · 孔廟', 'en-US': 'Tainan · Confucius Temple' },
   stop: { 'zh-TW': '臺南（孔廟）', 'en-US': 'Tainan (Confucius Temple)' },
   emoji: '🏯',
+  // 農曆新年掛一串燈籠（lunar.ts）
+  lunarSpot: { x: 8, y: 24, w: 9 },
   station: {
     x: TN.busStop.x + 1.4,
     y: TN.busStop.y + 0.1,
