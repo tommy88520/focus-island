@@ -80,19 +80,20 @@
             <q-icon :name="sceneFullscreen ? 'fullscreen_exit' : 'fullscreen'" size="20px" />
           </button>
           <!-- 回自己家、好友：每張地圖左上角都有（沒登入先跳登入）；家裡的好友鈕在家裡右上角 -->
-          <div v-if="useCanvasScene && sceneLocation !== 'home'" class="absolute left-[3.25rem] top-2 z-20 !flex !flex-nowrap gap-1.5 max-[400px]:gap-1">
+          <!-- 賽車那幾張多一顆「回圖書館」：手機（≤400 寬）四顆放不下就藏起來（頁首就有「搭車回圖書館」；全螢幕會轉橫的，放得下） -->
+          <div v-if="useCanvasScene && sceneLocation !== 'home'" class="scene-top-btns absolute left-[3.25rem] top-2 z-20 !flex !flex-nowrap gap-1.5 max-[400px]:gap-1" :class="{ 'scene-top-btns--four': racingScene, 'scene-top-btns--fs': sceneFullscreen }">
             <button type="button" class="pixel-btn h-9 whitespace-nowrap px-2.5 text-xs max-[400px]:!px-2" @click="goHome">
               🏠 {{ t.home.goHome }}
             </button>
             <button type="button" class="pixel-btn h-9 whitespace-nowrap px-2.5 text-xs max-[400px]:!px-2" @click="openFriends">
               👥 {{ t.friends.button }}<span v-if="friendsApi.incoming.value.length" class="ml-1 rounded-full bg-[#e25a4a] px-1.5 text-[10px] font-black text-white">{{ friendsApi.incoming.value.length }}</span>
             </button>
-            <!-- 旅行護照（賽車那幾張已經有一顆回圖書館，手機上放不下就不放） -->
-            <button v-if="!racingScene" type="button" class="pixel-btn h-9 whitespace-nowrap px-2.5 text-xs max-[400px]:!px-2" @click="openPassport">
+            <!-- 旅行護照（每張地圖都有，賽車那幾張也是） -->
+            <button type="button" class="pixel-btn h-9 whitespace-nowrap px-2.5 text-xs max-[400px]:!px-2" @click="openPassport">
               🛂 {{ t.passport.button }}
             </button>
             <!-- 賽車那幾張（F1 月台、賽道）：一鍵搭車回圖書館，不用走回地圖邊的車站；專注中不給（要先站起來結束專注） -->
-            <button v-if="racingScene && !store.isRunning" type="button" class="pixel-btn h-9 whitespace-nowrap px-2.5 text-xs max-[400px]:!px-2" @click="leaveScene">
+            <button v-if="racingScene && !store.isRunning" type="button" class="scene-top-btns__back pixel-btn h-9 whitespace-nowrap px-2.5 text-xs max-[400px]:!px-2" @click="leaveScene">
               🚇 {{ t.indexPage.backToLibraryShort }}
             </button>
           </div>
@@ -1991,6 +1992,19 @@ watch(
 </script>
 
 <style scoped>
+/* 地圖左上角的按鈕列：放不下時可以橫向滑（保險）；賽車那幾張的「回圖書館」在 ≤400 寬藏起來 */
+.scene-top-btns {
+  max-width: calc(100% - 3.75rem);
+  overflow-x: auto;
+  scrollbar-width: none;
+  /* 按鈕底下 3px 的陰影不要被 overflow 切掉 */
+  padding-bottom: 4px;
+}
+@media (max-width: 400px) {
+  .scene-top-btns--four:not(.scene-top-btns--fs) .scene-top-btns__back {
+    display: none;
+  }
+}
 .scene-shell,
 .scene-rotor {
   position: relative;

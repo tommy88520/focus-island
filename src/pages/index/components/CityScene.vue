@@ -588,12 +588,40 @@ function drawSwimmer(c: CanvasRenderingContext2D, x: number, y: number, colors: 
 
 // 名牌不能超出畫面（手機很窄）：東西本身在畫面外就不畫，在畫面內但名牌太寬就往內推
 let pillMaxX = Infinity;
+const PILL_H = 20;
+interface PillBox {
+  x0: number;
+  x1: number;
+  y0: number;
+  y1: number;
+}
+// 名牌的框（畫面座標）；東西在畫面外回 null
+function pillBox(c: CanvasRenderingContext2D, text: string, cx: number, bottom: number): (PillBox & { cx: number }) | null {
+  c.font = '700 12px system-ui, -apple-system, "PingFang TC", sans-serif';
+  const width = pillTextWidth(c, text) + 14;
+  if (cx < 0 || cx > pillMaxX) return null;
+  cx = Math.min(Math.max(cx, width / 2 + 4), pillMaxX - width / 2 - 4);
+  return { cx, x0: cx - width / 2, x1: cx + width / 2, y0: bottom - PILL_H, y1: bottom };
+}
+const boxesHit = (a: PillBox, b: PillBox) => a.x0 < b.x1 + 2 && b.x0 < a.x1 + 2 && a.y0 < b.y1 + 1 && b.y0 < a.y1 + 1;
+// 地圖上固定的名牌（車站、店家、座位區…）：照優先順序放，跟已經放好的疊到就往上推，推 2 次還疊就不畫
+function placePill(c: CanvasRenderingContext2D, placed: PillBox[], text: string, cx: number, bottom: number, color: string, must = false): void {
+  for (let tries = 0; tries < 3; tries += 1) {
+    const b = pillBox(c, text, cx, bottom - tries * (PILL_H + 3));
+    if (!b) return;
+    if (must || !placed.some((p) => boxesHit(p, b))) {
+      placed.push(b);
+      pill(c, text, cx, b.y1, color);
+      return;
+    }
+  }
+}
 function pill(c: CanvasRenderingContext2D, text: string, cx: number, bottom: number, color: string): void {
   c.font = '700 12px system-ui, -apple-system, "PingFang TC", sans-serif';
   const width = pillTextWidth(c, text) + 14;
   if (cx < 0 || cx > pillMaxX) return;
   cx = Math.min(Math.max(cx, width / 2 + 4), pillMaxX - width / 2 - 4);
-  const height = 20;
+  const height = PILL_H;
   c.fillStyle = 'rgba(15, 23, 42, 0.86)';
   c.beginPath();
   c.roundRect(Math.round(cx - width / 2), Math.round(bottom - height), width, height, height / 2);
@@ -720,10 +748,6 @@ function render(seconds: number): void {
     const p = screen(other.x + 0.45, other.y - 0.55);
     ctx.fillText(SHOP_ITEM_EMOJI[other.remote.item], p.x, p.y);
   }
-  for (const l of city.labels) {
-    const p = screen(l.x, l.y);
-    pill(ctx, l.text[locale.value], p.x, p.y, l.color);
-  }
   // 站到車站／出境口／碼頭旁邊時，那幾個名牌往上讓開，才不會跟「我」的名牌疊在一起
   const mp = seatedIndex === null ? screen(me.x, me.y - 1) : null;
   const dodgeMe = (p: { x: number; y: number }, text: string) => {
@@ -733,28 +757,34 @@ function render(seconds: number): void {
     const meW = pillTextWidth(ctx!, t.value.common.meLabel) + 14;
     return Math.abs(p.x - mp.x) < (w + meW) / 2 + 2 && Math.abs(p.y - mp.y) < 22 ? { x: p.x, y: mp.y - 23 } : p;
   };
+  // 地圖縮小（手機）時名牌會擠在一起：車站類一定畫，再來求籤、店家、座位區，疊到的往上推或省略
+  const placed: PillBox[] = [];
   const stationText = `${lineEmoji} ${city.station.name[locale.value]}`;
   const sp = dodgeMe(screen(city.station.x, city.station.y - 1.2), stationText);
-  pill(ctx, stationText, sp.x, sp.y, '#fbbf24');
+  placePill(ctx, placed, stationText, sp.x, sp.y, '#fbbf24', true);
   if (city.gate) {
     const gateText = `✈️ ${city.gate.name[locale.value]}`;
     const gp = dodgeMe(screen(city.gate.x, city.gate.y - 1.2), gateText);
-    pill(ctx, gateText, gp.x, gp.y, '#7dd3fc');
+    placePill(ctx, placed, gateText, gp.x, gp.y, '#7dd3fc', true);
   }
   if (city.pier) {
     const pierText = `🛳️ ${city.pier.name[locale.value]}`;
     const pp = dodgeMe(screen(city.pier.x, city.pier.y - 1.2), pierText);
-    pill(ctx, pierText, pp.x, pp.y, '#7dd3fc');
+    placePill(ctx, placed, pierText, pp.x, pp.y, '#7dd3fc', true);
   }
   if (city.fortune) {
     const fp = screen(city.fortune.label.x, city.fortune.label.y);
-    pill(ctx, `🙏 ${city.fortune.title[locale.value]}`, fp.x, fp.y, '#f2c14e');
+    placePill(ctx, placed, `🙏 ${city.fortune.title[locale.value]}`, fp.x, fp.y, '#f2c14e');
   }
   city.shops.forEach((s) => {
     const at = s.label ?? { x: (s.at.x0 + s.at.x1) / 2, y: s.at.y0 };
     const p = screen(at.x, at.y);
-    pill(ctx!, `🛍️ ${s.name[locale.value]}`, p.x, p.y, '#94a3b8');
+    placePill(ctx!, placed, `🛍️ ${s.name[locale.value]}`, p.x, p.y, '#94a3b8');
   });
+  for (const l of city.labels) {
+    const p = screen(l.x, l.y);
+    placePill(ctx, placed, l.text[locale.value], p.x, p.y, l.color);
+  }
   if (mp) pill(ctx, t.value.common.meLabel, mp.x, mp.y, '#fbbf24');
   for (const other of shownRemotes) {
     const op = screen(other.x, other.y - 1);
