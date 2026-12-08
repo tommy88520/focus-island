@@ -81,7 +81,7 @@
       class="bg-transparent"
     >
       <div class="flex h-full flex-col p-3 sm:p-4 lg:pl-4 lg:pr-0 lg:py-8">
-        <aside class="pixel-panel flex h-full flex-col p-4 sm:p-6">
+        <aside class="pixel-panel flex h-full !flex-nowrap flex-col overflow-y-auto p-4 sm:p-6">
           <div class="pixel-field mb-6 p-3 sm:mb-8 sm:p-4">
             <div class="mb-2 text-[10px] font-black uppercase tracking-[0.2em] text-[color:var(--px-muted)]">
               {{ t.layout.currentStatusLabel }}
@@ -150,9 +150,15 @@
               <p class="mt-1 text-[11px]">{{ displayedRoomInfo.roomName }}</p>
               <p class="mt-1 text-[10px] text-[color:var(--px-muted)]">{{ displayedRoomInfo.zoneDescription }}</p>
             </div>
-            <button type="button" class="pixel-btn mt-3 !flex h-9 w-full items-center justify-center text-xs" @click="openBugReport">
-              🐞 {{ t.bugReport.menu }}
-            </button>
+            <!-- 加到主畫面＋通知說明（已經從主畫面打開就不放）、回報問題：並排省高度（手機選單很擠） -->
+            <div class="mt-3 grid gap-2" :class="standalone ? 'grid-cols-1' : 'grid-cols-[minmax(0,1fr)_minmax(0,1fr)]'">
+              <button v-if="!standalone" type="button" class="pixel-btn !flex !flex-nowrap h-9 min-w-0 items-center justify-center overflow-hidden whitespace-nowrap px-1 text-xs" @click="openInstallGuide">
+                📲 {{ t.install.menu }}
+              </button>
+              <button type="button" class="pixel-btn !flex !flex-nowrap h-9 min-w-0 items-center justify-center overflow-hidden whitespace-nowrap px-1 text-xs" @click="openBugReport">
+                🐞 {{ t.bugReport.menu }}
+              </button>
+            </div>
             <!-- 跟 ptt 專案一樣接 Ko-fi；之後要做儲值再換 -->
             <a :href="COFFEE_URL" target="_blank" rel="noreferrer" class="pixel-btn pixel-btn--primary mt-3 !flex h-9 w-full items-center justify-center text-xs no-underline">
               ☕ {{ t.layout.coffee }}
@@ -163,6 +169,7 @@
       </div>
     </q-drawer>
     <BugReportDialog v-model="bugReportOpen" />
+    <InstallGuideDialog />
     <DailyQuestPanel v-model="questsOpen" />
 
     <q-page-container>
@@ -182,12 +189,19 @@ import { useAccount } from 'src/composables/useAccount';
 import { usePomodoroStore } from 'src/stores/pomodoro';
 import { HAIR_UNLOCK, SHIRT_UNLOCK } from 'src/pages/index/pixel/pixelArt';
 import BugReportDialog from 'src/components/BugReportDialog.vue';
+import InstallGuideDialog from 'src/components/InstallGuideDialog.vue';
+import { installGuideOpen, isStandalone } from 'src/composables/installGuide';
 import DailyQuestPanel from 'src/components/DailyQuestPanel.vue';
 import { useDailyQuests } from 'src/composables/useDailyQuests';
 
 const leftDrawerOpen = ref(false);
 // 回報問題：從選單打開，選單先收起來
 const bugReportOpen = ref(false);
+const standalone = isStandalone();
+function openInstallGuide(): void {
+  leftDrawerOpen.value = false;
+  installGuideOpen.value = true;
+}
 function openBugReport(): void {
   leftDrawerOpen.value = false;
   bugReportOpen.value = true;

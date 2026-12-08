@@ -123,6 +123,15 @@
           <div v-if="useCanvasScene && passportToast && !passportOpen && !friendsOpen" class="pixel-panel pointer-events-none absolute left-1/2 top-14 z-30 -translate-x-1/2 whitespace-nowrap px-3 py-1.5 text-xs font-black" role="status">{{ passportToast }}</div>
           <FocusSummaryCard v-if="focusSummary && useCanvasScene" :data="focusSummary" :scene-root="sceneShellRef" @close="focusSummary = null" />
           <RedEnvelopeCard v-if="redEnvelope && useCanvasScene && !focusSummary" :coins="redEnvelope" @close="redEnvelope = 0" />
+          <!-- 手機瀏覽器第一次專注完：問要不要加到主畫面（只問一次） -->
+          <div v-if="installHint && useCanvasScene && !focusSummary && !redEnvelope" class="pixel-panel absolute inset-x-3 bottom-3 z-30 mx-auto max-w-[22rem] p-3" role="dialog" :aria-label="t.install.hintTitle">
+            <p class="!mb-0 text-sm font-black">{{ t.install.hintTitle }}</p>
+            <p class="!mb-0 mt-1 text-xs leading-snug">{{ t.install.hintBody }}</p>
+            <div class="mt-2 !flex !flex-nowrap gap-2">
+              <button type="button" class="pixel-btn h-10 flex-1 px-2 text-sm" @click="closeInstallHint(false)">{{ t.install.hintNo }}</button>
+              <button type="button" class="pixel-btn pixel-btn--primary h-10 flex-1 px-2 text-sm" @click="closeInstallHint(true)">{{ t.install.hintHow }}</button>
+            </div>
+          </div>
           <HomeScene
             v-if="useCanvasScene && sceneLocation === 'home'"
             ref="homeSceneRef"
@@ -465,7 +474,8 @@ import {
 import { useLocale } from 'src/composables/useLocale';
 import { usePlayerPrefs, type Stamp } from 'src/composables/usePlayerPrefs';
 import { GROUP_FOCUS_S, groupPhaseAt } from 'src/composables/groupFocus';
-import { requestNotifyPermission, sendFocusNotification } from 'src/composables/focusNotify';
+import { notifySupported, requestNotifyPermission, sendFocusNotification } from 'src/composables/focusNotify';
+import { installGuideOpen, installHintSeen, isPhoneBrowser, markInstallHintSeen } from 'src/composables/installGuide';
 import { useDailyQuests } from 'src/composables/useDailyQuests';
 import { statsOf, type Friend } from 'src/composables/useFriends';
 import { meetLink, savePendingTimer, takePendingTimer, type PendingTimer } from 'src/pages/index/friendTravel';
@@ -1130,6 +1140,18 @@ function loadFocusPreferences() {
 async function handleNotificationsToggle(on: boolean) {
   if (!on) {
     playerPrefs.value.notifications = false;
+    return;
+  }
+  // iPhone 沒加到主畫面時瀏覽器根本沒有通知功能：打開「加到主畫面」說明
+  if (!notifySupported()) {
+    playerPrefs.value.notifications = false;
+    installGuideOpen.value = true;
+    return;
+  }
+  // Android 的瀏覽器只能從 service worker 發通知（我們不註冊 SW）：直接講清楚
+  if (/Android/i.test(navigator.userAgent)) {
+    playerPrefs.value.notifications = false;
+    $q.notify({ message: t.value.install.notifyAndroid, color: 'warning', icon: 'notifications_off', position: 'top', timeout: 5000 });
     return;
   }
   const granted = await requestNotifyPermission();
@@ -1867,8 +1889,17 @@ function restartFocusTimer() {
   }
 }
 
+// 手機瀏覽器（沒從主畫面打開）第一次專注完一輪：跳一次「加到主畫面？」
+const installHint = ref(false);
+function closeInstallHint(show: boolean): void {
+  installHint.value = false;
+  markInstallHintSeen();
+  if (show) installGuideOpen.value = true;
+}
+
 function handleFocusFinished() {
   audio.stopPlayback();
+  if (isPhoneBrowser() && !installHintSeen()) installHint.value = true;
   if (playerPrefs.value.notifications) {
     sendFocusNotification(
       t.value.indexPage.notifySessionComplete,

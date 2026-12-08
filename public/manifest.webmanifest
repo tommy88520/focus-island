@@ -1,0 +1,18 @@
+{
+  "id": "/",
+  "name": "Focus Island 像素自習室",
+  "short_name": "Focus Island",
+  "description": "像素風線上自習室：同步座位、番茄鐘、白噪音、每日專注紀錄。",
+  "lang": "zh-TW",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#1b1d26",
+  "theme_color": "#fbbf24",
+  "icons": [
+    { "src": "/icons/icon-192x192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/icon-512x512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/apple-touch-icon-180x180.png", "sizes": "180x180", "type": "image/png", "purpose": "any" }
+  ]
+}
