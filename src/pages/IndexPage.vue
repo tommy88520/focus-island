@@ -161,6 +161,7 @@
             @position="librarySocket.sendPosition"
             @whisper="librarySocket.sendWhisper"
             @go="sceneLocation = $event"
+            @secret="sceneLocation = 'magic'"
             @leave="sceneLocation = 'library'"
             @end-focus="endFocusToLeave"
           />
@@ -1269,6 +1270,15 @@ watch(sceneLocation, (to, from) => {
     ...Object.fromEntries(CITY_ORDER.map((id) => [id, CITY_META[id].title[locale.value]])),
     ...Object.fromEntries(GP_ORDER.map((id) => [id, CIRCUITS[id].title[locale.value]])),
   };
+  // 隱藏地圖：去魔法世界是魔法陣、去異世界是被卡車撞（卡通的）；回來都是魔法陣
+  if (isCityId(to) && CITY_META[to].hidden) {
+    playTransition(to === 'isekai' ? 'truck' : 'magic', names[to] ?? '');
+    return;
+  }
+  if (isCityId(from) && CITY_META[from].hidden) {
+    playTransition('magic', '', { up: false });
+    return;
+  }
   const f1Line = to === 'f1' || to === 'f1hub' || (GP_ORDER as string[]).includes(to);
   const city = isCityId(to) ? CITY_META[to] : isCityId(from) ? CITY_META[from] : null;
   const cityLine = city ? ({ hsr: 'hsr', red: 'red', tra: 'blue', airport: 'purple', jr: 'jr', metro: 'green', flight: 'green' } as const)[city.line ?? 'hsr'] : null;

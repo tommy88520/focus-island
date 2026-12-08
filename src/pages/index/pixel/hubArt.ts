@@ -434,3 +434,50 @@ export function drawBins(c: CanvasRenderingContext2D, x: number, baseY: number):
   px(c, '#15171f', bx + 2, by - 11, 4, 1);
   px(c, '#15171f', bx + 12, by - 11, 4, 1);
 }
+
+// ── 祕密磁磚（隱藏地圖：魔法世界的入口，secrets.ts）──
+// 兩張海報中間的白磁磚牆上，一塊深藍色、畫著金色彎月和星星的小磁磚；偶爾冒出一兩顆小光點。
+// 有人對著它往牆裡推（push 0–1）時，周圍泛起紫色的光、磁磚縫透出光來
+export function drawMoonTile(c: CanvasRenderingContext2D, L: HubLayout, x: number, seconds: number, push: number): void {
+  const cx = Math.round(x * T);
+  const wy = L.wallY * T;
+  const ty = Math.round(wy + 20);
+  if (push > 0) {
+    const r = 10 + push * 18;
+    const g = c.createRadialGradient(cx, ty + 6, 1, cx, ty + 6, r);
+    g.addColorStop(0, `rgba(255, 236, 160, ${0.55 * push})`);
+    g.addColorStop(0.5, `rgba(176, 132, 255, ${0.4 * push})`);
+    g.addColorStop(1, 'rgba(176, 132, 255, 0)');
+    c.fillStyle = g;
+    c.fillRect(cx - r, ty + 6 - r, r * 2, r * 2);
+    // 磁磚縫透光：越推越亮
+    const a = 0.25 + push * 0.6;
+    for (let k = -2; k <= 2; k += 1) {
+      px(c, `rgba(255, 232, 150, ${a})`, cx - 12, ty + 6 + k * 8, 24, 1);
+      px(c, `rgba(255, 232, 150, ${a})`, cx + k * 8, ty - 10, 1, 32);
+    }
+  }
+  // 磁磚本體
+  px(c, '#8d95a3', cx - 7, ty - 1, 14, 14);
+  px(c, '#1d2550', cx - 6, ty, 12, 12);
+  px(c, '#2a3470', cx - 6, ty, 12, 1);
+  // 彎月（金色，右邊被「咬」掉一塊）
+  px(c, '#f6d36b', cx - 3, ty + 2, 3, 1);
+  px(c, '#f6d36b', cx - 4, ty + 3, 2, 6);
+  px(c, '#f6d36b', cx - 3, ty + 9, 3, 1);
+  px(c, '#f6d36b', cx - 2, ty + 3, 1, 1);
+  px(c, '#f6d36b', cx - 2, ty + 8, 1, 1);
+  // 星星
+  px(c, '#fff3c4', cx + 2, ty + 3, 1, 1);
+  px(c, '#fff3c4', cx + 3, ty + 6, 2, 1);
+  px(c, '#fff3c4', cx + 3, ty + 5, 1, 3);
+  px(c, '#fff3c4', cx + 1, ty + 9, 1, 1);
+  // 偶爾冒出的小光點（大約每 6 秒兩顆往上飄）
+  for (let i = 0; i < 2; i += 1) {
+    const t = (seconds + i * 2.7) % 6;
+    if (t > 1.8) continue;
+    const k = t / 1.8;
+    const a = Math.sin(k * Math.PI) * (0.6 + push * 0.4);
+    px(c, `rgba(255, 240, 170, ${a})`, cx - 4 + i * 7 + Math.round(Math.sin(t * 4) * 1.5), Math.round(ty - 2 - k * 14), 1, 1);
+  }
+}

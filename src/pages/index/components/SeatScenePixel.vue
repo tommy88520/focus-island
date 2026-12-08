@@ -296,7 +296,11 @@ import {
   walkerPose,
   type MrtTrigger,
   type OutdoorKind,
+  drawCartoonTruck,
 } from 'src/pages/index/pixel/pixelWorld';
+import { Notify } from 'quasar';
+import { useDailyQuests } from 'src/composables/useDailyQuests';
+import { TRUCK_HALF_W, TRUCK_LANE_X, TRUCK_LEN, TRUCK_PERIOD, TRUCK_RUN } from 'src/pages/index/secrets';
 import { paintFloorSeat, paintRattanChair } from 'src/pages/index/pixel/xinyiArt';
 import { XY } from 'src/pages/index/pixel/xinyi';
 import { CITY_ORDER, isCityId, type CityId } from 'src/pages/index/pixel/city';
@@ -540,7 +544,7 @@ const stopMain = (name: string) => name.replace(STOP_SUB, '');
 const stopSub = (name: string) => STOP_SUB.exec(name)?.[0] ?? '';
 // 城市地圖放在它真的會搭的那條線上（淡水在紅線、東部走台鐵、其他高鐵）
 function cityStops(line: 'hsr' | 'red' | 'tra' | 'airport') {
-  return CITY_ORDER.filter((id) => (CITY_META[id].line ?? 'hsr') === line).map((id) => ({ key: id, name: CITY_META[id].stop[locale.value], emoji: CITY_META[id].emoji, here: false, go: () => goCity(id) }));
+  return CITY_ORDER.filter((id) => !CITY_META[id].hidden && (CITY_META[id].line ?? 'hsr') === line).map((id) => ({ key: id, name: CITY_META[id].stop[locale.value], emoji: CITY_META[id].emoji, here: false, go: () => goCity(id) }));
 }
 // 小地圖標題：目前在哪一區
 const areaTitle = computed(() => {
@@ -2119,6 +2123,49 @@ function drawLying(c: CanvasRenderingContext2D, colors: AvatarColors, footX: num
   paintSunglasses(c, Math.round(footX - AVATAR_SIZE.w / 2), Math.round(footY - AVATAR_SIZE.h));
 }
 
+// ── 隱藏地圖：101 前面馬路上的卡車（secrets.ts）。時鐘是自己的（被擋住時會停），撞到就轉生到異世界 ──
+const dailyQuests = useDailyQuests();
+let truckClock = 30;
+let truckBraking = false;
+let truckHonkAt = -99;
+let truckFired = false;
+function truckFront(): number | null {
+  if (truckClock > TRUCK_RUN) return null;
+  const y0 = map.world.y0 - 2;
+  const y1 = map.libraryHeight + 3;
+  return y0 + ((y1 - y0) * truckClock) / TRUCK_RUN;
+}
+function updateTruck(dt: number, seconds: number): void {
+  truckBraking = false;
+  const front = truckFront();
+  const onFoot = player.state === 'idle' || player.state === 'walking';
+  if (front !== null && onFoot && Math.abs(player.x - TRUCK_LANE_X) < TRUCK_HALF_W) {
+    const gap = player.y - front;
+    if (dailyQuests.bonusDone.value) {
+      if (gap > -TRUCK_LEN && gap < 0.5 && !truckFired) {
+        truckFired = true;
+        goCity('isekai');
+        return;
+      }
+    } else if (gap > -0.3 && gap < 2.6) {
+      // 還沒解鎖：在人面前急煞、叭一聲，跳提示
+      truckBraking = true;
+      if (seconds - truckHonkAt > 8) {
+        truckHonkAt = seconds;
+        say('me', `😳 ${t.value.seatScene.truckHonk}`);
+        Notify.create({ message: t.value.seatScene.truckLocked, color: 'deep-purple-7', position: 'top', timeout: 5000 });
+      }
+      return;
+    }
+  }
+  truckClock = (truckClock + dt) % TRUCK_PERIOD;
+}
+function truckDrawable(seconds: number): Drawable | null {
+  const front = truckFront();
+  if (front === null) return null;
+  return { sortY: front, draw: (c) => drawCartoonTruck(c, TRUCK_LANE_X, front, seconds, truckBraking) };
+}
+
 // 戶外的建築，以及走來走去的路人、計程車
 function outdoorDrawables(seconds: number): Drawable[] {
   const night = lightingNow() !== 'day';
@@ -2555,6 +2602,8 @@ function render(seconds: number): void {
     ...remoteDrawables(seconds),
     ...outdoorDrawables(seconds),
   ];
+  const truck = truckDrawable(seconds);
+  if (truck) drawables.push(truck);
   const me = playerDrawable(seconds);
   if (me) drawables.push(me);
   drawables.sort((a, b) => a.sortY - b.sortY);
@@ -2683,6 +2732,7 @@ function animate(time: number): void {
   const dt = lastFrameTime ? Math.min(0.05, seconds - lastFrameTime) : 0;
   lastFrameTime = seconds;
   updatePlayer(dt);
+  updateTruck(dt, seconds);
   returnIdleVehicles();
   updateRemotePlayers();
   syncPosition(seconds);

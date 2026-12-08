@@ -22,6 +22,8 @@
         <p class="!mb-2 !text-[11px] font-black">🚇 {{ t.f1.stationPrompt }}</p>
         <button type="button" class="pixel-btn pixel-btn--primary h-9 px-4 text-xs" @click="emit('leave')">{{ t.f1.goBack }}</button>
       </div>
+      <!-- 祕密磁磚：還沒解鎖時推牆的提示 -->
+      <div v-if="secretHint" class="pixel-panel pointer-events-none absolute left-1/2 top-14 z-10 w-max max-w-[calc(100%-1.5rem)] -translate-x-1/2 px-3 py-2 text-center text-xs font-bold leading-snug" role="status">{{ secretHint }}</div>
 
       <div
         v-if="isTouch"
@@ -63,6 +65,7 @@ import { px, pillTextWidth, fillPillText, canvasDpr, drawLayer, layerCanvas } fr
 import { rememberScene, takeArrival } from 'src/pages/index/shareLocation';
 import { pickSeatSpot } from 'src/pages/index/seatPick';
 import { CIRCUITS } from 'src/pages/index/pixel/circuits';
+import { MAGIC_PUSH_S, MAGIC_WALL_X, magicStampsLeft } from 'src/pages/index/secrets';
 import {
   drawBins,
   drawDepartureBoard,
@@ -72,6 +75,7 @@ import {
   drawHubBenchSeat,
   drawHubPillar,
   drawHubTrain,
+  drawMoonTile,
   drawPlant,
   drawScreenDoors,
   drawVending,
@@ -90,7 +94,7 @@ const props = defineProps<{
   // 從哪條賽道回來（站在那個車門前）；從圖書館來就站在出口樓梯旁
   from?: string | undefined;
 }>();
-const emit = defineEmits<{ leave: []; go: [to: HubDestination]; select: [seatId: string]; 'end-focus': []; position: [position: MyPosition]; whisper: [to: string, phrase: WhisperId] }>();
+const emit = defineEmits<{ leave: []; go: [to: HubDestination]; secret: []; select: [seatId: string]; 'end-focus': []; position: [position: MyPosition]; whisper: [to: string, phrase: WhisperId] }>();
 
 const { t, locale } = useLocale();
 const prefs = usePlayerPrefs();
@@ -318,12 +322,39 @@ function updateWalk(dt: number): void {
     me.facing = Math.abs(x) > Math.abs(y) ? (x > 0 ? 'right' : 'left') : y > 0 ? 'down' : 'up';
     me.walkClock += dt;
   }
+  updateSecretWall(dt);
   // 站在車門前、出口前就跳面板
   const gate = GATES.findIndex((g) => Math.abs(me.x - g.x) < 1.6 && me.y < PLATFORM_Y + 2.2);
   const atExit = Math.hypot(me.x - EXIT.trigger.x, me.y - EXIT.trigger.y) < 1.4;
   if (gate < 0 && !atExit) triggerLock = false;
   gateIndex.value = !triggerLock && gate >= 0 && seatedIndex === null ? gate : null;
   exitOpen.value = !triggerLock && atExit && seatedIndex === null;
+}
+
+// ── 祕密磁磚（secrets.ts）：對著它往牆裡推 MAGIC_PUSH_S 秒就穿過去；還沒解鎖只跳提示 ──
+let pushFor = 0;
+let secretFired = false;
+const secretHint = ref('');
+let secretHintTimer: number | undefined;
+function updateSecretWall(dt: number): void {
+  const pushing = seatedIndex === null && !props.disabled && input().y > 0 && Math.abs(me.x - MAGIC_WALL_X) < 0.8 && me.y > WALL_Y - 0.7;
+  if (!pushing) {
+    pushFor = Math.max(0, pushFor - dt * 2);
+    return;
+  }
+  me.facing = 'down';
+  pushFor += dt;
+  if (pushFor < MAGIC_PUSH_S || secretFired) return;
+  const left = magicStampsLeft(prefs.value.stamps);
+  if (left === 0) {
+    secretFired = true;
+    emit('secret');
+    return;
+  }
+  pushFor = 0;
+  secretHint.value = t.value.f1Hub.secretLocked(left);
+  window.clearTimeout(secretHintTimer);
+  secretHintTimer = window.setTimeout(() => (secretHint.value = ''), 4500);
 }
 
 // ── 畫 ──
@@ -413,6 +444,7 @@ function render(seconds: number): void {
   drawHubTrain(c, layout, gateIndex.value, seconds);
   drawScreenDoors(c, layout, gateIndex.value, seconds);
   drawEscalator(c, layout, seconds);
+  drawMoonTile(c, layout, MAGIC_WALL_X, seconds, Math.min(1, pushFor / MAGIC_PUSH_S));
   const items: { y: number; draw: () => void }[] = [];
   PILLARS.forEach((p, i) => items.push({ y: PILLAR_BASE, draw: () => drawHubPillar(c, p, PILLAR_BASE, layout.gates[i % layout.gates.length]) }));
   BENCHES.forEach((b) => {
@@ -686,6 +718,7 @@ watch(
 );
 
 onBeforeUnmount(() => {
+  window.clearTimeout(secretHintTimer);
   cancelAnimationFrame(rafId);
   window.clearInterval(walkTimer);
   window.removeEventListener('keydown', onKeyDown);

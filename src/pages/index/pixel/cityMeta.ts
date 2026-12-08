@@ -2,7 +2,8 @@
 // 首頁就不用把 40 幾張地圖的程式一起下載。新增城市時這裡也要加一筆，跟地圖的 CityDef 同樣的值（開發模式載入時會比對，不一樣會在 console 報錯）。
 import type { CityDef, CityId } from './city';
 
-export type CityMeta = Pick<CityDef, 'id' | 'title' | 'stop' | 'emoji' | 'soundscape' | 'line' | 'country'> & { pier?: boolean };
+// hidden：隱藏地圖（車站面板、路線圖、搜尋都不列；要靠祕訣進去，護照在「祕境」分區、沒去過顯示 ？？？）
+export type CityMeta = Pick<CityDef, 'id' | 'title' | 'stop' | 'emoji' | 'soundscape' | 'line' | 'country'> & { pier?: boolean; hidden?: boolean };
 
 export const CITY_META: Record<CityId, CityMeta> = {
   tainan: { id: 'tainan', title: { 'zh-TW': '臺南 · 孔廟', 'en-US': 'Tainan · Confucius Temple' }, stop: { 'zh-TW': '臺南（孔廟）', 'en-US': 'Tainan (Confucius Temple)' }, emoji: '🏯', soundscape: 'zoo' },
@@ -52,4 +53,7 @@ export const CITY_META: Record<CityId, CityMeta> = {
   kinmen: { id: 'kinmen', title: { 'zh-TW': '金門 · 莒光樓與模範街', 'en-US': 'Kinmen · Juguang Tower & Model Street' }, stop: { 'zh-TW': '金門（國內線飛機）', 'en-US': 'Kinmen (domestic flight)' }, emoji: '🦁', soundscape: 'beach', line: 'airport' },
   matsu: { id: 'matsu', title: { 'zh-TW': '馬祖 · 南竿媽祖巨神像與藍眼淚', 'en-US': 'Matsu · Nangan Mazu Statue & Blue Tears' }, stop: { 'zh-TW': '馬祖（基隆轉船）', 'en-US': 'Matsu (ferry via Keelung)' }, emoji: '🌌', soundscape: 'beach', line: 'tra', pier: true },
   lanyu: { id: 'lanyu', title: { 'zh-TW': '蘭嶼 · 拼板舟與飛魚季', 'en-US': 'Orchid Island · Tatala Canoes & Flying Fish Season' }, stop: { 'zh-TW': '蘭嶼（台東轉船）', 'en-US': 'Orchid Island (ferry via Taitung)' }, emoji: '🛶', soundscape: 'beach', line: 'tra', pier: true },
+  // 隱藏地圖（secrets.ts）：魔法世界從 F1 月台的牆走進去、異世界被主地圖的卡車撞到
+  magic: { id: 'magic', title: { 'zh-TW': '魔法世界 · 浮空書院', 'en-US': 'Magic World · The Floating Academy' }, stop: { 'zh-TW': '浮空書院', 'en-US': 'Floating Academy' }, emoji: '🔮', soundscape: 'zoo', hidden: true },
+  isekai: { id: 'isekai', title: { 'zh-TW': '異世界 · 起始之村', 'en-US': 'Another World · The Starting Village' }, stop: { 'zh-TW': '起始之村', 'en-US': 'Starting Village' }, emoji: '⚔️', soundscape: 'market', hidden: true },
 };

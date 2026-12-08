@@ -41,6 +41,7 @@
             {{ group.complete ? t.passport.souvenirUnlocked(group.souvenir) : t.passport.souvenirLocked(group.silver, group.places.length) }}
           </p>
         </div>
+        <p v-if="group.region === 'secret'" class="!mb-1.5 text-[10px] leading-snug text-[color:var(--px-muted)]">{{ t.passport.secretHint }}</p>
         <div class="grid grid-cols-3 gap-1.5 sm:grid-cols-4">
           <div
             v-for="place in group.places"
@@ -52,8 +53,8 @@
             <span
               class="!flex h-11 w-11 items-center justify-center rounded-full text-2xl"
               :class="stamps[place.id] ? ['stamp-ink', `stamp-t${stampTier(stamps[place.id]!.min)}`] : 'stamp-empty grayscale'"
-            >{{ place.emoji }}</span>
-            <span class="mt-1 block w-full truncate text-[11px] font-bold leading-tight">{{ place.name }}</span>
+            >{{ secretUnknown(place) ? '❓' : place.emoji }}</span>
+            <span class="mt-1 block w-full truncate text-[11px] font-bold leading-tight">{{ secretUnknown(place) ? '？？？' : place.name }}</span>
             <span class="block w-full truncate text-[10px] leading-tight text-[color:var(--px-muted)]">{{ subLine(place.id) }}</span>
             <span v-if="stamps[place.id]" class="block w-full truncate text-[10px] font-bold leading-tight" :class="`tier-text-${stampTier(stamps[place.id]!.min)}`">{{ tierLine(stamps[place.id]!.min) }}</span>
           </div>
@@ -67,7 +68,7 @@
 import { computed } from 'vue';
 import { useLocale } from 'src/composables/useLocale';
 import { usePlayerPrefs } from 'src/composables/usePlayerPrefs';
-import { REGION_ORDER, REGION_SOUVENIR, isStampScene, minutesToNextTier, passportPlaces, regionSilver, regionTitle, stampCount, stampTier } from 'src/pages/index/passport';
+import { REGION_ORDER, REGION_SOUVENIR, isStampScene, type PassportPlace, minutesToNextTier, passportPlaces, regionSilver, regionTitle, stampCount, stampTier } from 'src/pages/index/passport';
 import { GARDEN_ITEM_BY_ID } from 'src/pages/index/pixel/homeArt';
 import { isEventStampId, isXmasSeason, XMAS_STAMP_MIN, xmasEventId } from 'src/pages/index/pixel/xmas';
 
@@ -88,10 +89,11 @@ const groups = computed(() =>
   REGION_ORDER.map((region) => {
     const list = places.value.filter((p) => p.region === region);
     const silver = regionSilver(stamps.value, region);
-    const souvenir = GARDEN_ITEM_BY_ID[REGION_SOUVENIR[region]];
+    const souvenirId = REGION_SOUVENIR[region];
+    const souvenir = souvenirId ? GARDEN_ITEM_BY_ID[souvenirId] : undefined;
     return {
       region,
-      title: regionTitle(region, locale.value, t.value.passport.regionTaipei, t.value.passport.regionTaiwan),
+      title: regionTitle(region, locale.value, t.value.passport.regionTaipei, t.value.passport.regionTaiwan, t.value.passport.regionSecret),
       places: list,
       done: list.filter((p) => stamps.value[p.id]).length,
       silver: silver.done,
@@ -119,6 +121,8 @@ function tierLine(min: number): string {
   const name = t.value.passport.tierNames[tier] ?? '';
   return next === null ? `🌈 ${name}` : t.value.passport.nextTier(next, t.value.passport.tierShort[tier + 1] ?? '');
 }
+// 祕境：沒去過的不露出名字
+const secretUnknown = (place: PassportPlace) => place.region === 'secret' && !stamps.value[place.id];
 function subLine(id: string): string {
   const s = stamps.value[id];
   if (!s) return t.value.passport.notYet;

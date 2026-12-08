@@ -69,7 +69,7 @@
         <div class="grid grid-cols-3 gap-1.5">
           <template v-if="!stopQuery">
             <button v-if="city.country" type="button" class="pixel-btn pixel-btn--primary col-span-3 h-9 whitespace-nowrap px-3 text-xs" @click="emit('go', 'airport')">✈️ {{ t.city.flyHome }}</button>
-            <button v-else type="button" class="pixel-btn pixel-btn--primary col-span-3 h-9 whitespace-nowrap px-3 text-xs" @click="emit('leave')">🚉 {{ t.city.backToTaipei }}</button>
+            <button v-else type="button" class="pixel-btn pixel-btn--primary col-span-3 h-9 whitespace-nowrap px-3 text-xs" @click="emit('leave')">{{ hiddenHere ? '🌀' : '🚉' }} {{ t.city.backToTaipei }}</button>
           </template>
           <button v-for="other in shownCities" :key="other.id" type="button" class="pixel-btn h-8 min-w-0 whitespace-nowrap px-1.5 text-[11px]" :title="other.stop[locale]" @click="emit('go', other.id)"><span class="block min-w-0 truncate">{{ other.emoji }} {{ shortStop(other) }}</span></button>
           <p v-if="stopQuery && !shownCities.length" class="col-span-3 !mb-0 py-1 text-xs opacity-70">{{ t.stopSearch.none }}</p>
@@ -161,11 +161,13 @@ const city = props.city;
 const W = city.W;
 const H = city.H;
 const SEATS = city.seats;
-const lineEmoji = city.line === 'red' || city.line === 'metro' ? '🚇' : city.line === 'tra' || city.line === 'jr' ? '🚆' : city.line === 'airport' ? '🚈' : city.line === 'flight' ? '✈️' : '🚄';
+const lineEmoji = CITY_META[city.id].hidden ? '🌀' : city.line === 'red' || city.line === 'metro' ? '🚇' : city.line === 'tra' || city.line === 'jr' ? '🚆' : city.line === 'airport' ? '🚈' : city.line === 'flight' ? '✈️' : '🚄';
 // 城市間的面板只放城市名（括號裡的景點、轉乘說明在台北車站的路線圖上看得到），三欄才放得下
 const shortStop = (c: CityMeta) => c.stop[locale.value].replace(/（.*）$| \(.*\)$/, '');
 // 車站只列同一國的城市（台灣的高鐵、台鐵；日本的 JR）
-const otherCities = computed<CityMeta[]>(() => (CITY_ORDER as readonly CityId[]).filter((id) => id !== city.id && CITY_META[id].country === city.country).map((id) => CITY_META[id]));
+// 隱藏地圖不列；人在隱藏地圖裡，車站只有一顆回台北
+const hiddenHere = !!CITY_META[city.id].hidden;
+const otherCities = computed<CityMeta[]>(() => (hiddenHere ? [] : (CITY_ORDER as readonly CityId[]).filter((id) => id !== city.id && !CITY_META[id].hidden && CITY_META[id].country === city.country).map((id) => CITY_META[id])));
 // 車站面板的搜尋（中英文的站名、地圖名都比對）、最近去過的（旅行護照的章，照最後一次來的時間）
 const stopQuery = ref('');
 const norm = (s: string) => s.toLowerCase().replace(/\s+/g, '');
@@ -194,7 +196,7 @@ const flightGroups = computed(() => {
 });
 
 // 碼頭能去的地方：其他有碼頭的地圖
-const pierCities = computed<CityMeta[]>(() => (CITY_ORDER as readonly CityId[]).filter((id) => id !== city.id && CITY_META[id].pier).map((id) => CITY_META[id]));
+const pierCities = computed<CityMeta[]>(() => (CITY_ORDER as readonly CityId[]).filter((id) => id !== city.id && CITY_META[id].pier && !CITY_META[id].hidden).map((id) => CITY_META[id]));
 
 // 12 月：這張地圖有指定位置就放一棵聖誕樹（擋路）
 const XMAS = isXmasSeason() && city.xmasTree ? city.xmasTree : null;

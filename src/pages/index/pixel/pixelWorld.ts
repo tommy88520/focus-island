@@ -320,7 +320,13 @@ export type ShopItemId =
   | 'furongPastry'
   | 'grilledFlyingFish'
   | 'lanyuTaro'
-  | 'coconutWater';
+  | 'coconutWater'
+  | 'starCocoa'
+  | 'moonCookie'
+  | 'potionTea'
+  | 'bigMeat'
+  | 'slimeJelly'
+  | 'herbTea';
 
 export interface ShopItem {
   id: ShopItemId;
@@ -730,5 +736,57 @@ export function paintWalker(
       break;
     }
 
+  }
+}
+
+// ── 隱藏地圖的卡車（secrets.ts）：卡通風的小貨車，從上往下開（俯視、車頭朝下）。frontY 是車頭（格）；
+// moving 時後面拖著速度線，急煞（braking）時車身往前點一下、車頭冒兩道煙 ──
+export function drawCartoonTruck(c: CanvasRenderingContext2D, x: number, frontY: number, seconds: number, braking: boolean): void {
+  const T = TILE;
+  const cx = Math.round(x * T);
+  const fy = Math.round(frontY * T) + (braking ? Math.round(Math.sin(seconds * 30) * 1) : 0);
+  const ink = '#2b2f3a';
+  // 影子
+  px(c, 'rgba(0,0,0,0.22)', cx - 15, fy - 44, 32, 46);
+  // 輪子（從兩側露出來）
+  for (const wy of [fy - 38, fy - 24, fy - 9]) {
+    px(c, ink, cx - 17, wy, 4, 8);
+    px(c, ink, cx + 13, wy, 4, 8);
+  }
+  // 貨箱：圓角白箱、上面一顆大星星和兩條彩色線
+  px(c, ink, cx - 15, fy - 47, 30, 32);
+  px(c, '#fbf7ec', cx - 14, fy - 46, 28, 30);
+  px(c, '#e9e2cf', cx - 14, fy - 18, 28, 2);
+  px(c, '#4fb3e8', cx - 14, fy - 41, 28, 2);
+  px(c, '#f6c945', cx - 14, fy - 38, 28, 2);
+  // 五角星（一列一列畫，11 寬）
+  const STAR = ['.....#.....', '....###....', '###########', '.#########.', '..#######..', '..###.###..', '.##.....##.'];
+  STAR.forEach((row, r) => {
+    for (let k = 0; k < row.length; k += 1) if (row[k] === '#') px(c, '#f6b93b', cx - 5 + k, fy - 34 + r, 1, 1);
+  });
+  px(c, '#fde68a', cx, fy - 33, 1, 2);
+  // 車頭：紅色、圓圓的，擋風玻璃、大大的車燈（像眼睛）、保險桿
+  px(c, ink, cx - 14, fy - 16, 28, 17);
+  px(c, '#e8553f', cx - 13, fy - 15, 26, 15);
+  px(c, '#f27a63', cx - 13, fy - 15, 26, 2);
+  px(c, '#9fd6f2', cx - 10, fy - 11, 20, 5);
+  px(c, '#d8f0fb', cx - 9, fy - 11, 6, 1);
+  px(c, '#fff3b0', cx - 11, fy - 4, 5, 3);
+  px(c, '#fff3b0', cx + 6, fy - 4, 5, 3);
+  px(c, ink, cx - 9, fy - 3, 1, 1);
+  px(c, ink, cx + 8, fy - 3, 1, 1);
+  px(c, '#9aa3b2', cx - 13, fy, 26, 2);
+  if (braking) {
+    // 急煞：車輪下兩團煙
+    for (const side of [-1, 1]) {
+      const k = (seconds * 3) % 1;
+      px(c, `rgba(255,255,255,${0.8 - k * 0.6})`, cx + side * 16 - 3, fy - 6 - Math.round(k * 6), 6, 4);
+    }
+  } else {
+    // 開著：後面拖著速度線
+    for (let i = 0; i < 4; i += 1) {
+      const len = 10 + ((i * 7 + Math.floor(seconds * 20)) % 9);
+      px(c, 'rgba(255,255,255,0.75)', cx - 12 + i * 8, fy - 50 - len, 2, len);
+    }
   }
 }

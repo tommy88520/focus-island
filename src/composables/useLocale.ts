@@ -186,6 +186,8 @@ const translations = {
       leave: '結束並離開',
     },
     seatScene: {
+      truckHonk: '叭——！',
+      truckLocked: '🚚 卡車在你面前急煞停住了……（今天的 3 個每日任務全做完，好像會發生什麼事）',
       hintDesktop: 'WASD／方向鍵移動 · 空白鍵入座 · 點地板或座位走過去 · E 上下車、借還 YouBike、躺下 · 北邊台北車站搭車去各地 · L 躺在地板上 · H／1–4 打招呼（森林區靜音） · 往海裡走可以游泳 · M 開小地圖',
       hintTouch: '點地板走過去 · 點座位入座 · 點 YouBike 站借車 · 北邊台北車站搭車去各地 · 點躺椅或懶骨頭躺下 · 點自己躺在地板上 · 右下角打招呼 · 走樓梯或搭電梯換樓層、左右出口換分區 · 南邊的出口通往海灘，點海裡就游過去',
       stairUp: (floor: number) => `↑ ${floor}F`,
@@ -322,6 +324,8 @@ const translations = {
       newStamp: (name: string, n: number) => `🛂 蓋章！${name}（第 ${n} 個）`,
       regionTaipei: '🚇 台北出發',
       regionTaiwan: '🇹🇼 台灣',
+      regionSecret: '🔮 祕境',
+      secretHint: '有兩個地方不在任何路線圖上。聽說一個在月台的牆後面，一個要被卡車撞到才去得了……',
       tierNames: ['銅章', '銀章', '金章', '彩虹章'],
       nextTier: (m: number, name: string) => `再${m}分升${name}`,
       tierShort: ['銅', '銀', '金', '彩虹'],
@@ -409,6 +413,7 @@ const translations = {
       hintTouch: '用左下角搖桿移動 · 走到攤位前買小吃 · 點小板凳坐下專注 · 香爐前求籤',
     },
     f1Hub: {
+      secretLocked: (n: number) => `🌙 牆上那塊磁磚摸起來暖暖的……好像還推不過去（護照再集 ${n} 個章試試）`,
       title: 'F1 月台',
       goPrompt: (name: string) => `搭車前往${name}？`,
       go: '出發',
@@ -608,6 +613,10 @@ const translations = {
       home: '🏠 回家',
       goOut: '🗺️ 出門',
       loading: '🏝️ 載入中',
+      magic: (to: string) => (to ? `✨ 穿過牆壁，前往 ${to}` : '✨ 穿過牆壁'),
+      magicBack: '🌀 回到原本的世界',
+      swoosh: '咻——！',
+      truck: (to: string) => (to ? `💫 你轉生了！前往 ${to}` : '💫 你轉生了！'),
     },
     floorTabs: {
       floorLabel: (floor: number) => `${floor}樓`,
@@ -812,6 +821,8 @@ const translations = {
       leave: 'End and leave',
     },
     seatScene: {
+      truckHonk: 'HONK!',
+      truckLocked: '🚚 The truck screeches to a stop right in front of you… (finish all 3 daily quests today and something might happen)',
       hintDesktop: 'WASD / arrows to move · Space to sit · click the floor or a seat to walk there · E to ride, rent/return a YouBike or lie down · Taipei Main Station up north goes everywhere · L to lie on the floor · H / 1–4 to say hi (not in the forest) · walk into the sea to swim · M for the minimap',
       hintTouch: 'Tap the floor to walk · tap a seat to sit · tap a YouBike station to rent a bike · Taipei Main Station up north goes everywhere · tap a lounger or beanbag to lie down · tap yourself to lie on the floor · say hi from the bottom-right · take the stairs or the elevator to change floor, the side exits to change zone · the south exit leads to the beach, tap the sea to swim',
       stairUp: (floor: number) => `↑ ${floor}F`,
@@ -948,6 +959,8 @@ const translations = {
       newStamp: (name: string, n: number) => `🛂 Stamped! ${name} (#${n})`,
       regionTaipei: '🚇 From Taipei',
       regionTaiwan: '🇹🇼 Taiwan',
+      regionSecret: '🔮 Secret places',
+      secretHint: 'Two places aren’t on any route map. Rumor says one is behind a platform wall, and the other… you get there by being hit by a truck.',
       tierNames: ['Bronze', 'Silver', 'Gold', 'Rainbow'],
       nextTier: (m: number, name: string) => `${m}m → ${name}`,
       tierShort: ['Bronze', 'Silver', 'Gold', 'Rainbow'],
@@ -1035,6 +1048,7 @@ const translations = {
       hintTouch: 'Joystick to move · walk up to a stall to buy snacks · tap a stool to focus · draw a fortune at the burner',
     },
     f1Hub: {
+      secretLocked: (n: number) => `🌙 The moon tile feels warm… but it won’t let you through yet (collect ${n} more passport stamps)`,
       title: 'F1 Platform',
       goPrompt: (name: string) => `Take the train to ${name}?`,
       go: 'Go',
@@ -1234,6 +1248,10 @@ const translations = {
       home: '🏠 Heading home',
       goOut: '🗺️ Heading out',
       loading: '🏝️ Loading',
+      magic: (to: string) => (to ? `✨ Through the wall to ${to}` : '✨ Through the wall'),
+      magicBack: '🌀 Back to the real world',
+      swoosh: 'WHOOSH!',
+      truck: (to: string) => (to ? `💫 You’ve been reborn! Off to ${to}` : '💫 You’ve been reborn!'),
     },
     floorTabs: {
       floorLabel: (floor: number) => `F${floor}`,

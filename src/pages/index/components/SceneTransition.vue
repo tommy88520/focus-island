@@ -52,6 +52,23 @@
         </div>
       </div>
 
+      <!-- 魔法世界：兩圈魔法陣反著轉、星星往上飄，中間一扇發光的門 -->
+      <div v-else-if="shown.kind === 'magic'" class="tr-magic">
+        <div class="tr-magic__ring tr-magic__ring--outer" />
+        <div class="tr-magic__ring tr-magic__ring--inner" />
+        <div class="tr-magic__sparks"><span v-for="i in 8" :key="i" /></div>
+        <div class="tr-magic__door" />
+      </div>
+
+      <!-- 異世界：卡通卡車「咻—」從左邊衝過去、畫面一閃，星星轉圈圈（不血腥） -->
+      <div v-else-if="shown.kind === 'truck'" class="tr-truck">
+        <div class="tr-truck__lines"><span v-for="i in 5" :key="i" /></div>
+        <div class="tr-truck__car">🚚</div>
+        <span class="tr-truck__swoosh">{{ t.transition.swoosh }}</span>
+        <div class="tr-truck__flash" />
+        <div class="tr-truck__stars"><span v-for="i in 5" :key="i">⭐</span></div>
+      </div>
+
       <!-- 一般載入：小島在海上晃 -->
       <div v-else class="tr-load">
         <img src="/icons/logo.svg" alt="" class="tr-load__island" width="64" height="64" />
@@ -88,6 +105,8 @@ const text = computed(() => {
   if (s.kind === 'elevator') return tr.elevator(s.label);
   if (s.kind === 'stairs') return s.up === false ? tr.stairsDown : tr.stairsUp;
   if (s.kind === 'home') return s.label || tr.home;
+  if (s.kind === 'magic') return s.up === false ? tr.magicBack : tr.magic(s.label);
+  if (s.kind === 'truck') return tr.truck(s.label);
   return s.label || tr.loading;
 });
 
@@ -96,7 +115,9 @@ function tryHide(): void {
   window.clearTimeout(timer);
   const s = shown.value;
   if (!s) return;
-  const left = MIN_MS - (performance.now() - s.startedAt);
+  // 卡車要播完整段（衝過去、一閃、轉生），魔法陣也多留一下
+  const min = s.kind === 'truck' ? 2600 : s.kind === 'magic' ? 1900 : MIN_MS;
+  const left = min - (performance.now() - s.startedAt);
   if (left > 0 || props.loading) {
     timer = window.setTimeout(tryHide, Math.max(80, left));
     return;
@@ -573,5 +594,162 @@ onBeforeUnmount(() => window.clearTimeout(timer));
 @keyframes tr-bob {
   0%, 100% { margin-top: -3px; }
   50% { margin-top: 3px; }
+}
+.tr-magic {
+  position: relative;
+  width: 160px;
+  height: 160px;
+}
+.tr-magic__ring {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  border: 3px dashed #c9a7ff;
+  box-shadow: 0 0 18px rgba(167, 128, 255, 0.7), inset 0 0 18px rgba(167, 128, 255, 0.5);
+  animation: tr-spin 3s linear infinite;
+}
+.tr-magic__ring--inner {
+  inset: 24px;
+  border: 2px dotted #ffd86b;
+  box-shadow: 0 0 12px rgba(255, 216, 107, 0.6);
+  animation-direction: reverse;
+  animation-duration: 2s;
+}
+@keyframes tr-spin {
+  to { rotate: 360deg; }
+}
+.tr-magic__door {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 34px;
+  height: 52px;
+  border-radius: 17px 17px 3px 3px;
+  translate: -50% -50%;
+  background: radial-gradient(circle at 50% 40%, #fffbe6 0%, #ffe28a 35%, #b78cff 100%);
+  box-shadow: 0 0 24px #ffe28a;
+  animation: tr-glow 1.2s ease-in-out infinite;
+}
+@keyframes tr-glow {
+  0%, 100% { scale: 1; opacity: 0.9; }
+  50% { scale: 1.12; opacity: 1; }
+}
+.tr-magic__sparks span {
+  position: absolute;
+  bottom: 10px;
+  width: 4px;
+  height: 4px;
+  background: #fff6c2;
+  box-shadow: 0 0 6px #ffe28a;
+  animation: tr-rise 1.6s linear infinite;
+}
+.tr-magic__sparks span:nth-child(1) { left: 20px; animation-delay: 0s; }
+.tr-magic__sparks span:nth-child(2) { left: 46px; animation-delay: -0.4s; }
+.tr-magic__sparks span:nth-child(3) { left: 70px; animation-delay: -1.1s; }
+.tr-magic__sparks span:nth-child(4) { left: 92px; animation-delay: -0.7s; }
+.tr-magic__sparks span:nth-child(5) { left: 112px; animation-delay: -1.4s; }
+.tr-magic__sparks span:nth-child(6) { left: 134px; animation-delay: -0.2s; }
+.tr-magic__sparks span:nth-child(7) { left: 58px; animation-delay: -0.95s; }
+.tr-magic__sparks span:nth-child(8) { left: 104px; animation-delay: -0.55s; }
+@keyframes tr-rise {
+  from { transform: translateY(0); opacity: 0; }
+  20% { opacity: 1; }
+  to { transform: translateY(-140px); opacity: 0; }
+}
+.scene-tr--magic {
+  background: radial-gradient(circle at 50% 45%, #3b2a6b 0%, #120d26 75%);
+}
+.tr-truck {
+  position: relative;
+  width: 240px;
+  height: 130px;
+  border-radius: 12px;
+  overflow: hidden;
+  background: linear-gradient(#8fd0ff 0%, #c9ecff 60%, #8a8f99 61%, #5d626b 100%);
+}
+.tr-truck__lines span {
+  position: absolute;
+  left: 0;
+  height: 2px;
+  width: 60px;
+  background: rgba(255, 255, 255, 0.9);
+  animation: tr-speed 0.35s linear infinite;
+}
+.tr-truck__lines span:nth-child(1) { top: 50px; animation-delay: 0s; }
+.tr-truck__lines span:nth-child(2) { top: 66px; animation-delay: -0.12s; width: 40px; }
+.tr-truck__lines span:nth-child(3) { top: 84px; animation-delay: -0.22s; }
+.tr-truck__lines span:nth-child(4) { top: 98px; animation-delay: -0.06s; width: 30px; }
+.tr-truck__lines span:nth-child(5) { top: 112px; animation-delay: -0.3s; width: 50px; }
+@keyframes tr-speed {
+  from { translate: 260px 0; }
+  to { translate: -80px 0; }
+}
+/* 卡車：0–0.9 秒從左邊衝到右邊出去 */
+.tr-truck__car {
+  position: absolute;
+  top: 46px;
+  left: -70px;
+  font-size: 54px;
+  line-height: 1;
+  transform: scaleX(-1);
+  animation: tr-truck-run 0.9s cubic-bezier(0.55, 0, 0.9, 0.6) forwards;
+}
+@keyframes tr-truck-run {
+  from { left: -70px; }
+  to { left: 260px; }
+}
+.tr-truck__swoosh {
+  position: absolute;
+  top: 14px;
+  left: 50%;
+  translate: -50% 0;
+  font-size: 22px;
+  font-weight: 900;
+  font-style: italic;
+  color: #fff;
+  text-shadow: 2px 2px 0 #e25a4a, -1px -1px 0 #1f2937;
+  opacity: 0;
+  animation: tr-pop-in 0.9s ease-out 0.15s forwards;
+}
+@keyframes tr-pop-in {
+  0% { opacity: 0; scale: 0.6; }
+  30% { opacity: 1; scale: 1.15; }
+  100% { opacity: 1; scale: 1; }
+}
+/* 0.85 秒畫面一閃白，之後換成異世界的天空 */
+.tr-truck__flash {
+  position: absolute;
+  inset: 0;
+  background: #fff;
+  opacity: 0;
+  animation: tr-flash 1.6s ease-out 0.85s forwards;
+}
+@keyframes tr-flash {
+  0% { opacity: 0; }
+  12% { opacity: 1; background: #fff; }
+  100% { opacity: 1; background: radial-gradient(circle at 50% 50%, #fff7d6 0%, #b6e0ff 55%, #7fb3e8 100%); }
+}
+.tr-truck__stars {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 90px;
+  height: 90px;
+  translate: -50% -50%;
+  opacity: 0;
+  animation: tr-show 0.3s ease-out 1.2s forwards, tr-spin 2s linear 1.2s infinite;
+}
+.tr-truck__stars span {
+  position: absolute;
+  font-size: 18px;
+  line-height: 1;
+}
+.tr-truck__stars span:nth-child(1) { left: 36px; top: 0; }
+.tr-truck__stars span:nth-child(2) { left: 72px; top: 26px; }
+.tr-truck__stars span:nth-child(3) { left: 58px; top: 68px; }
+.tr-truck__stars span:nth-child(4) { left: 12px; top: 68px; }
+.tr-truck__stars span:nth-child(5) { left: 0; top: 26px; }
+@keyframes tr-show {
+  to { opacity: 1; }
 }
 </style>
