@@ -112,10 +112,10 @@
               <p class="!mb-0 text-base font-black">{{ t.friends.inviteTitle }}</p>
               <p class="!mb-0 mt-2 text-sm font-bold leading-snug">{{ t.friends.inviteBody(pendingInvite.name, inviteWhere(pendingInvite)) }}</p>
               <p v-if="pendingInvite.running && pendingInvite.left >= 60" class="!mb-0 mt-1 text-xs text-[color:var(--px-muted)]">{{ t.friends.inviteTimer(Math.round(pendingInvite.left / 60)) }}</p>
-              <p v-if="pendingInvite.home === 'other'" class="!mb-0 mt-1 text-xs text-[#e25a4a]">{{ t.friends.inviteFar }}</p>
+              <p v-if="pendingInvite.home === 'other' && !pendingInvite.homeCode" class="!mb-0 mt-1 text-xs text-[#e25a4a]">{{ t.friends.inviteFar }}</p>
               <div class="mt-4 !flex !flex-nowrap gap-2">
                 <button type="button" class="pixel-btn h-10 flex-1 px-2 text-sm" @click="pendingInvite = null">{{ t.friends.inviteLater }}</button>
-                <button type="button" class="pixel-btn pixel-btn--primary h-10 flex-1 px-2 text-sm" :disabled="pendingInvite.home === 'other'" @click="acceptInvite">{{ t.friends.inviteGo }}</button>
+                <button type="button" class="pixel-btn pixel-btn--primary h-10 flex-1 px-2 text-sm" :disabled="pendingInvite.home === 'other' && !pendingInvite.homeCode" @click="acceptInvite">{{ t.friends.inviteGo }}</button>
               </div>
             </div>
           </div>
@@ -474,11 +474,11 @@ import {
 import { useLocale } from 'src/composables/useLocale';
 import { usePlayerPrefs, type Stamp } from 'src/composables/usePlayerPrefs';
 import { GROUP_FOCUS_S, groupPhaseAt } from 'src/composables/groupFocus';
-import { notifySupported, requestNotifyPermission, sendFocusNotification } from 'src/composables/focusNotify';
+import { notifySupported, registerNotifyWorker, requestNotifyPermission, sendFocusNotification } from 'src/composables/focusNotify';
 import { installGuideOpen, installHintSeen, isPhoneBrowser, markInstallHintSeen } from 'src/composables/installGuide';
 import { useDailyQuests } from 'src/composables/useDailyQuests';
 import { statsOf, type Friend } from 'src/composables/useFriends';
-import { meetLink, savePendingTimer, takePendingTimer, type PendingTimer } from 'src/pages/index/friendTravel';
+import { markMeetArrival, meetLink, savePendingTimer, takeMeetArrival, takePendingTimer, type PendingTimer } from 'src/pages/index/friendTravel';
 const $q = useQuasar();
 const { t, locale } = useLocale();
 const playerPrefs = usePlayerPrefs();
@@ -975,15 +975,37 @@ function goToFriend(friend: Friend): void {
     visitFromMap(friend.code);
     return;
   }
+  if (friend.presence.inHome === 'other' && friend.presence.homeCode) {
+    goToHomeOf(friend.presence.homeCode);
+    return;
+  }
   const link = meetLink(friend.presence, friend.name);
   if (!link) return;
   if (store.isRunning) {
     $q.notify({ message: t.value.friends.leaveFocusFirst, color: 'warning', position: 'top', timeout: 2500 });
     return;
   }
-  $q.notify({ message: t.value.friends.goingTo(friend.name), color: 'primary', position: 'top', timeout: 1500 });
-  window.location.assign(link);
+  walkToFriend(link, friend.name);
 }
+
+// 他在某個家（我也進得去）：我自己家就回家，別人家就去拜訪
+function goToHomeOf(code: string): void {
+  if (code === friendsApi.myCode.value) {
+    friendsOpen.value = false;
+    goHome();
+  } else visitFromMap(code);
+}
+
+// 去找他：先播「走去找他」的過場再換頁；換頁後接著播「到了」（takeMeetArrival）
+function walkToFriend(link: string, name: string): void {
+  friendsOpen.value = false;
+  pendingInvite.value = null;
+  playTransition('friend', name);
+  markMeetArrival(name);
+  window.setTimeout(() => window.location.assign(link), 1100);
+}
+const meetArrival = sharedLocation ? takeMeetArrival() : null;
+if (meetArrival !== null) playTransition('friend', meetArrival, { up: false });
 
 function inviteFriend(friend: Friend): void {
   const ok = librarySocket.sendInvite(friend.userId, { base: store.baseDuration, left: store.timeLeft, running: store.isRunning });
@@ -1011,29 +1033,67 @@ watch(
 function acceptInvite(): void {
   const inv = pendingInvite.value;
   pendingInvite.value = null;
-  if (!inv || inv.home === 'other') return;
+  if (!inv || (inv.home === 'other' && !inv.homeCode)) return;
   const timer = { base: inv.base, left: inv.left, running: inv.running, name: inv.name, at: inv.at };
+  if (inv.home === 'other') {
+    goToHomeOf(inv.homeCode);
+    applyInviteTimer(takePendingTimerFrom(timer), false);
+    return;
+  }
   if (inv.home === 'own') {
     // 去他家不用換頁：直接對齊番茄鐘
     const friend = friendsApi.friends.value.find((f) => f.userId === inv.fromUserId);
     if (friend) visitFromMap(friend.code);
-    applyInviteTimer(takePendingTimerFrom(timer));
+    // 家裡沒有圖書館座位可以觸發，照舊只對齊
+    applyInviteTimer(takePendingTimerFrom(timer), false);
     return;
   }
   const link = meetLink(inv, inv.name);
   if (!link) return;
   savePendingTimer(timer);
-  window.location.assign(link);
+  walkToFriend(link, inv.name);
 }
 function takePendingTimerFrom(t0: PendingTimer): PendingTimer | null {
   savePendingTimer(t0);
   return takePendingTimer();
 }
-function applyInviteTimer(timer: PendingTimer | null): void {
+// 對方的番茄鐘在跑：先對齊，之後 3 分鐘內一坐下就自動開始（坐下那一刻再扣掉走過去花的時間）
+const INVITE_ARM_MS = 3 * 60_000;
+let inviteArmed: { timer: PendingTimer; at: number } | null = null;
+function applyInviteTimer(timer: PendingTimer | null, autoStart = true): void {
   if (!timer || store.isRunning) return;
   store.alignTimer(timer.base, timer.left);
-  $q.notify({ message: t.value.friends.aligned(timer.name), color: 'positive', position: 'top', timeout: 4000 });
+  if (!timer.running || !autoStart) {
+    $q.notify({ message: t.value.friends.aligned(timer.name), color: 'positive', position: 'top', timeout: 4000 });
+    return;
+  }
+  inviteArmed = { timer, at: Date.now() };
+  $q.notify({ message: t.value.friends.sitToStart(timer.name), color: 'positive', icon: 'event_seat', position: 'top', timeout: 5000 });
 }
+function tryInviteStart(): void {
+  const armed = inviteArmed;
+  if (!armed) return;
+  const elapsed = Date.now() - armed.at;
+  if (store.isRunning || elapsed > INVITE_ARM_MS) {
+    inviteArmed = null;
+    return;
+  }
+  // 真的坐在座位上才開始（換座位的事件也可能是別的原因觸發）
+  if (!selectedSeatId.value) return;
+  if (!claimSeatWhereIAm()) return;
+  inviteArmed = null;
+  const left = armed.timer.left - elapsed / 1000;
+  if (left < 60) return;
+  store.alignTimer(armed.timer.base, left);
+  toggleFocus('auto');
+  $q.notify({ message: t.value.friends.startedTogether(armed.timer.name), color: 'positive', position: 'top', timeout: 3000 });
+}
+watch(
+  () => selectedSeatId.value,
+  () => {
+    if (inviteArmed) window.setTimeout(tryInviteStart, 250);
+  },
+);
 // 接受邀請換頁過來的：到了就對齊對方的番茄鐘
 const arrivedInviteTimer = takePendingTimer();
 if (arrivedInviteTimer) onMounted(() => window.setTimeout(() => applyInviteTimer(arrivedInviteTimer), 1500));
@@ -1146,12 +1206,6 @@ async function handleNotificationsToggle(on: boolean) {
   if (!notifySupported()) {
     playerPrefs.value.notifications = false;
     installGuideOpen.value = true;
-    return;
-  }
-  // Android 的瀏覽器只能從 service worker 發通知（我們不註冊 SW）：直接講清楚
-  if (/Android/i.test(navigator.userAgent)) {
-    playerPrefs.value.notifications = false;
-    $q.notify({ message: t.value.install.notifyAndroid, color: 'warning', icon: 'notifications_off', position: 'top', timeout: 5000 });
     return;
   }
   const granted = await requestNotifyPermission();
@@ -1274,6 +1328,12 @@ watch(
   },
   { immediate: true },
 );
+// 在家專注（沒有圖書館座位）：告訴伺服器，登入的人才會被計時（全服排行、核對專注幣）
+watch(
+  [() => sceneLocation.value === 'home', () => store.isRunning, () => selectedSeatId.value],
+  ([inHome, running, seat]) => librarySocket.sendHomeFocus(inHome && running && !seat),
+  { immediate: true },
+);
 // 登入了：背景抓一次好友清單（有人邀請你，家裡的好友鈕會有紅點）
 if (account.session.value) onMounted(() => window.setTimeout(() => void friendsApi.refresh(), 3000));
 
@@ -1294,6 +1354,8 @@ function tryRedEnvelope(): void {
   redEnvelope.value = LUNAR_GIFT_COINS;
 }
 if (lunarSeason()) onMounted(() => window.setTimeout(tryRedEnvelope, 3500));
+// 發通知用的 service worker（Android Chrome 要有它才能跳通知）；等頁面載完再註冊
+onMounted(() => window.setTimeout(registerNotifyWorker, 4000));
 const homeSceneRef = ref<(SceneHandle & { requestLeave: () => boolean; guardThen: (action: () => void) => void }) | null>(null);
 // 換地圖的過場：還沒有人先叫過場（例如捷運面板），就依目的地自己挑一個
 watch(sceneLocation, (to, from) => {

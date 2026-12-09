@@ -6,13 +6,24 @@
 import { eventNow } from '../eventClock';
 import { px } from './pixelUtil';
 
-export type Zodiac = 'goat' | 'monkey' | 'rooster';
+export type Zodiac = 'rat' | 'ox' | 'tiger' | 'rabbit' | 'dragon' | 'snake' | 'horse' | 'goat' | 'monkey' | 'rooster' | 'dog' | 'pig';
 
-// 春節（正月初一）、元宵（正月十五）：月份 1 起算
-const TABLE: Record<number, { newYear: [number, number]; lantern: [number, number]; zodiac: Zodiac }> = {
-  2027: { newYear: [2, 6], lantern: [2, 20], zodiac: 'goat' },
-  2028: { newYear: [1, 26], lantern: [2, 9], zodiac: 'monkey' },
-  2029: { newYear: [2, 13], lantern: [2, 27], zodiac: 'rooster' },
+// 春節（正月初一）：月份 1 起算；元宵（正月十五）= 初一 + 14 天。表外的年份不辦（2041 起要再加）
+const NEW_YEAR: Record<number, [number, number, Zodiac]> = {
+  2027: [2, 6, 'goat'],
+  2028: [1, 26, 'monkey'],
+  2029: [2, 13, 'rooster'],
+  2030: [2, 3, 'dog'],
+  2031: [1, 23, 'pig'],
+  2032: [2, 11, 'rat'],
+  2033: [1, 31, 'ox'],
+  2034: [2, 19, 'tiger'],
+  2035: [2, 8, 'rabbit'],
+  2036: [1, 28, 'dragon'],
+  2037: [2, 15, 'snake'],
+  2038: [2, 4, 'horse'],
+  2039: [1, 24, 'goat'],
+  2040: [2, 12, 'monkey'],
 };
 
 export const LUNAR_STAMP_MIN = 25;
@@ -31,12 +42,13 @@ export interface LunarSeason {
 export function lunarSeason(now = eventNow()): LunarSeason | null {
   const tw = taiwanDate(now);
   const year = tw.getFullYear();
-  const row = TABLE[year];
+  const row = NEW_YEAR[year];
   if (!row) return null;
+  const [m, d, zodiac] = row;
   const day = Date.UTC(year, tw.getMonth(), tw.getDate());
-  const start = Date.UTC(year, row.newYear[0] - 1, row.newYear[1] - 8);
-  const end = Date.UTC(year, row.lantern[0] - 1, row.lantern[1]);
-  return day >= start && day <= end ? { year, zodiac: row.zodiac } : null;
+  const start = Date.UTC(year, m - 1, d - 8);
+  const end = Date.UTC(year, m - 1, d + 14);
+  return day >= start && day <= end ? { year, zodiac } : null;
 }
 
 export function isLunarSeason(now = eventNow()): boolean {
@@ -184,7 +196,7 @@ export function lanternRackSpots(x: number, w: number): [number, 1 | 2, number, 
   ];
 }
 
-// 生肖擺飾：紅色台座＋可愛的生肖（羊、猴、雞）；cx 中心、base 地面線
+// 生肖擺飾：紅色台座＋可愛的生肖（十二生肖都有）；cx 中心、base 地面線
 export function drawZodiac(c: CanvasRenderingContext2D, zodiac: Zodiac, cx: number, base: number, seconds: number): void {
   cx = Math.round(cx);
   // 台座
@@ -198,9 +210,7 @@ export function drawZodiac(c: CanvasRenderingContext2D, zodiac: Zodiac, cx: numb
   px(c, '#f2cf5b', cx - 2, base - 8, 4, 1);
   const g = base - 10; // 腳踩的高度
   const bob = Math.sin(seconds * 2) > 0.92 ? -1 : 0; // 偶爾點個頭
-  if (zodiac === 'goat') drawGoat(c, cx, g, bob);
-  else if (zodiac === 'monkey') drawMonkey(c, cx, g, bob);
-  else drawRooster(c, cx, g, bob);
+  ZODIAC_ART[zodiac](c, cx, g, bob);
 }
 
 function eyes(c: CanvasRenderingContext2D, cx: number, y: number, gap: number): void {
@@ -331,3 +341,245 @@ function drawRooster(c: CanvasRenderingContext2D, cx: number, g: number, bob: nu
   px(c, '#f59a9a', cx - 4, h + 8, 1, 1);
   px(c, '#f59a9a', cx + 4, h + 8, 1, 1);
 }
+
+// 共用：坐著的圓身＋圓頭（多數生肖用這個骨架，再加耳朵、花紋）
+function sitBody(c: CanvasRenderingContext2D, cx: number, g: number, fur: string, shade: string, belly: string): void {
+  px(c, shade, cx - 8, g - 12, 16, 12);
+  px(c, fur, cx - 8, g - 13, 16, 10);
+  px(c, fur, cx - 6, g - 15, 12, 2);
+  px(c, belly, cx - 4, g - 11, 8, 8);
+  px(c, shade, cx - 5, g - 3, 3, 3);
+  px(c, shade, cx + 2, g - 3, 3, 3);
+}
+
+function roundHead(c: CanvasRenderingContext2D, cx: number, h: number, fur: string, shade: string): void {
+  px(c, fur, cx - 6, h, 12, 11);
+  px(c, fur, cx - 5, h - 1, 10, 1);
+  px(c, shade, cx - 6, h + 10, 12, 1);
+}
+
+function blush(c: CanvasRenderingContext2D, cx: number, y: number, gap: number): void {
+  px(c, '#f59a9a', cx - gap - 1, y, 2, 1);
+  px(c, '#f59a9a', cx + gap, y, 2, 1);
+}
+
+function scarf(c: CanvasRenderingContext2D, cx: number, g: number): void {
+  px(c, '#d9342b', cx - 6, g - 15, 12, 2);
+  px(c, '#f2cf5b', cx - 1, g - 13, 3, 3);
+}
+
+// 鼠（2032）：灰色、大圓耳、捧一枚金幣、細尾巴
+function drawRat(c: CanvasRenderingContext2D, cx: number, g: number, bob: number): void {
+  const fur = '#a7a3ad';
+  const shade = '#87838e';
+  px(c, '#e3a0a6', cx + 7, g - 3, 5, 1);
+  px(c, '#e3a0a6', cx + 11, g - 7, 1, 4);
+  sitBody(c, cx, g, fur, shade, '#e6e1e8');
+  px(c, '#f2cf5b', cx - 3, g - 10, 6, 6);
+  px(c, '#b8862a', cx - 1, g - 8, 2, 2);
+  const h = g - 25 + bob;
+  px(c, fur, cx - 10, h - 3, 6, 6);
+  px(c, '#f3b8be', cx - 9, h - 2, 4, 4);
+  px(c, fur, cx + 4, h - 3, 6, 6);
+  px(c, '#f3b8be', cx + 5, h - 2, 4, 4);
+  roundHead(c, cx, h, fur, shade);
+  eyes(c, cx, h + 4, 2);
+  blush(c, cx, h + 7, 4);
+  px(c, '#f08a9a', cx - 1, h + 8, 2, 2);
+  px(c, '#ffffff', cx - 6, h + 8, 3, 1);
+  px(c, '#ffffff', cx + 3, h + 8, 3, 1);
+}
+
+// 牛（2033）：黑白花、短角、鼻環金色
+function drawOx(c: CanvasRenderingContext2D, cx: number, g: number, bob: number): void {
+  const fur = '#f4f0e8';
+  const shade = '#d8d1c4';
+  sitBody(c, cx, g, fur, shade, fur);
+  px(c, '#3a3230', cx - 8, g - 12, 5, 4);
+  px(c, '#3a3230', cx + 4, g - 9, 4, 3);
+  scarf(c, cx, g);
+  const h = g - 26 + bob;
+  px(c, '#e8d8a8', cx - 9, h - 2, 3, 3);
+  px(c, '#e8d8a8', cx + 6, h - 2, 3, 3);
+  px(c, fur, cx - 10, h + 3, 4, 2);
+  px(c, fur, cx + 6, h + 3, 4, 2);
+  roundHead(c, cx, h, fur, shade);
+  px(c, '#3a3230', cx + 1, h, 5, 4);
+  eyes(c, cx, h + 4, 3);
+  px(c, '#f2b8b0', cx - 5, h + 7, 10, 4);
+  px(c, '#a86a62', cx - 3, h + 8, 1, 1);
+  px(c, '#a86a62', cx + 2, h + 8, 1, 1);
+  px(c, '#f2cf5b', cx - 1, h + 10, 3, 2);
+}
+
+// 虎（2034）：橘色、黑條紋、額頭「王」
+function drawTiger(c: CanvasRenderingContext2D, cx: number, g: number, bob: number): void {
+  const fur = '#f0a03a';
+  const shade = '#c97f24';
+  px(c, fur, cx + 7, g - 8, 2, 7);
+  px(c, '#2a1d17', cx + 7, g - 6, 2, 1);
+  px(c, '#2a1d17', cx + 7, g - 3, 2, 1);
+  sitBody(c, cx, g, fur, shade, '#fbeed8');
+  px(c, '#2a1d17', cx - 8, g - 10, 2, 1);
+  px(c, '#2a1d17', cx + 6, g - 10, 2, 1);
+  const h = g - 26 + bob;
+  px(c, fur, cx - 7, h - 2, 4, 3);
+  px(c, '#fbeed8', cx - 6, h - 1, 2, 1);
+  px(c, fur, cx + 3, h - 2, 4, 3);
+  px(c, '#fbeed8', cx + 4, h - 1, 2, 1);
+  roundHead(c, cx, h, fur, shade);
+  // 王
+  px(c, '#2a1d17', cx - 2, h + 1, 4, 1);
+  px(c, '#2a1d17', cx - 2, h + 3, 4, 1);
+  px(c, '#2a1d17', cx - 1, h + 1, 1, 3);
+  px(c, '#2a1d17', cx - 6, h + 3, 2, 1);
+  px(c, '#2a1d17', cx + 4, h + 3, 2, 1);
+  eyes(c, cx, h + 5, 3);
+  px(c, '#fbeed8', cx - 4, h + 7, 8, 4);
+  px(c, '#e0706a', cx - 1, h + 7, 2, 1);
+  px(c, '#2a1d17', cx - 1, h + 9, 2, 1);
+}
+
+// 兔（2035）：白色、長耳朵、抱一根紅蘿蔔
+function drawRabbit(c: CanvasRenderingContext2D, cx: number, g: number, bob: number): void {
+  const fur = '#fbf8f3';
+  const shade = '#ddd6cb';
+  sitBody(c, cx, g, fur, shade, fur);
+  px(c, '#f2913a', cx - 1, g - 11, 3, 7);
+  px(c, '#4f9a4a', cx - 1, g - 13, 3, 2);
+  px(c, '#d9342b', cx - 6, g - 15, 12, 2);
+  const h = g - 24 + bob;
+  px(c, fur, cx - 5, h - 9, 4, 10);
+  px(c, '#f3b8be', cx - 4, h - 8, 2, 8);
+  px(c, fur, cx + 1, h - 9, 4, 10);
+  px(c, '#f3b8be', cx + 2, h - 8, 2, 8);
+  roundHead(c, cx, h, fur, shade);
+  eyes(c, cx, h + 4, 2);
+  blush(c, cx, h + 7, 4);
+  px(c, '#f08a9a', cx - 1, h + 7, 2, 1);
+}
+
+// 龍（2036）：綠色、金角、紅鬃、小鬍鬚
+function drawDragon(c: CanvasRenderingContext2D, cx: number, g: number, bob: number): void {
+  const scale = '#4caf6a';
+  const shade = '#2f8a4c';
+  px(c, scale, cx + 7, g - 6, 4, 3);
+  px(c, scale, cx + 10, g - 10, 2, 5);
+  px(c, '#d9342b', cx + 11, g - 12, 2, 3);
+  sitBody(c, cx, g, scale, shade, '#f2e2a0');
+  for (let i = 0; i < 3; i++) px(c, '#e8c860', cx - 3, g - 10 + i * 3, 6, 1);
+  const h = g - 26 + bob;
+  px(c, '#f2cf5b', cx - 6, h - 4, 2, 5);
+  px(c, '#f2cf5b', cx + 4, h - 4, 2, 5);
+  px(c, '#d9342b', cx - 8, h + 1, 2, 6);
+  px(c, '#d9342b', cx + 6, h + 1, 2, 6);
+  roundHead(c, cx, h, scale, shade);
+  eyes(c, cx, h + 3, 3);
+  px(c, '#9ad8a8', cx - 4, h + 6, 8, 4);
+  px(c, '#2a1d17', cx - 2, h + 7, 1, 1);
+  px(c, '#2a1d17', cx + 1, h + 7, 1, 1);
+  px(c, '#f2cf5b', cx - 7, h + 8, 3, 1);
+  px(c, '#f2cf5b', cx + 4, h + 8, 3, 1);
+}
+
+// 蛇（2037）：盤成一圈、粉綠、戴小紅帽
+function drawSnake(c: CanvasRenderingContext2D, cx: number, g: number, bob: number): void {
+  const sk = '#8fcf7a';
+  const shade = '#62a856';
+  px(c, shade, cx - 10, g - 5, 20, 5);
+  px(c, sk, cx - 10, g - 6, 20, 4);
+  px(c, shade, cx - 8, g - 10, 16, 4);
+  px(c, sk, cx - 8, g - 11, 16, 4);
+  px(c, shade, cx - 5, g - 15, 10, 4);
+  px(c, sk, cx - 5, g - 16, 10, 4);
+  for (const dx of [-7, -1, 5]) px(c, '#f2cf5b', cx + dx, g - 5, 2, 1);
+  for (const dx of [-5, 2]) px(c, '#f2cf5b', cx + dx, g - 10, 2, 1);
+  const h = g - 26 + bob;
+  px(c, sk, cx - 2, h + 9, 4, 3);
+  px(c, sk, cx - 6, h + 1, 12, 9);
+  px(c, sk, cx - 5, h, 10, 1);
+  px(c, shade, cx - 6, h + 9, 12, 1);
+  eyes(c, cx, h + 3, 2);
+  blush(c, cx, h + 6, 4);
+  px(c, '#e0302a', cx, h + 9, 1, 2);
+  px(c, '#d9342b', cx - 3, h - 3, 6, 3);
+  px(c, '#f2cf5b', cx - 1, h - 4, 2, 1);
+}
+
+// 馬（2038）：栗色、深色鬃毛、白鼻樑
+function drawHorse(c: CanvasRenderingContext2D, cx: number, g: number, bob: number): void {
+  const fur = '#b06a3a';
+  const shade = '#8a4f2a';
+  px(c, '#4a2e1e', cx + 7, g - 11, 3, 9);
+  sitBody(c, cx, g, fur, shade, '#c98a5a');
+  px(c, '#4a2e1e', cx - 5, g - 1, 3, 1);
+  px(c, '#4a2e1e', cx + 2, g - 1, 3, 1);
+  scarf(c, cx, g);
+  const h = g - 27 + bob;
+  px(c, fur, cx - 6, h - 3, 3, 4);
+  px(c, fur, cx + 3, h - 3, 3, 4);
+  px(c, fur, cx - 5, h, 10, 9);
+  px(c, '#f2e6d8', cx - 1, h + 1, 2, 6);
+  px(c, '#d8a07a', cx - 4, h + 8, 8, 5);
+  px(c, shade, cx - 4, h + 12, 8, 1);
+  px(c, '#5a3424', cx - 3, h + 10, 1, 1);
+  px(c, '#5a3424', cx + 2, h + 10, 1, 1);
+  px(c, '#4a2e1e', cx - 3, h - 2, 6, 3);
+  px(c, '#4a2e1e', cx + 5, h, 2, 8);
+  eyes(c, cx, h + 4, 3);
+}
+
+// 狗（2030）：柴犬色、三角耳、白臉頰、捲尾巴
+function drawDog(c: CanvasRenderingContext2D, cx: number, g: number, bob: number): void {
+  const fur = '#e09a4a';
+  const shade = '#b8772f';
+  px(c, fur, cx + 7, g - 12, 4, 4);
+  px(c, '#fbeed8', cx + 8, g - 11, 2, 2);
+  sitBody(c, cx, g, fur, shade, '#fbeed8');
+  scarf(c, cx, g);
+  const h = g - 26 + bob;
+  px(c, fur, cx - 6, h - 3, 4, 4);
+  px(c, '#7a4a28', cx - 5, h - 2, 2, 2);
+  px(c, fur, cx + 2, h - 3, 4, 4);
+  px(c, '#7a4a28', cx + 3, h - 2, 2, 2);
+  roundHead(c, cx, h, fur, shade);
+  px(c, '#fbeed8', cx - 5, h + 6, 10, 5);
+  eyes(c, cx, h + 4, 3);
+  px(c, '#2a1d17', cx - 1, h + 6, 3, 2);
+  blush(c, cx, h + 8, 4);
+}
+
+// 豬（2031）：粉紅、大鼻子、捧金元寶
+function drawPig(c: CanvasRenderingContext2D, cx: number, g: number, bob: number): void {
+  const sk = '#f6b7bd';
+  const shade = '#e0939c';
+  px(c, shade, cx + 8, g - 7, 2, 2);
+  px(c, shade, cx + 9, g - 9, 2, 2);
+  sitBody(c, cx, g, sk, shade, '#fbd2d6');
+  px(c, '#f2cf5b', cx - 4, g - 9, 8, 3);
+  px(c, '#f2cf5b', cx - 2, g - 11, 4, 2);
+  const h = g - 25 + bob;
+  px(c, shade, cx - 7, h - 2, 4, 4);
+  px(c, shade, cx + 3, h - 2, 4, 4);
+  roundHead(c, cx, h, sk, shade);
+  eyes(c, cx, h + 3, 3);
+  px(c, '#ec8f9a', cx - 3, h + 6, 6, 4);
+  px(c, '#a85a66', cx - 2, h + 7, 1, 2);
+  px(c, '#a85a66', cx + 1, h + 7, 1, 2);
+  blush(c, cx, h + 7, 5);
+}
+
+const ZODIAC_ART: Record<Zodiac, (c: CanvasRenderingContext2D, cx: number, g: number, bob: number) => void> = {
+  rat: drawRat,
+  ox: drawOx,
+  tiger: drawTiger,
+  rabbit: drawRabbit,
+  dragon: drawDragon,
+  snake: drawSnake,
+  horse: drawHorse,
+  goat: drawGoat,
+  monkey: drawMonkey,
+  rooster: drawRooster,
+  dog: drawDog,
+  pig: drawPig,
+};

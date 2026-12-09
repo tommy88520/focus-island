@@ -33,6 +33,32 @@ export const STREAK_MILESTONES = [
   { days: 30, coins: 300 },
 ] as const;
 
+// 伺服器核對後退回的任務（那天伺服器記到的專注不夠）：同一天不再自動發，免得一直來回
+const DENIED_KEY = 'focus_island_quest_denied_v1';
+function readDenied(): { day: string; ids: string[] } {
+  try {
+    const v = JSON.parse(localStorage.getItem(DENIED_KEY) ?? 'null') as { day?: unknown; ids?: unknown } | null;
+    if (v && typeof v.day === 'string' && Array.isArray(v.ids)) return { day: v.day, ids: v.ids.filter((x): x is string => typeof x === 'string') };
+  } catch {
+    // 讀不到就當沒有
+  }
+  return { day: '', ids: [] };
+}
+export function markQuestsDenied(day: string, ids: string[]): void {
+  if (!ids.length) return;
+  const prev = readDenied();
+  const merged = prev.day === day ? [...new Set([...prev.ids, ...ids])] : ids;
+  try {
+    localStorage.setItem(DENIED_KEY, JSON.stringify({ day, ids: merged }));
+  } catch {
+    // 無痕模式：記不住就算了
+  }
+}
+function isDenied(day: string, id: string): boolean {
+  const d = readDenied();
+  return d.day === day && d.ids.includes(id);
+}
+
 function hashDay(day: string): number {
   let h = 7;
   for (const ch of day) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
@@ -124,11 +150,11 @@ export function useDailyQuests() {
     const q = today.value;
     const done = [...q.done];
     for (const quest of quests.value) {
-      if (quest.value < quest.goal || done.includes(quest.id)) continue;
+      if (quest.value < quest.goal || done.includes(quest.id) || isDenied(q.day, quest.id)) continue;
       done.push(quest.id);
       grant(quest.reward, t.value.quests.doneToast(t.value.quests.names[quest.id]?.(quest.goal) ?? '', quest.reward));
     }
-    if (!done.includes(BONUS_ID) && quests.value.every((x) => done.includes(x.id))) {
+    if (!done.includes(BONUS_ID) && !isDenied(q.day, BONUS_ID) && quests.value.every((x) => done.includes(x.id))) {
       done.push(BONUS_ID);
       grant(QUEST_BONUS, t.value.quests.bonusToast(QUEST_BONUS));
     }

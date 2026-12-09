@@ -38,7 +38,7 @@
     <link rel="icon" type="image/ico" href="favicon.ico">
     <link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon-180x180.png">
     <meta name="theme-color" content="#fbbf24">
-    <!-- 加到主畫面：名字、圖示、開起來像 App（不註冊 service worker；public/sw.js 是拆舊 SW 用的） -->
+    <!-- 加到主畫面：名字、圖示、開起來像 App（只註冊發通知用的 public/notify-sw.js，不快取；public/sw.js 是拆舊 SW 用的） -->
     <link rel="manifest" href="/manifest.webmanifest">
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">

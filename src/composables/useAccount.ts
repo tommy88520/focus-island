@@ -5,6 +5,7 @@
 import { ref, watch } from 'vue';
 import { backendApiUrl, backendWsUrl } from 'src/utils/backendUrl';
 import { useDisplayName } from 'src/composables/useDisplayName';
+import { markQuestsDenied } from 'src/composables/useDailyQuests';
 import { usePlayerPrefs, type PlayerPrefs, applyCoinFloor, mergeQuestDay, mergeStamps } from 'src/composables/usePlayerPrefs';
 import { usePomodoroStore, type DailyHistoryEntry, type SyncedProgress } from 'src/stores/pomodoro';
 
@@ -169,6 +170,23 @@ export function useAccount() {
     if (!session.value) return;
     const res = await request('/api/v1/me/data', { method: 'PUT', body: JSON.stringify(data) });
     if (res.status === 401) forgetSession(true);
+    if (res.ok) applyAdjusted(await res.json().catch(() => null));
+  }
+
+  // 伺服器用它自己記的專注時間核對過專注幣、護照分鐘、每日任務，多算的扣回來了：照著改（下次上傳就一致）
+  function applyAdjusted(body: unknown): void {
+    const adj = (body as { adjusted?: Partial<Pick<PlayerPrefs, 'coins' | 'stamps' | 'quest'>> } | null)?.adjusted;
+    if (!adj || typeof adj !== 'object') return;
+    const next = { ...prefs.value };
+    if (Number.isInteger(adj.coins) && (adj.coins as number) >= 0) next.coins = adj.coins as number;
+    if (adj.stamps && typeof adj.stamps === 'object') next.stamps = adj.stamps;
+    if (adj.quest && typeof adj.quest === 'object' && Array.isArray(adj.quest.done)) {
+      const kept = new Set(adj.quest.done);
+      markQuestsDenied(adj.quest.day, next.quest.done.filter((id) => !kept.has(id)));
+      next.quest = adj.quest;
+    }
+    console.warn('[account] server adjusted synced data', Object.keys(adj));
+    prefs.value = next;
   }
 
   // expired：伺服器說登入失效（401）才清掉；跳提示讓人知道為什麼被登出，也在 console 留紀錄方便查

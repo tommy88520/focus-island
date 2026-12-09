@@ -69,6 +69,17 @@
         <div class="tr-truck__stars"><span v-for="i in 5" :key="i">⭐</span></div>
       </div>
 
+      <!-- 走去找朋友：小路上的腳印一個個往前、自己走過去；到了朋友揮手、冒愛心 -->
+      <div v-else-if="shown.kind === 'friend'" class="tr-friend" :class="{ 'tr-friend--arrive': shown.up === false }">
+        <div class="tr-friend__path">
+          <span v-for="i in 6" :key="i" class="tr-friend__step" :style="{ '--i': i }">👣</span>
+        </div>
+        <span class="tr-friend__me">🚶</span>
+        <span class="tr-friend__pal">🧍</span>
+        <span class="tr-friend__wave">👋</span>
+        <span class="tr-friend__heart">💛</span>
+      </div>
+
       <!-- 一般載入：小島在海上晃 -->
       <div v-else class="tr-load">
         <img src="/icons/logo.svg" alt="" class="tr-load__island" width="64" height="64" />
@@ -107,6 +118,7 @@ const text = computed(() => {
   if (s.kind === 'home') return s.label || tr.home;
   if (s.kind === 'magic') return s.up === false ? tr.magicBack : tr.magic(s.label);
   if (s.kind === 'truck') return tr.truck(s.label);
+  if (s.kind === 'friend') return s.up === false ? tr.friendArrive(s.label) : tr.friendGo(s.label);
   return s.label || tr.loading;
 });
 
@@ -116,7 +128,7 @@ function tryHide(): void {
   const s = shown.value;
   if (!s) return;
   // 卡車要播完整段（衝過去、一閃、轉生），魔法陣也多留一下
-  const min = s.kind === 'truck' ? 2600 : s.kind === 'magic' ? 1900 : MIN_MS;
+  const min = s.kind === 'truck' ? 2600 : s.kind === 'magic' || s.kind === 'friend' ? 1900 : MIN_MS;
   const left = min - (performance.now() - s.startedAt);
   if (left > 0 || props.loading) {
     timer = window.setTimeout(tryHide, Math.max(80, left));
@@ -126,11 +138,15 @@ function tryHide(): void {
   transition.value = null;
 }
 
-watch(transition, (s) => {
-  if (!s) return;
-  shown.value = s;
-  tryHide();
-});
+watch(
+  transition,
+  (s) => {
+    if (!s) return;
+    shown.value = s;
+    tryHide();
+  },
+  { immediate: true },
+);
 
 // 沒有人先叫過場、自己在載入（第一次打開、斷線重連）：放一般載入
 watch(
@@ -349,6 +365,115 @@ onBeforeUnmount(() => window.clearTimeout(timer));
   }
   100% {
     transform: translateX(var(--from));
+  }
+}
+
+/* ── 走去找朋友 ── */
+.tr-friend {
+  position: relative;
+  width: min(360px, 86%);
+  height: 110px;
+}
+.tr-friend__path {
+  position: absolute;
+  left: 8%;
+  right: 8%;
+  bottom: 18px;
+  height: 18px;
+  border-radius: 9px;
+  background: #4a5a3a;
+  box-shadow: inset 0 -3px 0 #3a4a2c;
+  display: flex;
+  justify-content: space-around;
+  align-items: center;
+}
+.tr-friend__step {
+  font-size: 11px;
+  opacity: 0;
+  transform: rotate(90deg);
+  animation: tr-friend-step 1.8s calc(var(--i) * 0.16s) infinite;
+}
+@keyframes tr-friend-step {
+  10%,
+  60% {
+    opacity: 0.9;
+  }
+  85% {
+    opacity: 0;
+  }
+}
+.tr-friend__me,
+.tr-friend__pal {
+  position: absolute;
+  bottom: 26px;
+  font-size: 34px;
+  line-height: 1;
+}
+.tr-friend__me {
+  left: 6%;
+  transform: scaleX(-1);
+  animation: tr-friend-walk 1.8s ease-in-out forwards, tr-friend-bob 0.36s ease-in-out infinite;
+}
+.tr-friend__pal {
+  right: 6%;
+}
+@keyframes tr-friend-walk {
+  to {
+    left: calc(94% - 78px);
+  }
+}
+@keyframes tr-friend-bob {
+  50% {
+    margin-bottom: 3px;
+  }
+}
+.tr-friend__wave {
+  position: absolute;
+  right: calc(6% + 26px);
+  bottom: 62px;
+  font-size: 20px;
+  transform-origin: 70% 90%;
+  animation: tr-friend-wave 0.5s ease-in-out infinite alternate;
+}
+@keyframes tr-friend-wave {
+  from {
+    transform: rotate(-18deg);
+  }
+  to {
+    transform: rotate(18deg);
+  }
+}
+.tr-friend__heart {
+  position: absolute;
+  left: 50%;
+  bottom: 70px;
+  font-size: 18px;
+  opacity: 0;
+}
+/* 到了：兩個人已經站在一起，冒愛心 */
+.tr-friend--arrive .tr-friend__me {
+  left: calc(94% - 78px);
+  animation: none;
+}
+.tr-friend--arrive .tr-friend__step {
+  animation: none;
+  opacity: 0.35;
+}
+.tr-friend--arrive .tr-friend__heart {
+  left: calc(94% - 52px);
+  animation: tr-friend-heart 1.4s ease-out infinite;
+}
+@keyframes tr-friend-heart {
+  0% {
+    opacity: 0;
+    transform: translateY(6px) scale(0.6);
+  }
+  30% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-18px) scale(1.1);
   }
 }
 

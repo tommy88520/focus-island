@@ -4,8 +4,6 @@
 import { buildShareLink } from 'src/pages/index/shareLocation';
 import { isSceneId } from 'src/pages/index/sceneRemotes';
 
-// 賽車那幾張沒有固定的地方可以站（一到就在自己的車旁邊），不給「去找他」
-const NO_MEET_SCENES = new Set(['f1', 'f1hub', 'gptpe', 'gptxg', 'gpkhh']);
 
 export interface MeetSpot {
   room: string;
@@ -13,22 +11,48 @@ export interface MeetSpot {
   x: number;
   y: number;
   inHome?: '' | 'own' | 'other';
+  homeCode?: string;
 }
 
-// 這個位置能不能直接過去（在線、知道房間、不在家、不在賽車地圖）
+// 這個位置能不能直接過去：在線、知道房間；在別人家的話要那個家我也進得去（伺服器給了屋主代碼）。
+// 在他自己家走「去他家」那顆鈕，不算這裡。賽車地圖也能去（到了在自己的車旁邊，不會剛好站他旁邊）
 export function canMeet(spot: MeetSpot): boolean {
-  if (spot.inHome) return false;
-  if (!/^\d{1,2}-[A-Za-z]$/.test(spot.room)) return false;
-  return !NO_MEET_SCENES.has(spot.scene);
+  if (spot.inHome === 'own') return false;
+  if (spot.inHome === 'other') return !!spot.homeCode;
+  return /^\d{1,2}-[A-Za-z]$/.test(spot.room);
 }
 
 export function meetLink(spot: MeetSpot, name: string): string | null {
-  if (!canMeet(spot)) return null;
+  if (!canMeet(spot) || spot.inHome) return null;
   const [floor, zone] = spot.room.split('-');
   const scene = isSceneId(spot.scene) && spot.scene !== 'home' ? spot.scene : 'library';
   // 主地圖的位置沒報過（0,0）就用車站前面
   const at = spot.x === 0 && spot.y === 0 ? { x: 16, y: 5.2 } : { x: spot.x + 1, y: spot.y };
   return buildShareLink({ floor: Number(floor), zoneId: (zone ?? 'A').toUpperCase(), scene, x: at.x, y: at.y, name });
+}
+
+// 「走去找他」的過場：出發前記一下，換頁後接著播「到了」（30 秒內有效）
+const MEET_TR_KEY = 'focus_island_meet_transition_v1';
+
+export function markMeetArrival(name: string): void {
+  try {
+    sessionStorage.setItem(MEET_TR_KEY, JSON.stringify({ name, at: Date.now() }));
+  } catch {
+    // 無痕模式：到了就不播
+  }
+}
+
+export function takeMeetArrival(): string | null {
+  try {
+    const raw = sessionStorage.getItem(MEET_TR_KEY);
+    sessionStorage.removeItem(MEET_TR_KEY);
+    if (!raw) return null;
+    const v = JSON.parse(raw) as { name?: unknown; at?: unknown };
+    if (typeof v.at !== 'number' || Date.now() - v.at > 30_000) return null;
+    return typeof v.name === 'string' ? v.name : '';
+  } catch {
+    return null;
+  }
 }
 
 const PENDING_KEY = 'focus_island_invite_timer_v1';

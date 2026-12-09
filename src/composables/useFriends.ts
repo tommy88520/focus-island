@@ -23,6 +23,8 @@ export interface FriendPresence {
   seated: boolean;
   focusing: boolean;
   inHome: '' | 'own' | 'other';
+  // 在別人家、而那個屋主我也進得去（是我的好友或就是我）：屋主的好友代碼
+  homeCode: string;
 }
 
 // 好友清單的一列：公開資料＋在線＋最近 30 天每天專注秒數
@@ -70,6 +72,7 @@ function parsePresence(raw: unknown): FriendPresence {
     seated: p.seated === true,
     focusing: p.focusing === true,
     inHome: p.inHome === 'own' || p.inHome === 'other' ? p.inHome : '',
+    homeCode: typeof p.homeCode === 'string' ? p.homeCode : '',
   };
 }
 

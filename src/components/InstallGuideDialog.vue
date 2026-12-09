@@ -47,7 +47,7 @@
         <p v-if="android" class="!mb-0 mt-1 text-xs font-bold leading-snug">{{ t.install.notifyAndroid }}</p>
         <p v-if="prefs.notifications && permission === 'granted'" class="!mb-0 mt-2 text-sm font-bold">{{ t.install.notifyIsOn }}</p>
         <p v-else-if="permission === 'denied'" class="!mb-0 mt-2 text-xs font-bold text-[#e25a4a]">{{ t.install.notifyBlocked }}</p>
-        <button v-else-if="permission !== 'unsupported' && !android" type="button" class="pixel-btn mt-2 h-10 w-full text-sm" @click="turnOnNotify">{{ t.install.notifyOn }}</button>
+        <button v-else-if="permission !== 'unsupported'" type="button" class="pixel-btn mt-2 h-10 w-full text-sm" @click="turnOnNotify">{{ t.install.notifyOn }}</button>
       </div>
     </div>
   </q-dialog>

@@ -130,6 +130,8 @@ export interface IncomingInvite {
   x: number;
   y: number;
   home: '' | 'own' | 'other';
+  // home = 'other' 而我也進得去那個家：屋主的好友代碼
+  homeCode: string;
   base: number;
   left: number;
   running: boolean;
@@ -614,9 +616,16 @@ export function useLibrarySocket(options: UseLibrarySocketOptions) {
 
   // 現在在誰的家（g_<id>，空的 = 不在家）：重連後要再報一次
   let homeOwner = '';
+  // homeFocus：在家的書桌前專注（家裡沒有圖書館座位），伺服器靠這個幫登入的人計時
+  let homeFocus = false;
   function writeHome(): void {
     if (socket?.readyState !== WebSocket.OPEN) return;
-    socket.send(JSON.stringify({ type: 'HOME', userId: userId.value, sessionId, payload: { owner: homeOwner } }));
+    socket.send(JSON.stringify({ type: 'HOME', userId: userId.value, sessionId, payload: { owner: homeOwner, ...(homeOwner && homeFocus ? { focus: true } : {}) } }));
+  }
+  function sendHomeFocus(on: boolean): void {
+    if (on === homeFocus) return;
+    homeFocus = on;
+    if (homeOwner) writeHome();
   }
   function sendHome(owner: string): void {
     if (owner === homeOwner) return;
@@ -952,6 +961,7 @@ export function useLibrarySocket(options: UseLibrarySocketOptions) {
               x: num(p.x),
               y: num(p.y),
               home: p.home === 'own' || p.home === 'other' ? p.home : '',
+              homeCode: typeof p.homeCode === 'string' ? p.homeCode : '',
               base: num(p.base),
               left: num(p.left),
               running: p.running === true,
@@ -1224,6 +1234,7 @@ export function useLibrarySocket(options: UseLibrarySocketOptions) {
     getFloorLoadPercent,
     // actions
     sendMove,
+    sendHomeFocus,
     sendEmote,
     sendPosition,
     reconnectRoomSession,

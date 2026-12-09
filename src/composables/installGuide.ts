@@ -1,5 +1,5 @@
 // 「加到主畫面」：說明對話框開關（選單、專注完的小提示都會打開它）、判斷平台、Android／電腦 Chrome 的安裝提示。
-// 不註冊 service worker（public/sw.js 是拆掉舊 SW 用的），所以 beforeinstallprompt 不一定會來；沒來就照步驟手動加。
+// 只註冊發通知用的 service worker（public/notify-sw.js，不快取；public/sw.js 是拆掉舊 SW 用的），beforeinstallprompt 不一定會來；沒來就照步驟手動加。
 import { ref } from 'vue';
 
 export type InstallPlatform = 'standalone' | 'ios' | 'android' | 'desktop';
