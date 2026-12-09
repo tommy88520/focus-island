@@ -56,6 +56,8 @@ const LOADERS: Record<CityId, () => Promise<CityDef>> = {
   lanyu: () => import('./lanyuArt').then((m) => m.LANYU),
   magic: () => import('./magicArt').then((m) => m.MAGIC),
   isekai: () => import('./isekaiArt').then((m) => m.ISEKAI),
+  shifen: () => import('./shifenArt').then((m) => m.SHIFEN),
+  yehliu: () => import('./yehliuArt').then((m) => m.YEHLIU),
 };
 
 const loaded = new Map<CityId, CityDef>();

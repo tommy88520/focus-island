@@ -354,6 +354,19 @@ export const LANYU_ITEMS = {
   coconutWater: { id: 'coconutWater', emoji: '🥥', price: 80, name: { 'zh-TW': '椰子水', 'en-US': 'Coconut water' } },
 } satisfies Record<string, ShopItem>;
 
+// 平溪十分：雞翅包飯、烤香腸、花生冰淇淋捲
+export const SHIFEN_ITEMS = {
+  chickenWingRice: { id: 'chickenWingRice', emoji: '🍗', price: 80, name: { 'zh-TW': '雞翅包飯', 'en-US': 'Stuffed chicken wing' } },
+  boarSausage: SUNMOON_ITEMS.boarSausage,
+  icecreamRoll: YILAN_ITEMS.icecreamRoll,
+} satisfies Record<string, ShopItem>;
+
+// 野柳：萬里蟹、金山鴨肉
+export const YEHLIU_ITEMS = {
+  wanliCrab: { id: 'wanliCrab', emoji: '🦀', price: 180, name: { 'zh-TW': '萬里蟹', 'en-US': 'Wanli crab' } },
+  jinshanDuck: { id: 'jinshanDuck', emoji: '🦆', price: 90, name: { 'zh-TW': '金山鴨肉', 'en-US': 'Jinshan duck' } },
+} satisfies Record<string, ShopItem>;
+
 // 隱藏地圖：浮空書院（魔法世界）——星光熱可可、月亮餅乾、氣泡魔藥茶
 export const MAGIC_ITEMS = {
   starCocoa: { id: 'starCocoa', emoji: '☕', price: 80, name: { 'zh-TW': '星光熱可可', 'en-US': 'Starlight cocoa' } },
@@ -368,4 +381,4 @@ export const ISEKAI_ITEMS = {
   herbTea: { id: 'herbTea', emoji: '🌿', price: 60, name: { 'zh-TW': '回復藥草茶', 'en-US': 'Healing herb tea' } },
 } satisfies Record<string, ShopItem>;
 
-export const CITY_ITEMS: ShopItem[] = [...Object.values(TAINAN_ITEMS), ...Object.values(TAICHUNG_ITEMS), ...Object.values(KAOHSIUNG_ITEMS), ...Object.values(TAMSUI_ITEMS), ...Object.values(SUNMOON_ITEMS), ...Object.values(HUALIEN_ITEMS), ...Object.values(KEELUNG_ITEMS), ...Object.values(HSINCHU_ITEMS), ...Object.values(CHIAYI_ITEMS), ...Object.values(YILAN_ITEMS), ...Object.values(TAITUNG_ITEMS), ...Object.values(KENTING_ITEMS), ...Object.values(PENGHU_ITEMS), ...Object.values(ALISHAN_ITEMS), ...Object.values(AIRPORT_ITEMS), ...Object.values(KYOTO_ITEMS), ...Object.values(OSAKA_ITEMS), ...Object.values(KOBE_ITEMS), ...Object.values(TOKYO_ITEMS), ...Object.values(NARA_ITEMS), ...Object.values(SAPPORO_ITEMS), ...Object.values(HIROSHIMA_ITEMS), ...Object.values(FUKUOKA_ITEMS), ...Object.values(OKINAWA_ITEMS), ...Object.values(SEOUL_ITEMS), ...Object.values(BANGKOK_ITEMS), ...Object.values(SANFRANCISCO_ITEMS), ...Object.values(LASVEGAS_ITEMS), ...Object.values(LOSANGELES_ITEMS), ...Object.values(NEWYORK_ITEMS), ...Object.values(KUALALUMPUR_ITEMS), ...Object.values(SHANGHAI_ITEMS), ...Object.values(KANAZAWA_ITEMS), ...Object.values(YOKOHAMA_ITEMS), ...Object.values(HAKODATE_ITEMS), ...Object.values(JIUFEN_ITEMS), ...Object.values(XIAOLIUQIU_ITEMS), ...Object.values(GREENISLAND_ITEMS), ...Object.values(LUKANG_ITEMS), ...Object.values(QINGJING_ITEMS), ...Object.values(AQUARIUM_ITEMS), ...Object.values(KEELUNGPRISON_ITEMS), ...Object.values(MIAOLI_ITEMS), ...Object.values(KINMEN_ITEMS), ...Object.values(MATSU_ITEMS), ...Object.values(LANYU_ITEMS), ...Object.values(MAGIC_ITEMS), ...Object.values(ISEKAI_ITEMS)];
+export const CITY_ITEMS: ShopItem[] = [...Object.values(TAINAN_ITEMS), ...Object.values(TAICHUNG_ITEMS), ...Object.values(KAOHSIUNG_ITEMS), ...Object.values(TAMSUI_ITEMS), ...Object.values(SUNMOON_ITEMS), ...Object.values(HUALIEN_ITEMS), ...Object.values(KEELUNG_ITEMS), ...Object.values(HSINCHU_ITEMS), ...Object.values(CHIAYI_ITEMS), ...Object.values(YILAN_ITEMS), ...Object.values(TAITUNG_ITEMS), ...Object.values(KENTING_ITEMS), ...Object.values(PENGHU_ITEMS), ...Object.values(ALISHAN_ITEMS), ...Object.values(AIRPORT_ITEMS), ...Object.values(KYOTO_ITEMS), ...Object.values(OSAKA_ITEMS), ...Object.values(KOBE_ITEMS), ...Object.values(TOKYO_ITEMS), ...Object.values(NARA_ITEMS), ...Object.values(SAPPORO_ITEMS), ...Object.values(HIROSHIMA_ITEMS), ...Object.values(FUKUOKA_ITEMS), ...Object.values(OKINAWA_ITEMS), ...Object.values(SEOUL_ITEMS), ...Object.values(BANGKOK_ITEMS), ...Object.values(SANFRANCISCO_ITEMS), ...Object.values(LASVEGAS_ITEMS), ...Object.values(LOSANGELES_ITEMS), ...Object.values(NEWYORK_ITEMS), ...Object.values(KUALALUMPUR_ITEMS), ...Object.values(SHANGHAI_ITEMS), ...Object.values(KANAZAWA_ITEMS), ...Object.values(YOKOHAMA_ITEMS), ...Object.values(HAKODATE_ITEMS), ...Object.values(JIUFEN_ITEMS), ...Object.values(XIAOLIUQIU_ITEMS), ...Object.values(GREENISLAND_ITEMS), ...Object.values(LUKANG_ITEMS), ...Object.values(QINGJING_ITEMS), ...Object.values(AQUARIUM_ITEMS), ...Object.values(KEELUNGPRISON_ITEMS), ...Object.values(MIAOLI_ITEMS), ...Object.values(KINMEN_ITEMS), ...Object.values(MATSU_ITEMS), ...Object.values(LANYU_ITEMS), ...Object.values(MAGIC_ITEMS), ...Object.values(ISEKAI_ITEMS), ...Object.values(SHIFEN_ITEMS), ...Object.values(YEHLIU_ITEMS)];

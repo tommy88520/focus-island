@@ -55,5 +55,7 @@ export const CITY_META: Record<CityId, CityMeta> = {
   lanyu: { id: 'lanyu', title: { 'zh-TW': '蘭嶼 · 拼板舟與飛魚季', 'en-US': 'Orchid Island · Tatala Canoes & Flying Fish Season' }, stop: { 'zh-TW': '蘭嶼（台東轉船）', 'en-US': 'Orchid Island (ferry via Taitung)' }, emoji: '🛶', soundscape: 'beach', line: 'tra', pier: true },
   // 隱藏地圖（secrets.ts）：魔法世界從 F1 月台的牆走進去、異世界被主地圖的卡車撞到
   magic: { id: 'magic', title: { 'zh-TW': '魔法世界 · 浮空書院', 'en-US': 'Magic World · The Floating Academy' }, stop: { 'zh-TW': '浮空書院', 'en-US': 'Floating Academy' }, emoji: '🔮', soundscape: 'zoo', hidden: true },
+  shifen: { id: 'shifen', title: { 'zh-TW': '平溪 · 十分老街', 'en-US': 'Pingxi · Shifen Old Street' }, stop: { 'zh-TW': '十分（瑞芳轉平溪線）', 'en-US': 'Shifen (Pingxi Line via Ruifang)' }, emoji: '🪔', soundscape: 'market', line: 'tra' },
+  yehliu: { id: 'yehliu', title: { 'zh-TW': '野柳 · 地質公園', 'en-US': 'Yehliu · Geopark' }, stop: { 'zh-TW': '野柳（基隆轉客運）', 'en-US': 'Yehliu (bus via Keelung)' }, emoji: '🪨', soundscape: 'beach', line: 'tra' },
   isekai: { id: 'isekai', title: { 'zh-TW': '異世界 · 起始之村', 'en-US': 'Another World · The Starting Village' }, stop: { 'zh-TW': '起始之村', 'en-US': 'Starting Village' }, emoji: '⚔️', soundscape: 'market', hidden: true },
 };

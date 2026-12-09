@@ -329,7 +329,11 @@ export type ShopItemId =
   | 'potionTea'
   | 'bigMeat'
   | 'slimeJelly'
-  | 'herbTea';
+  | 'herbTea'
+  // 台灣第五批（cityItems.ts）
+  | 'chickenWingRice'
+  | 'wanliCrab'
+  | 'jinshanDuck';
 
 export interface ShopItem {
   id: ShopItemId;
