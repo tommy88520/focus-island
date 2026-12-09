@@ -333,7 +333,11 @@ export type ShopItemId =
   // 台灣第五批（cityItems.ts）
   | 'chickenWingRice'
   | 'wanliCrab'
-  | 'jinshanDuck';
+  | 'jinshanDuck'
+  | 'milletMochi'
+  | 'maqaoSausage'
+  | 'goldCroissant'
+  | 'biluochunTea';
 
 export interface ShopItem {
   id: ShopItemId;

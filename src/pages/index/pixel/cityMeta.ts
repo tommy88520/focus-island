@@ -12,6 +12,8 @@ export const CITY_META: Record<CityId, CityMeta> = {
   tamsui: { id: 'tamsui', title: { 'zh-TW': '淡水 · 老街與紅毛城', 'en-US': 'Tamsui · Old Street & Fort San Domingo' }, stop: { 'zh-TW': '淡水（紅毛城）', 'en-US': 'Tamsui (Fort San Domingo)' }, emoji: '🌅', soundscape: 'beach', line: 'red' },
   sunmoon: { id: 'sunmoon', title: { 'zh-TW': '南投 · 日月潭', 'en-US': 'Nantou · Sun Moon Lake' }, stop: { 'zh-TW': '日月潭（台中轉巴士）', 'en-US': 'Sun Moon Lake (bus via Taichung)' }, emoji: '🛶', soundscape: 'beach' },
   hualien: { id: 'hualien', title: { 'zh-TW': '花蓮 · 七星潭', 'en-US': 'Hualien · Qixingtan' }, stop: { 'zh-TW': '花蓮（七星潭）', 'en-US': 'Hualien (Qixingtan)' }, emoji: '🌊', soundscape: 'beach', line: 'tra' },
+  taroko: { id: 'taroko', title: { 'zh-TW': '太魯閣 · 峽谷', 'en-US': 'Taroko · Gorge' }, stop: { 'zh-TW': '太魯閣（新城站轉客運）', 'en-US': 'Taroko (bus via Xincheng)' }, emoji: '🏞️', soundscape: 'zoo', line: 'tra' },
+  sanxia: { id: 'sanxia', title: { 'zh-TW': '三峽 · 祖師廟與老街', 'en-US': 'Sanxia · Zushi Temple & Old Street' }, stop: { 'zh-TW': '三峽（鶯歌站轉客運）', 'en-US': 'Sanxia (bus via Yingge)' }, emoji: '🛕', soundscape: 'market', line: 'tra' },
   keelung: { id: 'keelung', title: { 'zh-TW': '基隆 · 正濱漁港', 'en-US': 'Keelung · Zhengbin Harbor' }, stop: { 'zh-TW': '基隆（正濱漁港）', 'en-US': 'Keelung (Zhengbin Harbor)' }, emoji: '🌈', soundscape: 'beach', line: 'tra' },
   hsinchu: { id: 'hsinchu', title: { 'zh-TW': '新竹 · 城隍廟與東門城', 'en-US': 'Hsinchu · City God Temple & East Gate' }, stop: { 'zh-TW': '新竹', 'en-US': 'Hsinchu' }, emoji: '🏯', soundscape: 'city', line: 'tra' },
   chiayi: { id: 'chiayi', title: { 'zh-TW': '嘉義 · 森林鐵路與文化路夜市', 'en-US': 'Chiayi · Forest Railway & Wenhua Road Night Market' }, stop: { 'zh-TW': '嘉義', 'en-US': 'Chiayi' }, emoji: '🚂', soundscape: 'market', line: 'tra' },
