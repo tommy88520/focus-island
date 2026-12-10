@@ -101,8 +101,11 @@ export const SANXIA_SEATS: CitySeat[] = [
 
 const at = (x0: number, y0: number, x1: number, y1: number): Rect => ({ x0, y0, x1, y1 });
 
+// 店名牌放在騎樓前的街上（不壓到山牆的店號）；相鄰幾家高低錯開，免得互相擠
+let shopIdx = 0;
 export const SANXIA_SHOPS: CityShop[] = ROW_SHOPS.flatMap((s): CityShop[] => {
   if (!s.shop) return [];
   const cx = (s.x0 + s.x1) / 2;
-  return [{ name: s.shop.name, call: s.shop.call, items: s.shop.items, at: at(cx - 1.7, SX.street.line - ARCADE_DEPTH + 0.1, cx + 1.7, SX.street.line + 1.1), label: { x: cx, y: SX.street.line - 4.3 } }];
+  const dy = (shopIdx++ % 3) * 1.4;
+  return [{ name: s.shop.name, call: s.shop.call, items: s.shop.items, at: at(cx - 1.7, SX.street.line - ARCADE_DEPTH + 0.1, cx + 1.7, SX.street.line + 1.1), label: { x: cx, y: SX.street.line + 1.6 + dy } }];
 });

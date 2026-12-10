@@ -641,7 +641,7 @@ function drawOutside(c: CanvasRenderingContext2D, d: DrawCtx): void {
   c.closePath();
   c.fill();
   // 左：錐麓斷崖接著往西（很高，蓋過畫面上緣）；右：比較低、長滿樹的山
-  outsideCliff(c, -M, 0, -M, rand, false);
+  outsideCliff(c, -M, 0, 0, rand, false);
   outsideCliff(c, W, W + M, 4.6 * T, rand, true);
   outsideRiverWalk(c, -M, 0, rand, false);
   outsideRiverWalk(c, W, W + M, rand, true);
@@ -1682,7 +1682,7 @@ export const TAROKO: CityDef = {
     { x: PV.x, y: PV.line + 1.1, text: { 'zh-TW': '🏕️ 遊客中心涼亭', 'en-US': '🏕️ Visitor centre pavilion' }, color: '#bbf7d0' },
     { x: (TK.deck.x0 + TK.deck.x1) / 2, y: 17.9, text: { 'zh-TW': '⛩️ 長春祠觀景台', 'en-US': '⛩️ Shrine viewing deck' }, color: '#fde68a' },
     { x: 13.6, y: 30.9, text: { 'zh-TW': '🪨 砂卡礑溪畔大石', 'en-US': '🪨 Shakadang riverside rocks' }, color: '#bae6fd' },
-    { x: 20.2, y: 17.9, text: { 'zh-TW': '🐦 燕子口步道石椅', 'en-US': '🐦 Swallow Grotto seats' }, color: '#bae6fd' },
+    { x: 20.2, y: 14.1, text: { 'zh-TW': '🐦 燕子口步道石椅', 'en-US': '🐦 Swallow Grotto seats' }, color: '#bae6fd' },
   ],
   walkers: [
     { x0: 1, y0: 18.2, x1: 55, y1: 18.2, count: 4 },
