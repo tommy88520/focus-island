@@ -337,7 +337,9 @@ export type ShopItemId =
   | 'milletMochi'
   | 'maqaoSausage'
   | 'goldCroissant'
-  | 'biluochunTea';
+  | 'biluochunTea'
+  | 'tubeRiceCake'
+  | 'taroPastry';
 
 export interface ShopItem {
   id: ShopItemId;

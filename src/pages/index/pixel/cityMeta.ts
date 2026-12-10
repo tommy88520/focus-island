@@ -14,6 +14,7 @@ export const CITY_META: Record<CityId, CityMeta> = {
   hualien: { id: 'hualien', title: { 'zh-TW': '花蓮 · 七星潭', 'en-US': 'Hualien · Qixingtan' }, stop: { 'zh-TW': '花蓮（七星潭）', 'en-US': 'Hualien (Qixingtan)' }, emoji: '🌊', soundscape: 'beach', line: 'tra' },
   taroko: { id: 'taroko', title: { 'zh-TW': '太魯閣 · 峽谷', 'en-US': 'Taroko · Gorge' }, stop: { 'zh-TW': '太魯閣（新城站轉客運）', 'en-US': 'Taroko (bus via Xincheng)' }, emoji: '🏞️', soundscape: 'zoo', line: 'tra' },
   sanxia: { id: 'sanxia', title: { 'zh-TW': '三峽 · 祖師廟與老街', 'en-US': 'Sanxia · Zushi Temple & Old Street' }, stop: { 'zh-TW': '三峽（鶯歌站轉客運）', 'en-US': 'Sanxia (bus via Yingge)' }, emoji: '🛕', soundscape: 'market', line: 'tra' },
+  gaomei: { id: 'gaomei', title: { 'zh-TW': '高美濕地', 'en-US': 'Gaomei Wetlands' }, stop: { 'zh-TW': '高美濕地（清水站轉客運）', 'en-US': 'Gaomei Wetlands (bus via Qingshui)' }, emoji: '🌅', soundscape: 'beach', line: 'tra' },
   keelung: { id: 'keelung', title: { 'zh-TW': '基隆 · 正濱漁港', 'en-US': 'Keelung · Zhengbin Harbor' }, stop: { 'zh-TW': '基隆（正濱漁港）', 'en-US': 'Keelung (Zhengbin Harbor)' }, emoji: '🌈', soundscape: 'beach', line: 'tra' },
   hsinchu: { id: 'hsinchu', title: { 'zh-TW': '新竹 · 城隍廟與東門城', 'en-US': 'Hsinchu · City God Temple & East Gate' }, stop: { 'zh-TW': '新竹', 'en-US': 'Hsinchu' }, emoji: '🏯', soundscape: 'city', line: 'tra' },
   chiayi: { id: 'chiayi', title: { 'zh-TW': '嘉義 · 森林鐵路與文化路夜市', 'en-US': 'Chiayi · Forest Railway & Wenhua Road Night Market' }, stop: { 'zh-TW': '嘉義', 'en-US': 'Chiayi' }, emoji: '🚂', soundscape: 'market', line: 'tra' },
