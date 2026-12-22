@@ -408,6 +408,7 @@ const translations = {
     },
     city: {
       secretStreak: (n: number) => `☁️ 腳下的雲軟軟的，好像還踩不上去……（再連續專注 ${n} 天試試看）`,
+      secretPiers: (n: number) => `🛶 船夫看了看你的護照，搖搖頭……（有碼頭的地方還有 ${n} 個沒去過）`,
       stationPrompt: (name: string) => `${name} · 要去哪裡？`,
       backToTaipei: '回台北',
       loadFailed: '⚠️ 地圖載入失敗，點這裡重試',
@@ -1096,6 +1097,7 @@ const translations = {
     },
     city: {
       secretStreak: (n: number) => `☁️ The clouds feel soft underfoot, but won't hold you yet… (keep a focus streak for ${n} more day${n === 1 ? '' : 's'})`,
+      secretPiers: (n: number) => `🛶 The boatman glances at your passport and shakes his head… (${n} harbor${n === 1 ? '' : 's'} left to visit)`,
       stationPrompt: (name: string) => `${name} · Where to?`,
       backToTaipei: 'Back to Taipei',
       loadFailed: '⚠️ Couldn’t load the map — tap to retry',

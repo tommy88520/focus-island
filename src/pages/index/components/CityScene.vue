@@ -520,7 +520,7 @@ function updateSecret(dt: number): void {
   secretPush += dt;
   if (secretPush < SECRET_PUSH_S || secretFired) return;
   secretPush = 0;
-  const lock = secretLock(sec.to, { streak: pomodoro.currentStreak, now: eventNow() });
+  const lock = secretLock(sec.to, { streak: pomodoro.currentStreak, now: eventNow(), stamps: prefs.value.stamps });
   if (lock === 'open') {
     secretFired = true;
     emit('go', sec.to);
@@ -530,7 +530,8 @@ function updateSecret(dt: number): void {
   const now = performance.now() / 1000;
   if (now - secretHintAt < 6) return;
   secretHintAt = now;
-  Notify.create({ message: t.value.city.secretStreak(lock.streakLeft), color: 'deep-purple-7', position: 'top', timeout: 5000 });
+  const message = 'piersLeft' in lock ? t.value.city.secretPiers(lock.piersLeft) : t.value.city.secretStreak(lock.streakLeft);
+  Notify.create({ message, color: 'deep-purple-7', position: 'top', timeout: 5000 });
 }
 
 // ── 試煉塔的關卡（規則在 tower.ts）──

@@ -8,6 +8,8 @@
 import type { CityDef, CityProp, DrawCtx, Rect } from './city';
 import { CAFE_Y, CARTS, KEELUNGPORT_SEATS, KEELUNGPORT_SHOPS, KP, SHIP_BENCH, WEST_BENCH, slopeEdge } from './keelungport';
 import { px, seeded } from './pixelUtil';
+import { eventNow } from 'src/pages/index/eventClock';
+import { namelessBoat } from 'src/pages/index/secrets';
 import { T, FONT_TC, SERIF_TC, text, cached, blit, road, tiles, zebra, drawFoodCart, drawLamp, drawStreetTree, townhouseSprite } from './cityArt';
 
 const W = KP.W * T;
@@ -761,9 +763,74 @@ function drawBollard(c: CanvasRenderingContext2D, x: number): void {
 function drawRailing(c: CanvasRenderingContext2D): void {
   const y = Math.round((KP.quay + 0.15) * T);
   const x1 = KP.boardwalk.x1 * T;
-  px(c, '#f2f4f6', 0, y - 10, x1, 1);
-  px(c, '#d8dde2', 0, y - 5, x1, 1);
-  for (let x = 2; x < x1; x += 12) px(c, '#e8ecf0', x, y - 10, 1, 10);
+  // 欄杆在西邊留一個缺口（小船靠岸的地方），兩邊各一根粗柱子
+  const g0 = Math.round((NAMELESS_X - 1.1) * T);
+  const g1 = Math.round((NAMELESS_X + 1.1) * T);
+  for (const [a, b] of [[0, g0], [g1, x1]] as const) {
+    px(c, '#f2f4f6', a, y - 10, b - a, 1);
+    px(c, '#d8dde2', a, y - 5, b - a, 1);
+  }
+  for (const x of [g0 - 2, g1]) {
+    px(c, '#c9d0d6', x, y - 12, 2, 12);
+    px(c, '#f6c945', x, y - 12, 2, 2);
+  }
+  for (let x = 2; x < x1; x += 12) if (x < g0 || x > g1) px(c, '#e8ecf0', x, y - 10, 1, 10);
+}
+
+// ── 沒有名字的小船：晚上偶爾靠在西邊欄杆的缺口（走上去就開往運河水都，條件在 secrets.ts）──
+const NAMELESS_X = 8.2;
+const namelessLight = { x: -99, y: -99, r: 34, color: 'rgba(255, 190, 100, 0)' };
+function drawNameless(c: CanvasRenderingContext2D, d: DrawCtx): void {
+  const { k, leaving } = namelessBoat(eventNow());
+  namelessLight.color = `rgba(255, 190, 100, ${(0.75 * k).toFixed(2)})`;
+  if (k <= 0) {
+    namelessLight.x = -99;
+    return;
+  }
+  // 進港從東邊滑過來、開走往西邊出去，慢慢淡入淡出
+  const ease = 1 - (1 - k) * (1 - k);
+  const x = Math.round((NAMELESS_X + (leaving ? -5 : 6) * (1 - ease)) * T);
+  const by = Math.round((KP.quay - 0.35 - (1 - ease) * 1.4) * T + Math.sin(d.seconds * 1.3) * 0.8);
+  c.save();
+  c.globalAlpha = Math.min(1, k * 1.6);
+  px(c, 'rgba(8,28,42,0.45)', x - 24, by, 48, 2);
+  // 戴斗篷的船夫（在船尾）
+  px(c, '#4a5578', x - 17, by - 19, 9, 14);
+  px(c, '#5f6c94', x - 17, by - 19, 2, 14);
+  px(c, '#4a5578', x - 16, by - 24, 7, 6);
+  px(c, '#2a2f48', x - 14, by - 22, 5, 4);
+  px(c, '#ffe9a8', x - 12, by - 21, 1, 1);
+  px(c, '#ffe9a8', x - 10, by - 21, 1, 1);
+  px(c, '#8a6a48', x - 20, by - 27, 1, 30);
+  // 船身：兩頭翹起來，船頭捲成貝殼
+  c.fillStyle = '#3f7f8c';
+  c.beginPath();
+  c.moveTo(x - 25, by - 11);
+  c.quadraticCurveTo(x - 18, by - 6, x, by - 6);
+  c.quadraticCurveTo(x + 18, by - 6, x + 26, by - 16);
+  c.quadraticCurveTo(x + 24, by, x + 14, by + 1);
+  c.lineTo(x - 16, by + 1);
+  c.quadraticCurveTo(x - 24, by, x - 25, by - 11);
+  c.fill();
+  c.strokeStyle = '#f0d58c';
+  c.lineWidth = 1.5;
+  c.beginPath();
+  c.moveTo(x - 25, by - 11);
+  c.quadraticCurveTo(x - 18, by - 6, x, by - 6);
+  c.quadraticCurveTo(x + 18, by - 6, x + 26, by - 16);
+  c.stroke();
+  c.fillStyle = '#f0d58c';
+  c.beginPath();
+  c.arc(x + 25, by - 16, 2.6, 0, Math.PI * 2);
+  c.fill();
+  // 船名的地方是空白的
+  px(c, '#e8f0ec', x - 6, by - 4, 13, 3);
+  // 船頭的燈
+  px(c, '#6b5340', x + 18, by - 22, 1, 12);
+  px(c, '#fff0b0', x + 16, by - 26, 5, 5);
+  px(c, '#6b5340', x + 16, by - 27, 5, 1);
+  c.restore();
+  Object.assign(namelessLight, { x: x + 18, y: by - 23 });
 }
 
 // ── 港邊的建築 ──
@@ -1144,6 +1211,7 @@ const props: CityProp[] = [
   ...SLOPE_TREES.map(([x, y]): CityProp => ({ y, draw: (c) => drawStreetTree(c, x, y) })),
   { y: KP.altar.line, draw: (c) => blit(c, altarSprite(), KP.altar.x0 * T, KP.altar.line * T) },
   // 港邊
+  { y: KP.quay - 0.02, draw: (c, d) => drawNameless(c, d) },
   { y: KP.quay + 0.15, draw: (c) => drawRailing(c) },
   ...BOLLARDS.map((x): CityProp => ({ y: KP.quay + 0.5, draw: (c) => drawBollard(c, x) })),
   { y: KP.quay + 0.75, draw: (c) => drawGangway(c) },
@@ -1191,6 +1259,7 @@ const solid: Rect[] = [
 const lights: CityDef['lights'] = [
   ...signLights,
   ...boatLights,
+  namelessLight,
   // 大佛、主普壇、山上的房子、起重機
   { x: STATUE.x * T, y: STATUE.y * T - 30, r: 40, color: 'rgba(255, 250, 235, 0.5)' },
   { x: ((KP.altar.x0 + KP.altar.x1) / 2) * T, y: KP.altar.line * T - 24, r: 52, color: 'rgba(255, 190, 110, 0.55)' },
@@ -1240,6 +1309,8 @@ export const KEELUNGPORT: CityDef = {
   props,
   solid,
   blocked,
+  // 祕密出口：晚上小船靠岸時，從欄杆的缺口往船上踏 → 運河水都（條件在 secrets.ts）
+  secret: { at: r(NAMELESS_X - 1.1, KP.quay, NAMELESS_X + 1.1, KP.quay + 1.1), push: 'up', to: 'canalcity' },
   seats: KEELUNGPORT_SEATS,
   drawSeat: (c, i) => drawSeat(c, i),
   shops: KEELUNGPORT_SHOPS,

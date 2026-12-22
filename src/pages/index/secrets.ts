@@ -28,9 +28,33 @@ export function taiwanHourAt(now: Date): number {
   const m = Number(parts.find((p) => p.type === 'minute')?.value ?? 0);
   return h + m / 60;
 }
-// 城市地圖裡的祕密出口：回 'open' 可以去、'quiet' 時候不對（什麼都不發生）、或 { streakLeft } 還差幾天
-export type SecretLock = 'open' | 'quiet' | { streakLeft: number };
-export function secretLock(to: string, ctx: { streak: number; now: Date }): SecretLock {
+// - 運河水都：晚上（18 點到清晨 5 點）的基隆港，西邊欄杆的缺口偶爾停著一艘沒有名字的小船，走到缺口往船上踏就開走；
+//   要先去過全部有碼頭的地圖（PIER_MAPS 的章都蓋到）。船不在就什麼都不會發生。
+export const PIER_MAPS = ['keelungport', 'penghu', 'xiaoliuqiu', 'greenisland', 'matsu', 'lanyu'] as const;
+export function piersLeft(stamps: Record<string, Stamp>): number {
+  return PIER_MAPS.filter((id) => !stamps[id]).length;
+}
+// 小船每 NAMELESS_PERIOD 秒來一次、停 NAMELESS_STAY 秒（用真的時間算，大家看到的一樣），進出港各 NAMELESS_SAIL 秒
+const NAMELESS_PERIOD = 600;
+const NAMELESS_STAY = 240;
+const NAMELESS_SAIL = 14;
+// 回傳小船靠岸的程度：0 = 不在、1 = 停好了；leaving 是正要開走
+export function namelessBoat(now: Date): { k: number; leaving: boolean } {
+  const h = taiwanHourAt(now);
+  const s = (now.getTime() / 1000) % NAMELESS_PERIOD;
+  if ((h >= 5 && h < 18) || s > NAMELESS_STAY) return { k: 0, leaving: false };
+  const leaving = s > NAMELESS_STAY / 2;
+  return { k: Math.min(1, (leaving ? NAMELESS_STAY - s : s) / NAMELESS_SAIL), leaving };
+}
+
+// 城市地圖裡的祕密出口：回 'open' 可以去、'quiet' 時候不對（什麼都不發生）、或還差多少（streakLeft 幾天、piersLeft 幾個碼頭）
+export type SecretLock = 'open' | 'quiet' | { streakLeft: number } | { piersLeft: number };
+export function secretLock(to: string, ctx: { streak: number; now: Date; stamps: Record<string, Stamp> }): SecretLock {
+  if (to === 'canalcity') {
+    if (namelessBoat(ctx.now).k < 1) return 'quiet';
+    const left = piersLeft(ctx.stamps);
+    return left === 0 ? 'open' : { piersLeft: left };
+  }
   if (to === 'cloudisles') {
     const h = taiwanHourAt(ctx.now);
     if (h < 5 || h >= 7.5) return 'quiet';
