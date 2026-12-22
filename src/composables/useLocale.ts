@@ -312,6 +312,12 @@ const translations = {
       hintDesktop: 'WASD／方向鍵移動 · 走到攤位、豪大大、辛發亭、士林市場前面買小吃（用專注幣）· 廟埕撈金魚、射氣球 · 點紅色塑膠椅坐下專注 · 南邊劍潭站搭車回去',
       hintTouch: '用左下角搖桿移動 · 走到攤位前買小吃 · 廟埕撈金魚、射氣球 · 點塑膠椅坐下專注 · 劍潭站回去',
     },
+    teleport: {
+      button: '傳送',
+      title: '傳送門（管理員測試用）',
+      search: '搜尋地圖',
+      library: '圖書館',
+    },
     passport: {
       button: '護照',
       title: '旅行護照',
@@ -991,6 +997,12 @@ const translations = {
       temple: 'Cixian Temple',
       hintDesktop: 'WASD / arrows to move · walk up to a stall, Hot-Star, Xin Fa Ting or Shilin Market to buy food with focus coins · fish or pop balloons at the temple square · click a red plastic chair to sit and focus · Jiantan Station (south) takes you back',
       hintTouch: 'Joystick to move · walk up to a stall to buy food · fish or pop balloons at the temple · tap a plastic chair to focus · Jiantan Station takes you back',
+    },
+    teleport: {
+      button: 'Teleport',
+      title: 'Teleport (admin testing)',
+      search: 'Search maps',
+      library: 'Library',
     },
     passport: {
       button: 'Passport',

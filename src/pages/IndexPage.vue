@@ -119,7 +119,8 @@
               </div>
             </div>
           </div>
-          <PassportPanel v-if="passportOpen && sceneLocation !== 'home'" @close="passportOpen = false" />
+          <PassportPanel v-if="passportOpen && sceneLocation !== 'home'" :can-teleport="!!account.perks.value.teleport && !store.isRunning" @close="passportOpen = false" @teleport="openTeleport" />
+          <TeleportPanel v-if="teleportOpen && sceneLocation !== 'home'" :current="sceneLocation" @close="teleportOpen = false" @go="teleportTo" />
           <div v-if="useCanvasScene && passportToast && !passportOpen && !friendsOpen" class="pixel-panel pointer-events-none absolute left-1/2 top-14 z-30 -translate-x-1/2 whitespace-nowrap px-3 py-1.5 text-xs font-black" role="status">{{ passportToast }}</div>
           <FocusSummaryCard v-if="focusSummary && useCanvasScene" :data="focusSummary" :scene-root="sceneShellRef" @close="focusSummary = null" />
           <RedEnvelopeCard v-if="redEnvelope && useCanvasScene && !focusSummary" :coins="redEnvelope" @close="redEnvelope = 0" />
@@ -431,6 +432,7 @@ import BeitouScene from 'src/pages/index/components/BeitouScene.vue';
 import HomeScene from 'src/pages/index/components/HomeScene.vue';
 import FriendsPanel from 'src/pages/index/components/FriendsPanel.vue';
 import PassportPanel from 'src/pages/index/components/PassportPanel.vue';
+import TeleportPanel from 'src/pages/index/components/TeleportPanel.vue';
 import FocusSummaryCard from 'src/pages/index/components/FocusSummaryCard.vue';
 import RedEnvelopeCard from 'src/pages/index/components/RedEnvelopeCard.vue';
 import type { FocusSummary } from 'src/pages/index/focusShareImage';
@@ -459,7 +461,7 @@ import ShilinScene from 'src/pages/index/components/ShilinScene.vue';
 import ZooScene from 'src/pages/index/components/ZooScene.vue';
 import GrandPrixScene from 'src/pages/index/components/GrandPrixScene.vue';
 import { CIRCUITS, GP_ORDER } from 'src/pages/index/pixel/circuits';
-import type { GpSceneId, SceneId } from 'src/pages/index/sceneRemotes';
+import { isSceneId, type GpSceneId, type SceneId } from 'src/pages/index/sceneRemotes';
 import { BEITOU_SEAT_COUNT, BEITOU_SEAT_START, F1_SEAT_COUNT, F1_SEAT_START, GP_SEAT_COUNT, GP_SEAT_START, HUB_SEAT_COUNT, HUB_SEAT_START, LIBRARY_SEATS, MIAOKOU_SEAT_COUNT, MIAOKOU_SEAT_START, PARK_SEAT_COUNT, PARK_SEAT_START, SEATS_PER_ZONE, SHILIN_SEAT_COUNT, SHILIN_SEAT_START, ZOO_SEAT_COUNT, ZOO_SEAT_START, citySeatStart, type Area } from 'src/pages/index/pixel/pixelMap';
 import SeatGrid, { type Seat } from 'src/pages/index/components/SeatGrid.vue';
 import FocusClockPanel from 'src/pages/index/components/FocusClockPanel.vue';
@@ -1807,12 +1809,25 @@ function openFriends(): void {
     return;
   }
   passportOpen.value = false;
+  teleportOpen.value = false;
   friendsOpen.value = true;
 }
 // 旅行護照：不用登入（章存在這台，登入後跟著帳號同步）
 const passportOpen = ref(false);
+// 傳送門（perks.teleport）：直接換到任何一張地圖
+const teleportOpen = ref(false);
+function openTeleport(): void {
+  friendsOpen.value = false;
+  passportOpen.value = false;
+  teleportOpen.value = true;
+}
+function teleportTo(id: string): void {
+  teleportOpen.value = false;
+  if (id === 'library' || isSceneId(id)) sceneLocation.value = id;
+}
 function openPassport(): void {
   friendsOpen.value = false;
+  teleportOpen.value = false;
   passportOpen.value = true;
 }
 function afterLogin(): void {

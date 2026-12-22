@@ -44,6 +44,8 @@ const session = ref(readSession());
 // 家的升級（後端 users.perks）：大宅用專注幣買（POST /me/home-upgrade），其他是管理員給的。先用上次存的，/me 回來再更新
 export interface Perks {
   homeTheme?: 'villa';
+  // 傳送門：直接選地圖過去（維護者測試用，管理員在資料庫給）
+  teleport?: boolean;
 }
 const PERKS_KEY = 'focus_island_perks_v1';
 function readPerks(): Perks {
@@ -55,7 +57,10 @@ function readPerks(): Perks {
 }
 function parsePerks(raw: unknown): Perks {
   const p = (raw ?? {}) as Record<string, unknown>;
-  return p.homeTheme === 'villa' ? { homeTheme: 'villa' } : {};
+  const out: Perks = {};
+  if (p.homeTheme === 'villa') out.homeTheme = 'villa';
+  if (p.teleport === true) out.teleport = true;
+  return out;
 }
 const perks = ref<Perks>(readPerks());
 // 登入被伺服器判定失效、自動登出了（頁面跳提示）
