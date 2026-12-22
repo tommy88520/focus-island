@@ -342,7 +342,10 @@ export type ShopItemId =
   | 'taroPastry'
   | 'championBento'
   | 'energyOnigiri'
-  | 'cloudSoda';
+  | 'cloudSoda'
+  | 'cloudCandy'
+  | 'starFizz'
+  | 'skyHoneyBun';
 
 export interface ShopItem {
   id: ShopItemId;

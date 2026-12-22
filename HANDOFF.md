@@ -7,7 +7,7 @@
 - 上線每次都要他點頭；**後端先部署、前端後**。
 
 ## 2. 進行中
-- 〔筆電・master・12-22〕隱藏地圖 1/6 雲頂試煉塔 `skytower`（座位 837–848）：骨架＋後端 `3fa606c` 已 push 沒部署；1 個助手在畫美術。master 有 TEMP 開關＋`cityStub.ts`，**不能部署**。入口做好了（晚上 101 正門金框電梯門按住往上、累計 30 小時；頂端每 45 秒打光）；SeatScenePixel 也有 TEMP `__player`，收尾要拿掉。之後照 `docs/PLAN_HIDDEN_WORLDS.md`；全做完再試做立體實景。
+- 〔筆電・master・12-22〕隱藏地圖 1/6 雲頂試煉塔 `skytower`（837–848）美術＋入口完成、他看過截圖說可以；2/6 浮雲群島 `cloudisles`（849–860）骨架完成、助手在畫。後端到 860（`ea049d6`）已 push 沒部署。master 有 TEMP 開關＋`cityStub.ts`，**不能部署**。入口做好了（晚上 101 正門金框電梯門按住往上、累計 30 小時；頂端每 45 秒打光）；SeatScenePixel 也有 TEMP `__player`，收尾要拿掉。之後照 `docs/PLAN_HIDDEN_WORLDS.md`；全做完再試做立體實景。
 
 ## 3. 等使用者決定
 1. 請他真機試：Android Chrome 通知、iPhone 加到主畫面＋通知、邀請坐下自動開始。
