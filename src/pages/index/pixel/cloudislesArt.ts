@@ -351,8 +351,35 @@ const FAR_SILHOUETTES: [number, number, number, 'tree' | 'house' | 'none'][] = [
   [46.5, 16, 5, 'none'],
   [53.5, 26, 7, 'tree'],
 ];
-export function paintCloudislesGround(c: CanvasRenderingContext2D): void {
+// 雲海的疏密：0 = 平順的雲谷、1 = 厚厚的雲堆（幾條方向不同的長波疊起來，看不出重複）
+function cloudField(x: number, y: number): number {
+  const n = 0.5 + 0.24 * Math.sin(x * 0.0093 + y * 0.021 + 1.3) + 0.2 * Math.sin(x * 0.0171 - y * 0.034 + 4.1) + 0.14 * Math.sin(x * 0.031 + y * 0.013 + 2.2) + 0.1 * Math.sin(y * 0.071 - x * 0.006);
+  return Math.max(0, Math.min(1, n));
+}
+// 一堆雲：平平的底、幾團高低不同的雲身、受光的頂；每一堆的形狀都不一樣
+function bank(c: CanvasRenderingContext2D, x: number, y: number, r: number, tone: number, rand: () => number): void {
+  const [shade, body, hi] = CLOUD_TONES[tone] ?? CLOUD_TONES[1]!;
+  const n = 3 + Math.floor(rand() * 3);
+  const half = r * (1.1 + rand() * 0.7);
+  const peak = (rand() - 0.5) * 0.9;
+  const lobes = Array.from({ length: n }, (_, k) => {
+    const u = n > 1 ? (k / (n - 1)) * 2 - 1 : 0;
+    const lift = Math.max(0.25, 1 - Math.abs(u - peak) * 0.75);
+    return { x: x + u * half * 0.8 + (rand() - 0.5) * r * 0.2, y: y - lift * r * 0.42, r: r * (0.42 + lift * 0.38) };
+  });
+  ell(c, x + r * 0.12, y + r * 0.3, half * 1.35, r * 0.36, shade);
+  for (const l of lobes) ell(c, l.x + 1, l.y + r * 0.16, l.r * 1.06, l.r * 0.72, shade);
+  ell(c, x, y + r * 0.1, half * 1.15, r * 0.28, body);
+  for (const l of lobes) ell(c, l.x, l.y, l.r, l.r * 0.66, body);
+  for (const l of lobes) if (l.r > r * 0.55) ell(c, l.x - l.r * 0.2, l.y - l.r * 0.3, l.r * 0.58, l.r * 0.27, hi);
+}
+
+// 天空和雲海：比地圖左右各多畫 OUT_M，地圖外圍（drawOutside）用同一份，邊界才接得起來
+const OUT_M = 260;
+function paintBackdrop(c: CanvasRenderingContext2D): void {
   const rand = seeded(4913);
+  const X0 = -OUT_M;
+  const XW = W + OUT_M * 2;
   // 天空：上面淡藍 → 中間 → 地平線的粉紫
   const sky = c.createLinearGradient(0, 0, 0, HZ + 10);
   sky.addColorStop(0, '#86bdec');
@@ -360,26 +387,40 @@ export function paintCloudislesGround(c: CanvasRenderingContext2D): void {
   sky.addColorStop(0.72, '#d3d3f2');
   sky.addColorStop(1, '#f2d8ea');
   c.fillStyle = sky;
-  c.fillRect(0, 0, W, HZ + 10);
+  c.fillRect(X0, 0, XW, HZ + 10);
   // 高空的薄雲（淡淡的橫條）
-  for (const [x, y, w] of [[90, 22, 130], [330, 14, 160], [560, 30, 120], [760, 18, 150], [210, 52, 90], [660, 60, 80]] as const) {
+  for (const [x, y, w] of [[-150, 34, 140], [90, 22, 130], [330, 14, 160], [560, 30, 120], [760, 18, 150], [210, 52, 90], [660, 60, 80], [1040, 40, 130]] as const) {
     ell(c, x, y, w / 2, 2.4, 'rgba(255,255,255,0.28)');
     ell(c, x + w * 0.14, y + 3, w * 0.3, 1.6, 'rgba(255,240,250,0.25)');
   }
   // 雲海：底色從地平線的粉紫到近處的淡藍
   const sea = c.createLinearGradient(0, HZ, 0, H);
-  sea.addColorStop(0, '#e9dcee');
-  sea.addColorStop(0.4, '#dcdcf2');
-  sea.addColorStop(1, '#d2d8f2');
+  sea.addColorStop(0, '#eee1f0');
+  sea.addColorStop(0.4, '#e2e2f5');
+  sea.addColorStop(1, '#d8def5');
   c.fillStyle = sea;
-  c.fillRect(0, HZ, W, H - HZ);
-  // 一排排的雲：越遠越小、越扁、越偏粉
-  for (let y = HZ + 6, row = 0; y < H + 16; row += 1) {
+  c.fillRect(X0, HZ, XW, H - HZ);
+  // 雲谷：平順的地方鋪幾道長長的光影
+  for (let n = 0; n < 170; n += 1) {
+    const x = X0 + rand() * XW;
+    const y = HZ + 8 + rand() * (H - HZ);
     const k = (y - HZ) / (H - HZ);
-    const r = 6 + 13 * k;
+    ell(c, x, y, (28 + rand() * 60) * (0.5 + k), 1.5 + (1.5 + rand() * 4) * k, rand() < 0.5 ? 'rgba(255,255,255,0.4)' : 'rgba(186,184,228,0.22)');
+  }
+  // 雲堆：越遠越小、越扁、越偏粉；雲谷裡只剩零星幾朵小的
+  for (let y = HZ + 6; y < H + 30; ) {
+    const k = (y - HZ) / (H - HZ);
+    const r = 5 + 15 * k;
     const tone = k < 0.22 ? 0 : k < 0.6 ? 1 : 2;
-    for (let x = -12 + (row % 2) * r * 1.2; x < W + 20; x += r * (2.1 + rand() * 0.9)) puff(c, x, y + (rand() - 0.5) * r * 0.35, r * (0.8 + rand() * 0.45), tone);
-    y += 4 + r * 0.66;
+    for (let x = X0 - 20 + rand() * r * 3; x < X0 + XW + 20; x += r * (1.9 + rand() * 1.9)) {
+      const f = cloudField(x, y);
+      if (f < 0.42) {
+        if (rand() < 0.1) bank(c, x, y, r * (0.35 + rand() * 0.3), tone, rand);
+        continue;
+      }
+      bank(c, x, y + (rand() - 0.5) * r * 0.9, r * (0.45 + (f - 0.42) * 1.5 + rand() * 0.35), tone, rand);
+    }
+    y += 3 + r * 0.62;
   }
   // 地平線：遠方的小島剪影、一排被陽光照亮的雲
   for (const [xt, w, h, deco] of FAR_SILHOUETTES) {
@@ -408,9 +449,55 @@ export function paintCloudislesGround(c: CanvasRenderingContext2D): void {
     }
   }
   for (let pass = 0; pass < 2; pass += 1) {
-    for (let x = -10 + pass * 11; x < W + 16; x += 14 + Math.floor(rand() * 12)) puff(c, x, HZ + 2 + pass * 5 + rand() * 3, 5 + rand() * 4, 0, 0.95);
+    for (let x = X0 - 10 + pass * 11; x < X0 + XW + 16; x += 14 + Math.floor(rand() * 12)) puff(c, x, HZ + 2 + pass * 5 + rand() * 3, 5 + rand() * 4, 0, 0.95);
   }
+}
 
+// 地圖外圍（螢幕比地圖寬、或站在最北邊時會露出來）：接著畫同一片天空和雲海，晚上一樣調暗。
+// 最後才畫，順便蓋掉飄出地圖的雲、鳥
+const NIGHT_TINT = '#7276ba';
+function drawOutside(c: CanvasRenderingContext2D, d: DrawCtx): void {
+  const m = c.getTransform();
+  const left = -m.e / m.a;
+  const top = -m.f / m.d;
+  const right = left + c.canvas.width / m.a;
+  const bottom = top + c.canvas.height / m.d;
+  if (left >= 0 && top >= 0 && right <= W && bottom <= H) return;
+  c.save();
+  c.beginPath();
+  c.rect(left - 1, top - 1, right - left + 2, bottom - top + 2);
+  c.rect(0, 0, W, H);
+  c.clip('evenodd');
+  px(c, '#86bdec', left - 1, top - 1, right - left + 2, 1 - top);
+  if (left < -OUT_M || right > W + OUT_M || bottom > H) px(c, '#d8def5', left - 1, HZ, right - left + 2, bottom - HZ + 1);
+  if (left < 0) c.drawImage(cached('ci-out-w', OUT_M, H, (o) => { o.translate(OUT_M, 0); paintBackdrop(o); }), -OUT_M, 0, OUT_M, H);
+  if (right > W) c.drawImage(cached('ci-out-e', OUT_M, H, (o) => { o.translate(-W, 0); paintBackdrop(o); }), W, 0, OUT_M, H);
+  if (d.night) {
+    // 跟 drawSky 同一段夜空漸層，再乘上夜色
+    const g = c.createLinearGradient(0, 0, 0, HZ + 8);
+    g.addColorStop(0, 'rgba(14,16,58,0.85)');
+    g.addColorStop(0.65, 'rgba(46,36,100,0.55)');
+    g.addColorStop(1, 'rgba(90,70,140,0.2)');
+    c.fillStyle = g;
+    c.fillRect(left - 1, top - 1, right - left + 2, HZ + 9 - top);
+    c.globalCompositeOperation = 'multiply';
+    c.fillStyle = NIGHT_TINT;
+    c.fillRect(left - 1, top - 1, right - left + 2, bottom - top + 2);
+    c.globalCompositeOperation = 'source-over';
+    const rand = seeded(92);
+    for (let n = 0; n < 150; n += 1) {
+      const x = -OUT_M + rand() * (W + OUT_M * 2);
+      const y = -40 + Math.pow(rand(), 1.2) * (HZ + 34);
+      px(c, `rgba(235,236,255,${(0.35 + 0.35 * Math.sin(d.seconds * (0.7 + rand()) + n)).toFixed(2)})`, Math.floor(x), Math.floor(y), 1, 1);
+    }
+  } else {
+    glow(c, SUN.x, SUN.y, 130, '255, 246, 214', 0.45);
+  }
+  c.restore();
+}
+
+export function paintCloudislesGround(c: CanvasRenderingContext2D): void {
+  paintBackdrop(c);
   // 島在雲上的影子
   for (const i of [LOOK, TREE, GARDEN, MAIN]) isleShadow(c, i);
   bridgeShadows(c);
@@ -610,6 +697,14 @@ function mainGround(c: CanvasRenderingContext2D): void {
     [28.3, 32.2],
     [28.3, 33],
   ], 5);
+  // 廣場往南分兩條小路到雲朵長椅
+  for (const bx of CLOUD_BENCHES) {
+    trail(c, [
+      [28.3, 36.6],
+      [(28.3 + bx) / 2, 37.5],
+      [bx + (bx < 28 ? 1.5 : -1.5), 37.9],
+    ], 5);
+  }
   // 廣場：一圈圈的石板
   const cx = PLAZA.x * T;
   const cy = PLAZA.y * T;
@@ -2435,6 +2530,97 @@ function drawSignpost(c: CanvasRenderingContext2D): void {
 }
 
 // ═══════════════ 座位 ═══════════════
+// 月光鈴蘭：沿著主島南緣一叢叢，白天是淡色的小花，晚上會一明一暗地發光
+const BELL_COLS: [string, string, string][] = [
+  ['#cfe9ff', '#8fc4f0', '150, 215, 255'],
+  ['#ffd9ea', '#f0a0c4', '255, 180, 220'],
+  ['#e2d8ff', '#b09ae8', '195, 175, 255'],
+];
+const BELLS = [17.9, 20.6, 22.2, 26.6, 28.4, 30.2, 34.6, 37.4, 39.2].map((x, k) => ({ x, y: (isleEdges(MAIN, x)?.s ?? MAIN.cy) - 0.62, k }));
+function drawBells(c: CanvasRenderingContext2D, x: number, y: number, k: number, d: DrawCtx): void {
+  const cx = Math.round(x * T);
+  const by = Math.round(y * T);
+  const [hi, base, rgb] = BELL_COLS[k % 3] ?? BELL_COLS[0]!;
+  ell(c, cx, by, 9, 2.4, 'rgba(46,96,70,0.35)');
+  if (d.night) glow(c, cx, by - 7, 15, rgb, 0.4);
+  for (const [dx, h, side] of [[-6, 9, -1], [-1, 13, 1], [4, 10, 1], [7, 7, 1]] as const) {
+    const sway = Math.round(Math.sin(d.seconds * 1.1 + k + dx) * 0.6);
+    px(c, GRASS.deep, cx + dx, by - h, 1, h);
+    px(c, GRASS.dark, cx + dx - side * 2, by - 3, 2, 3);
+    px(c, GRASS.deep, cx + dx, by - h, side * 3, 1);
+    const fx = cx + dx + side * 3 + sway;
+    px(c, hi, fx - 1, by - h + 1, 3, 2);
+    px(c, base, fx - 1, by - h + 3, 3, 1);
+    px(c, '#fff6c8', fx, by - h + 4, 1, 1);
+  }
+}
+
+// 樹屋平台上的擺設：後排的矮書架、高盆栽、兩桌中間的地燈和一疊書
+const DECK_THINGS: { x: number; y: number; w: number; draw: (c: CanvasRenderingContext2D, cx: number, by: number, d: DrawCtx) => void }[] = [
+  {
+    x: 6.35, y: 22.95, w: 0.75,
+    draw: (c, cx, by) => {
+      ell(c, cx + 2, by, 14, 2, 'rgba(60,40,30,0.3)');
+      px(c, WOOD.deep, cx - 12, by - 19, 24, 19);
+      px(c, '#6f4a30', cx - 11, by - 17, 22, 7);
+      px(c, '#6f4a30', cx - 11, by - 8, 22, 7);
+      const cols = [CORAL.base, SKYB.dark, HONEY.base, ROOF.base, '#b09ae8', '#f2ead8', CORAL.dark, SKYB.base];
+      for (let row = 0; row < 2; row += 1) {
+        for (let k = 0; k < 7; k += 1) {
+          if ((k + row * 3) % 6 === 5) continue;
+          const h = 4 + ((k * 5 + row * 2) % 3);
+          px(c, cols[(k * 3 + row * 5) % 8] ?? CORAL.base, cx - 10 + k * 3, by - 10 + row * 9 - h, 2, h);
+        }
+      }
+      px(c, WOOD.hi, cx - 13, by - 20, 26, 1);
+      px(c, WOOD.base, cx - 13, by - 19, 26, 2);
+      // 上面：小盆栽、一個地球儀
+      px(c, '#c46f52', cx - 9, by - 24, 5, 4);
+      ell(c, cx - 6.5, by - 26, 4.5, 3, '#4c9550');
+      ell(c, cx - 7.5, by - 27, 2.5, 1.6, '#74b960');
+      px(c, WOOD.dark, cx + 4, by - 21, 5, 1);
+      px(c, WOOD.dark, cx + 6, by - 23, 1, 2);
+      disc(c, SKYB.base, cx + 6, by - 26, 3);
+      px(c, '#7cb96a', cx + 5, by - 28, 2, 2);
+      px(c, '#7cb96a', cx + 7, by - 26, 2, 2);
+    },
+  },
+  {
+    x: 13.35, y: 22.95, w: 0.4,
+    draw: (c, cx, by, d) => {
+      ell(c, cx + 1, by, 8, 2, 'rgba(60,40,30,0.3)');
+      px(c, '#c46f52', cx - 5, by - 9, 11, 9);
+      px(c, '#e08a68', cx - 5, by - 9, 3, 9);
+      px(c, '#eba283', cx - 6, by - 10, 13, 2);
+      px(c, '#fff1d6', cx - 5, by - 5, 11, 1);
+      const sway = Math.sin(d.seconds * 0.9) * 0.8;
+      px(c, WOOD.dark, cx, by - 24, 2, 14);
+      px(c, GRASS.deep, cx - 3, by - 15, 3, 1);
+      px(c, GRASS.deep, cx + 2, by - 14, 3, 1);
+      for (const [dx, dy, r] of [[-6, -16, 5], [6, -17, 5], [0, -22, 6], [-3, -28, 4.5], [4, -27, 4]] as const) ell(c, cx + dx + sway * (-dy / 28), by + dy, r, r * 0.75, '#3f8550');
+      for (const [dx, dy, r] of [[-7, -18, 3], [5, -19, 3], [-1, -24, 3.6], [-4, -30, 2.4]] as const) ell(c, cx + dx + sway * (-dy / 28), by + dy, r, r * 0.6, '#74b960');
+    },
+  },
+  {
+    x: 9.75, y: 24.35, w: 0.55,
+    draw: (c, cx, by, d) => {
+      ell(c, cx, by, 12, 2.6, 'rgba(60,40,30,0.3)');
+      // 一疊書
+      for (const [k, col] of [CORAL.base, '#f2ead8', SKYB.dark].entries()) {
+        px(c, col, cx - 10 + (k % 2), by - 3 - k * 3, 10, 3);
+        px(c, 'rgba(0,0,0,0.18)', cx - 10 + (k % 2), by - 1 - k * 3, 10, 1);
+      }
+      // 紙燈籠地燈
+      px(c, WOOD.deep, cx + 2, by - 1, 8, 1);
+      px(c, d.night ? '#ffd27a' : '#fff1d6', cx + 2, by - 12, 8, 11);
+      px(c, d.night ? '#fff4cc' : '#ffffff', cx + 4, by - 10, 3, 7);
+      for (const x of [2, 9]) px(c, WOOD.dark, cx + x, by - 12, 1, 11);
+      px(c, WOOD.dark, cx + 2, by - 7, 8, 1);
+      px(c, WOOD.deep, cx + 1, by - 13, 10, 1);
+    },
+  },
+];
+
 function drawSeat(c: CanvasRenderingContext2D, i: number): void {
   const s = CLOUDISLES_SEATS[i];
   if (!s) return;
@@ -2459,6 +2645,8 @@ const LANTERNS: [number, number][] = [
   [25.5, 33.2],
   [36.9, 36.6],
   [19.0, 36.4],
+  [26.5, 38.1],
+  [30.3, 38.1],
 ];
 const BUSHES: [number, number, string][] = [
   [33.6, 9.6],
@@ -2497,6 +2685,7 @@ const props: CityProp[] = [
   { y: CI.trunk.y, draw: (c, d) => drawTree(c, d) },
   { y: CI.deck.y0 - 0.01, draw: (c, d) => drawStringLights(c, d) },
   ...TREE_TABLES.map((x, k): CityProp => ({ y: TREE_TABLE_Y + 0.02, draw: (c, d) => drawTreeTable(c, x, d, k) })),
+  ...DECK_THINGS.map((o): CityProp => ({ y: o.y, draw: (c, d) => o.draw(c, Math.round(o.x * T), Math.round(o.y * T), d) })),
   // 花園島
   { y: CI.chimes.y, draw: (c, d) => drawChimes(c, d) },
   ...CI.hives.map(([x, y], k): CityProp => ({ y, draw: (c, d) => drawHive(c, x, y, d, k) })),
@@ -2509,11 +2698,13 @@ const props: CityProp[] = [
   { y: CI.dock.y1 - 0.05, draw: (c, d) => drawDockPost(c, CI.dock.y1 - 0.05, d) },
   { y: CI.balloon.y, draw: (c, d) => drawBalloon(c, d) },
   { y: SIGNPOST.y, draw: (c) => drawSignpost(c) },
+  ...BELLS.map((b): CityProp => ({ y: b.y, draw: (c, d) => drawBells(c, b.x, b.y, b.k, d) })),
   // 共用
   ...LANTERNS.map(([x, y], k): CityProp => ({ y, draw: (c, d) => drawLanternPost(c, x, y, d, k) })),
   ...BRIDGE_POSTS.map(([x, y, lamp], k): CityProp => ({ y, draw: (c, d) => drawBridgePost(c, x, y, d, lamp, k) })),
   ...BUSHES.map(([x, y, f]): CityProp => ({ y, draw: (c) => drawBush(c, x, y, f) })),
   { y: CI.H + 1, draw: (c, d) => drawBirds(c, d) },
+  { y: CI.H + 2, draw: (c, d) => drawOutside(c, d) },
 ];
 
 const r = (x0: number, y0: number, x1: number, y1: number): Rect => ({ x0, y0, x1, y1 });
@@ -2526,6 +2717,7 @@ const solid: Rect[] = [
   r(CI.scope.x - 0.4, CI.scope.y - 0.25, CI.scope.x + 0.4, CI.scope.y + 0.05),
   r(CI.trunk.x - 0.75, CI.trunk.y - 0.6, CI.trunk.x + 0.75, CI.trunk.y + 0.2),
   r(SWING.x - 0.8, SWING.y - 0.35, SWING.x + 0.8, SWING.y + 0.1),
+  ...DECK_THINGS.map((o) => r(o.x - o.w, o.y - 0.3, o.x + o.w, o.y + 0.03)),
   r(CI.deck.x0, CI.deck.y1 - 0.1, CI.deck.x1, CI.deck.y1 + 0.2),
   ...[CI.chimes.x - 0.85, CI.chimes.x + 0.85].map((x) => r(x - 0.2, CI.chimes.y - 0.25, x + 0.25, CI.chimes.y + 0.05)),
   ...CI.hives.map(([x, y]) => r(x - 0.55, y - 0.35, x + 0.55, y + 0.05)),
@@ -2563,6 +2755,11 @@ const lights: CityDef['lights'] = [
   ...[CI.dock.y0 + 0.1, CI.dock.y1 - 0.05].map((y) => ({ x: CI.dock.x1 * T - 4, y: y * T - 10, r: 22, color: warm })),
   ...(Object.values(CI.stalls) as number[]).map((x) => ({ x: x * T, y: CI.stallLine * T - 22, r: 52, color: 'rgba(255, 210, 150, 0.6)' })),
   ...(Object.values(CI.stalls) as number[]).map((x) => ({ x: x * T + 21, y: CI.stallLine * T - 39, r: 16, color: 'rgba(255, 225, 150, 0.8)' })),
+  ...BELLS.map((b) => ({ x: b.x * T, y: b.y * T - 7, r: 26, color: `rgba(${(BELL_COLS[b.k % 3] ?? BELL_COLS[0]!)[2]}, 0.42)` })),
+  ...CLOUD_BENCHES.map((x) => ({ x: x * T, y: CLOUD_BENCH_Y * T - 8, r: 46, color: 'rgba(200, 210, 255, 0.22)' })),
+  { x: 9.75 * T + 6, y: 24.35 * T - 6, r: 30, color: warm },
+  // 月光照在雲海上
+  ...([[46.5, 8.6, 60], [45.6, 11.6, 44], [47, 14.6, 34]] as const).map(([x, y, rr]) => ({ x: x * T, y: y * T, r: rr, color: 'rgba(214, 214, 255, 0.2)' })),
   { x: CI.booth.x * T - 4, y: CI.booth.y * T - 20, r: 30, color: warm },
   { x: CI.tower.x * T, y: CI.tower.y * T + 3 - TOWER_H + 34, r: 36, color: 'rgba(255, 225, 150, 0.7)' },
   { x: CI.trunk.x * T - 2, y: CI.trunk.y * T - 82, r: 26, color: 'rgba(255, 215, 140, 0.6)' },
@@ -2588,7 +2785,7 @@ export const CLOUDISLES: CityDef = {
   },
   background: '#dcdcf2',
   soundscape: 'beach',
-  nightTint: '#7276ba',
+  nightTint: NIGHT_TINT,
   paintGround: paintCloudislesGround,
   props,
   solid,
