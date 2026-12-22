@@ -7,8 +7,7 @@ import type { CityDef, CityProp, DrawCtx, Rect } from './city';
 import {
   ARENA_CY,
   ARENA_RX,
-  LOBBY_BENCHES,
-  LOBBY_BENCH_Y,
+  GOLEM,
   ROOF_BENCHES,
   ROOF_BENCH_Y,
   SKYTOWER_SEATS,
@@ -16,12 +15,13 @@ import {
   ST,
 } from './skytower';
 import { px, seeded, disc } from './pixelUtil';
+import { MAZE_EXIT, MAZE_START, drawTrialSeat, golemLights, golemProps, golemSolid, mazeBlocked, mazeLights, mazeProps, paintGolemFloor, paintMazeFloor, trialInfos } from './skytowerTrials';
 import { T, FONT_TC, SERIF_TC, text, glow, cached, blit } from './cityArt';
 import { getAvatarFrame, lookColors } from './pixelArt';
 import type { AvatarColors } from './pixelArt';
 
 const W = ST.W * T;
-const H = ST.H * T;
+const H = ST.baseH * T;
 const TX0 = ST.tower.x0 * T;
 const TX1 = ST.tower.x1 * T;
 const HZ = ST.horizon * T;
@@ -178,7 +178,9 @@ function facetStar(c: CanvasRenderingContext2D, x: number, y: number, rLong: num
 }
 
 // ═══════════════ 地面（畫一次） ═══════════════
-export function paintSkytowerGround(c: CanvasRenderingContext2D): void {
+export function paintSkytowerGround(c: CanvasRenderingContext2D, floor?: string): void {
+  if (floor === 'golem') return paintGolemFloor(c);
+  if (floor === 'maze') return paintMazeFloor(c);
   const rand = seeded(8371);
   // 天空：上面深靛 → 紫 → 玫瑰 → 橘 → 地平線的金
   const sky = c.createLinearGradient(0, 0, 0, HZ + 30);
@@ -452,12 +454,11 @@ function amphitheater(c: CanvasRenderingContext2D): void {
 const WIN2 = [11.2, 15.6, 20, 23.5];
 const WIN2_Y = 14;
 const FLOORS: [string, string, string][] = [
-  ['頂樓', '雲海露台', 'roof'],
-  ['百層', '天穹擂台', 'arena'],
-  ['五十層', '青嵐擂台', ''],
-  ['二十層', '鐵壁擂台', ''],
-  ['十層', '新人擂台', ''],
-  ['一樓', '報名大廳', 'lobby'],
+  ['5F', '雲海之巔', 'roof'],
+  ['4F', '天穹擂台', 'arena'],
+  ['3F', '迷霧迴廊', ''],
+  ['2F', '石像試煉', ''],
+  ['1F', '報名大廳', 'lobby'],
 ];
 // 告示板的範圍和每一格（兩欄、三列）的位置（px）
 const BOARD = { x0: Math.round(ST.board.x0 * T), x1: Math.round(ST.board.x1 * T), y0: Math.round(ST.wall2.y0 * T) + 10, y1: Math.round(ST.wall2.y1 * T) - 5 };
@@ -1659,29 +1660,75 @@ function drawLitWindows(c: CanvasRenderingContext2D, d: DrawCtx, band: 1 | 2): v
   else for (const x of WIN2) archWindow(c, x * T, Math.round(ST.wall2.y0 * T) + WIN2_Y, 9, 20, true);
 }
 
-// 候場長椅（面向下，椅背在後面；深色木頭、紅坐墊、黃銅扶手）
-function drawLobbyBench(c: CanvasRenderingContext2D, x: number): void {
-  const cx = Math.round(x * T);
-  const by = Math.round(LOBBY_BENCH_Y * T);
-  const half = Math.round(1.35 * T);
-  px(c, 'rgba(60,35,45,0.25)', cx - half, by + 1, half * 2 + 3, 3);
-  // 椅背
-  px(c, WOOD.deep, cx - half, by - 17, half * 2, 3);
-  px(c, WOOD.base, cx - half, by - 17, half * 2, 1);
-  for (let k = cx - half + 3; k < cx + half - 3; k += 5) px(c, WOOD.dark, k, by - 14, 3, 7);
-  px(c, WOOD.deep, cx - half, by - 8, half * 2, 2);
-  // 坐墊、座板、腳
-  px(c, RED.base, cx - half + 1, by - 6, half * 2 - 2, 3);
-  px(c, RED.hi, cx - half + 1, by - 6, half * 2 - 2, 1);
-  px(c, WOOD.dark, cx - half, by - 3, half * 2, 3);
-  px(c, WOOD.base, cx - half, by - 3, half * 2, 1);
-  px(c, WOOD.deep, cx - half + 1, by, 2, 2);
-  px(c, WOOD.deep, cx + half - 3, by, 2, 2);
-  // 黃銅扶手
-  for (const ax of [cx - half - 1, cx + half - 2]) {
-    px(c, BRONZE.base, ax, by - 11, 3, 11);
-    px(c, BRONZE.hi, ax, by - 11, 1, 11);
-    disc(c, GOLD.hi, ax + 1.5, by - 12, 1.5);
+// 大廳西側的歷代挑戰者獎盃櫃
+const TROPHY = { x: 15.6, y: 35.5 };
+function drawTrophyCase(c: CanvasRenderingContext2D): void {
+  const cx = Math.round(TROPHY.x * T);
+  const by = Math.round(TROPHY.y * T);
+  px(c, 'rgba(60,35,45,0.25)', cx - 28, by, 60, 3);
+  px(c, WOOD.deep, cx - 29, by - 38, 58, 38);
+  px(c, WOOD.base, cx - 29, by - 40, 58, 3);
+  px(c, GOLD.base, cx - 29, by - 37, 58, 1);
+  px(c, '#33283a', cx - 26, by - 34, 52, 14);
+  px(c, '#33283a', cx - 26, by - 18, 52, 14);
+  for (let row = 0; row < 2; row += 1) {
+    for (let k = 0; k < 5; k += 1) {
+      const x = cx - 21 + k * 10;
+      const y = by - 21 + row * 16;
+      const tone = (k + row) % 3 === 0 ? { hi: '#ffffff', base: '#c9d3e2', dark: '#8492ac' } : GOLD;
+      px(c, tone.dark, x - 2, y - 1, 5, 2);
+      px(c, tone.base, x, y - 4, 1, 3);
+      px(c, tone.base, x - 3, y - 10, 7, 5);
+      px(c, tone.base, x - 2, y - 5, 5, 1);
+      px(c, tone.hi, x - 2, y - 10, 1, 4);
+      px(c, tone.dark, x - 4, y - 9, 1, 3);
+      px(c, tone.dark, x + 4, y - 9, 1, 3);
+    }
+  }
+  px(c, 'rgba(255,255,255,0.14)', cx - 24, by - 34, 9, 30);
+  px(c, WOOD.dark, cx - 26, by - 3, 52, 3);
+}
+// 擂台往頂樓的樓梯口：守門人（過關後退到旁邊行禮）
+const KEEPER = lookColors(2, 1, { body: 0 });
+function drawKeeper(c: CanvasRenderingContext2D, d: DrawCtx): void {
+  const done = d.passed?.includes('arena') ?? false;
+  const x = Math.round((done ? 31.2 : 28) * T);
+  const by = Math.round(18.1 * T);
+  ell(c, x, by, 8, 2.5, 'rgba(60,35,45,0.35)');
+  c.drawImage(getAvatarFrame(KEEPER, 'down', 'idle'), x - 8, by - 20 + (done ? 1 : 0));
+  // 長槍
+  const sx = x + (done ? 9 : 8);
+  px(c, WOOD.dark, sx, by - 30, 2, 30);
+  px(c, '#dfe6f0', sx - 1, by - 36, 4, 6);
+  px(c, '#ffffff', sx, by - 38, 1, 6);
+  px(c, RED.base, sx - 1, by - 30, 4, 3);
+  if (!done) {
+    // 橫在樓梯口的紅繩
+    for (const px0 of [ST.stairs1.x0 * T, ST.stairs1.x1 * T - 3]) {
+      px(c, BRONZE.base, px0, by - 16, 3, 16);
+      px(c, BRONZE.hi, px0, by - 16, 1, 16);
+      disc(c, GOLD.hi, px0 + 1.5, by - 17, 2);
+    }
+    c.strokeStyle = RED.base;
+    c.lineWidth = 2;
+    c.beginPath();
+    c.moveTo(ST.stairs1.x0 * T + 2, by - 13);
+    c.quadraticCurveTo(28 * T, by - 4, ST.stairs1.x1 * T - 2, by - 13);
+    c.stroke();
+  }
+}
+// 大廳的大拱門：鐵柵門放下來（上樓一律搭電梯）
+function drawPortcullis(c: CanvasRenderingContext2D): void {
+  const x0 = Math.round(ST.arch.x0 * T) + 10;
+  const x1 = Math.round(ST.arch.x1 * T) - 10;
+  const by = Math.round(ST.wall2.y1 * T);
+  for (let x = x0; x <= x1; x += 6) {
+    px(c, BRONZE.dark, x, by - 38, 2, 38);
+    px(c, BRONZE.hi, x, by - 38, 1, 38);
+  }
+  for (const y of [by - 30, by - 18, by - 6]) {
+    px(c, BRONZE.dark, x0, y, x1 - x0 + 2, 2);
+    px(c, BRONZE.base, x0, y, x1 - x0 + 2, 1);
   }
 }
 
@@ -2142,7 +2189,7 @@ function drawSeat(c: CanvasRenderingContext2D, i: number): void {
   if (i < 4) {
     if (i % 2 === 0) roofBenchSeat(c, ROOF_BENCHES[i / 2] ?? 18);
   } else if (i < 8) drawStandSeat(c, s.x, s.y);
-  else if (i % 2 === 0) drawLobbyBench(c, LOBBY_BENCHES[(i - 8) / 2] ?? 15.6);
+  else drawTrialSeat(c, s.x, s.y);
 }
 function drawSeatFront(c: CanvasRenderingContext2D, i: number): void {
   if (i < 4) roofBenchBack(c, i);
@@ -2183,13 +2230,19 @@ const props: CityProp[] = [
   { y: GATE.y1, draw: (c) => drawGate(c) },
   { y: SH.base, draw: (c, d) => drawElevator(c, d) },
   { y: ST.lobby.y1 + 0.15, draw: (c) => drawSouthBalustrade(c) },
-  { y: ST.H + 1, draw: (c, d) => drawSideClouds(c, d, true) },
+  { y: ST.baseH + 1, draw: (c, d) => drawSideClouds(c, d, true) },
+  { y: 18.05, draw: (c, d) => drawKeeper(c, d) },
+  { y: ST.wall2.y1 - 0.01, draw: (c) => drawPortcullis(c) },
+  { y: TROPHY.y, draw: (c) => drawTrophyCase(c) },
+  ...golemProps,
+  ...mazeProps,
 ];
 
 const r = (x0: number, y0: number, x1: number, y1: number): Rect => ({ x0, y0, x1, y1 });
 const solid: Rect[] = [
   ...ROOF_BENCHES.map((x) => r(x - 1.35, ROOF_BENCH_Y - 0.3, x + 1.35, ROOF_BENCH_Y + 0.05)),
-  ...LOBBY_BENCHES.map((x) => r(x - 1.4, LOBBY_BENCH_Y - 0.4, x + 1.4, LOBBY_BENCH_Y + 0.05)),
+  r(TROPHY.x - 1.9, TROPHY.y - 0.6, TROPHY.x + 1.9, TROPHY.y + 0.1),
+  ...golemSolid,
   ...FLAGS.map(([x, y]) => r(x - 0.25, y - 0.3, x + 0.3, y + 0.05)),
   r(ST.scope.x - 0.35, ST.scope.y - 0.3, ST.scope.x + 0.35, ST.scope.y + 0.05),
   r(ST.compass.x - 0.5, ST.compass.y - 0.3, ST.compass.x + 0.5, ST.compass.y + 0.2),
@@ -2209,10 +2262,12 @@ const solid: Rect[] = [
 ];
 // 塔外是雲；兩層之間的塔壁只能走樓梯和拱門；擂台本身不能上去
 const blocked = (x: number, y: number): boolean => {
+  if (y > 72) return mazeBlocked(x, y);
+  if (y > 45) return x < GOLEM.room.x0 + 0.7 || x > GOLEM.room.x1 - 0.7 || y < GOLEM.floorY + 0.5 || y > GOLEM.southY - 0.9;
   if (x < ST.tower.x0 + 0.6 || x > ST.tower.x1 - 0.6) return true;
   if (y < ST.horizon + 1.7 || y > ST.lobby.y1 - 0.3) return true;
   if (y > ST.wall1.y0 - 0.3 && y < ST.wall1.y1 + 0.4 && !(x > ST.stairs1.x0 + 0.3 && x < ST.stairs1.x1 - 0.3)) return true;
-  if (y > ST.wall2.y0 - 0.3 && y < ST.wall2.y1 + 0.5 && !(x > ST.arch.x0 + 0.65 && x < ST.arch.x1 - 0.65)) return true;
+  if (y > ST.wall2.y0 - 0.9 && y < ST.wall2.y1 + 0.5) return true;
   const ex = (x - RING.cx) / (RING.topRx + 0.3);
   const ey = (y - RING.cy) / (RING.topRy + 0.3);
   return ex * ex + ey * ey < 1;
@@ -2233,6 +2288,8 @@ const STAR_LIGHTS: CityDef['lights'] = (() => {
   return out;
 })();
 const lights: CityDef['lights'] = [
+  ...golemLights,
+  ...mazeLights,
   ...STAR_LIGHTS,
   { x: MOON.x, y: MOON.y, r: 46, color: 'rgba(255, 240, 210, 0.3)' },
   ...BRAZIERS.map(([x, y]) => ({ x: x * T, y: y * T - 28, r: 48, color: 'rgba(255, 170, 90, 0.6)' })),
@@ -2278,21 +2335,35 @@ export const SKYTOWER: CityDef = {
   drawSeat: (c, i) => drawSeat(c, i),
   drawSeatFront: (c, i) => drawSeatFront(c, i),
   shops: SKYTOWER_SHOPS,
+  desk: r(39, ST.counter.line, 47, 42.9),
+  gates: [
+    // 頂樓的樓梯（守門人）、2F 石像本尊
+    { at: r(ST.stairs1.x0 - 1, 16, ST.stairs1.x1 + 1, 18.3), until: 'arena' },
+    { at: r(GOLEM.golem.x - 4, GOLEM.floorY, GOLEM.golem.x + 4, GOLEM.golem.y + 0.1), until: 'golem' },
+  ],
+  floors: [
+    { id: 'lobby', no: 1, trial: 'card', rect: r(0, ST.wall2.y0, ST.W, ST.baseH), span: [32, 46], draws: [-10, 46], lifts: [{ x: 9.4, y: 39.4 }], arrive: { x: 11.4, y: 39.6 }, background: '#4a3f63' },
+    { id: 'golem', no: 2, trial: 'golem', needs: 'card', rect: r(GOLEM.room.x0, GOLEM.room.y0, GOLEM.room.x1, GOLEM.room.y1), span: [46, 72], draws: [46, 72], lifts: [{ ...GOLEM.lift }, { ...GOLEM.gate, after: 'golem' }], arrive: { x: 12.2, y: 55.2 }, background: '#1f2830' },
+    { id: 'maze', no: 3, trial: 'maze', needs: 'golem', rect: r(4, 74.5, 52, 102), span: [72, 200], draws: [72, 200], lifts: [{ ...MAZE_START }, { ...MAZE_EXIT }], arrive: { ...MAZE_START }, background: '#2c3148', fog: 4.2 },
+    { id: 'arena', no: 4, trial: 'arena', needs: 'maze', rect: r(0, ST.wall1.y0, ST.W, 30.9), span: [16.4, 32], draws: [-10, 46], lifts: [{ x: 9.4, y: 26.1 }], arrive: { x: 11.4, y: 26.1 }, background: '#4a3f63' },
+    { id: 'roof', no: 5, trial: 'summit', needs: 'arena', rect: r(0, 0, ST.W, ST.wall1.y1), span: [-10, 16.4], draws: [-10, 46], skip: [17.7, 40], lifts: [{ x: 9.4, y: 12.4 }], arrive: { x: 11.4, y: 12.4 }, background: '#2c2b66' },
+  ],
   infos: [
+    ...trialInfos,
     {
       at: r(RING.cx - RING.topRx, RING.cy - RING.topRy - 1, RING.cx + RING.topRx, RING.cy + RING.topRy),
       title: { 'zh-TW': '天穹擂台', 'en-US': 'The Sky-Vault Ring' },
       text: {
-        'zh-TW': '塔裡的每一層都有一座擂台，這座在第一百層。比的不是誰打得重，而是誰能撐得久、不分心——站上擂台的人要專注到聽不見觀眾席的聲音，四角的火盆才會為他亮起光柱。',
-        'en-US': 'Every floor of the tower has a ring; this one sits on the hundredth. The contest isn’t who hits hardest but who stays focused longest — only when a challenger tunes out the crowd entirely do the four braziers raise their pillars of light.',
+        'zh-TW': '四樓整層就是一座擂台。比的不是誰打得重，而是誰能撐得久、不分心——站上擂台的人要專注到聽不見觀眾席的聲音，四角的火盆才會為他亮起光柱。',
+        'en-US': 'The whole fourth floor is one great ring. The contest isn’t who hits hardest but who stays focused longest — only when a challenger tunes out the crowd entirely do the four braziers raise their pillars of light.',
       },
     },
     {
       at: r(ST.board.x0, ST.wall2.y0 + 0.4, ST.board.x1, ST.wall2.y1 - 0.2),
       title: { 'zh-TW': '樓層告示板', 'en-US': 'The Floor Directory' },
       text: {
-        'zh-TW': '從一樓的報名大廳開始，十層的新人擂台、五十層的青嵐擂台、百層的天穹擂台，一路到頂樓的雲海露台。板子左邊的小燈會跟著電梯廂走，看它亮在哪一層就知道電梯在哪。',
-        'en-US': 'From the ground-floor registration hall up through the Novice Ring on 10, the Azure Gale Ring on 50 and the Sky-Vault Ring on 100, all the way to the Cloud-Sea Terrace on the roof. The little lamp on the left follows the lift car — watch it to see which floor the lift is on.',
+        'zh-TW': '一樓報名、二樓石像試煉、三樓迷霧迴廊、四樓天穹擂台、五樓雲海之巔。每過一關，電梯才會載你到下一層；過了的關不用重來。',
+        'en-US': 'Registration on 1, the Trial of the Golem on 2, the Corridor of Mist on 3, the Sky-Vault Arena on 4 and the Summit of Clouds on 5. The lift only takes you to the next floor once you pass a trial — and a trial once passed stays passed.',
       },
     },
     {
@@ -2307,8 +2378,8 @@ export const SKYTOWER: CityDef = {
       at: r(SH.x0, SH.top, SH.x1 + 0.9, SH.base),
       title: { 'zh-TW': '登塔電梯', 'en-US': 'The Tower Lift' },
       text: {
-        'zh-TW': '掛在塔身西側的玻璃電梯，黃銅骨架、頂上一座小機房。一趟大約三十秒：一樓 → 擂台層 → 頂樓，再一口氣降回一樓。挑戰者規定要自己爬樓梯上去，電梯是給觀眾和回家的人搭的——站在一樓的電梯口就能回台北。',
-        'en-US': 'A glass lift hung on the tower’s west face, with a brass frame and a little machine house on top. One round takes about thirty seconds: lobby → arena floor → roof, then straight back down. Challengers must climb the stairs themselves; the lift is for spectators and those heading home — stand at the ground-floor lift door to return to Taipei.',
+        'zh-TW': '掛在塔身西側的玻璃電梯，黃銅骨架、頂上一座小機房。站到每一層的電梯口就能選樓層，過了哪一關才開到哪一層；想回家的話，任何一層都能直接搭回台北。',
+        'en-US': 'A glass lift hung on the tower’s west face, with a brass frame and a little machine house on top. Stand at the lift door on any floor to choose where to go; it only opens on floors you have earned. It will also take you straight home to Taipei from anywhere.',
       },
     },
     {
@@ -2331,24 +2402,26 @@ export const SKYTOWER: CityDef = {
   labels: [
     { x: 28, y: ST.horizon + 0.15, text: { 'zh-TW': '☁️ 雲海長椅', 'en-US': '☁️ Cloud-Sea Benches' }, color: '#fde68a' },
     { x: 28, y: 18.5, text: { 'zh-TW': '⚔️ 擂台觀眾席', 'en-US': '⚔️ Arena Stands' }, color: '#fca5a5' },
-    { x: (LOBBY_BENCHES[0]! + LOBBY_BENCHES[1]!) / 2, y: LOBBY_BENCH_Y + 1.25, text: { 'zh-TW': '🪑 候場長椅', 'en-US': '🪑 Waiting Benches' }, color: '#c4b5fd' },
+{ x: GOLEM.circle.x, y: 65.3, text: { 'zh-TW': '🗿 石像前的石墩', 'en-US': '🗿 Golem Seats' }, color: '#99f6e4' },
+    { x: 43, y: 33.2, text: { 'zh-TW': '🎫 挑戰者報名處', 'en-US': '🎫 Registration' }, color: '#fde68a' },
   ],
   walkers: [
     { x0: 11, y0: 14.3, x1: 45, y1: 14.3, count: 2 },
     { x0: 9.6, y0: 29.4, x1: 46.4, y1: 29.4, count: 2 },
     { x0: 44.2, y0: 22.4, x1: 44.2, y1: 28.4, count: 1 },
     { x0: 10.6, y0: 42.7, x1: 45.4, y1: 42.7, count: 2 },
-    { x0: 28, y0: 34.2, x1: 28, y1: 42.6, count: 1 },
+    { x0: 28, y0: 35.4, x1: 28, y1: 42.6, count: 1 },
+    { x0: 13, y0: 67, x1: 43, y1: 67, count: 1 },
     { x0: 12, y0: 38.4, x1: 38.6, y1: 38.4, count: 2 },
   ],
   traffic: [],
   lights,
   hintDesktop: {
-    'zh-TW': 'WASD／方向鍵移動 · 點頂樓看雲海的長椅、擂台觀眾席或一樓的候場長椅坐下專注 · 走到攤子買冠軍便當、能量飯糰、雲頂汽水 · 點地標聽試煉塔的傳說 · 一樓的登塔電梯口回台北',
-    'en-US': 'WASD / arrows to move · click a cloud-sea bench on the roof, an arena stand seat or a lobby waiting bench to focus · walk up to the stalls for champion bento, power rice balls and Cloudtop soda · click landmarks for tower legends · the ground-floor lift door takes you back to Taipei',
+    'zh-TW': 'WASD／方向鍵移動 · 一樓東邊領挑戰者證，再從西邊的電梯一層層往上闖 · 2F、4F、5F 有座位可以專注 · 一樓攤子買點心 · 電梯可以直接回台北',
+    'en-US': 'WASD / arrows to move · take a challenger card on the east side of 1F, then ride the west lift floor by floor · seats to focus on 2F, 4F and 5F · snacks on 1F · the lift also goes back to Taipei',
   },
   hintTouch: {
-    'zh-TW': '點長椅或觀眾席坐下專注 · 攤子買點心 · 點地標看傳說 · 一樓電梯口回台北',
-    'en-US': 'Tap a bench or stand seat to focus · stalls · tap landmarks · lift door home',
+    'zh-TW': '東邊領證 · 西邊搭電梯闖關 · 2F、4F、5F 可以坐下專注',
+    'en-US': 'Card in the east · lift in the west · seats on 2F, 4F, 5F',
   },
 };

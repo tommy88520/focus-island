@@ -45,6 +45,8 @@
           </p>
         </div>
         <p v-if="group.region === 'secret'" class="!mb-1.5 text-[10px] leading-snug text-[color:var(--px-muted)]">{{ t.passport.secretHint }}</p>
+        <!-- 試煉塔登頂：稱號 -->
+        <p v-if="group.region === 'secret' && prefs.tower.passed.includes('summit')" class="pixel-field !mb-1.5 px-2.5 py-1.5 text-center text-[11px] font-black">🏔️ {{ locale === 'zh-TW' ? '稱號：雲頂登頂者' : 'Title: Cloudtop Summiteer' }}</p>
         <div class="grid grid-cols-3 gap-1.5 sm:grid-cols-4">
           <div
             v-for="place in group.places"

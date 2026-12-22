@@ -1,21 +1,20 @@
-# 交接（2026-12-22 晚——隱藏地圖 1、2 張畫完，試煉塔要改 5 層，畫圖暫停）
+# 交接（2026-12-22 傍晚——隱藏地圖 1、2 做完，等看截圖、等部署）
 
 > 固定 7 段、整份改寫、**≤4KB**。**只在 master 上改這份**（兩台電腦靠它互通，方法見 `.claude/skills/handoff`）。細節 grep `docs/HANDOFF_ARCHIVE.md`。
 
 ## 1. 版本
 - 正式站：前端 v1.40.2（`4f1c591`：第五批五張、管理員傳送門、聖誕樹重畫）、後端 `68e72f0`（836）。
-- master `adb91e8` 比正式站新、**不能部署**：TEMP 開關（`CityScene.vue` 的 `__me/__cityScale/__cityNight`、`SeatScenePixel.vue` 的 `__player`）＋`cityStub.ts`。後端 `ea049d6`（860）已 push 沒部署。
+- master 比正式站新、**不能部署**：TEMP 開關（`CityScene.vue` 的 `__me/__cityScale/__cityNight`、`SeatScenePixel.vue` 的 `__player`）＋`cityStub.ts`。後端 `ea049d6`（860）已 push 沒部署。
 - 上線每次都要他點頭；**後端先部署、前端後**。傳送門：`users.perks.teleport`，已給他的帳號（好友碼 SJPH4R＝id 1）。
 
 ## 2. 進行中（他說**畫圖先暫停**，下個 session 再做）
-- 〔筆電・master・12-22 16:00 開工〕他點頭：先修浮雲群島（夜晚地圖外圍太亮、雲海紋路、主島南邊、樹屋平台），再做試煉塔 5 層（座位 2F／4F／5F 各 4，1F、3F 無座位；過關存帳號；5F 不用先滿 3 小時）。
-- 〔筆電・master・12-22 晚〕隱藏地圖（`docs/PLAN_HIDDEN_WORLDS.md`）：
-  - 1 雲頂試煉塔 `skytower` 837–848：單層版畫完＋入口（晚上 101 正門金框電梯門按住往上、累計 30 小時；101 頂端每 45 秒打光）。**他要改成 5 層、每層特殊關卡**，已定：①專注為主＋穿插 1–2 層小遊戲；②每層一個畫面、搭電梯換層（要改 CityScene 支援多樓層）。設計草案見規劃檔，開工前先給他看。
-  - 2 浮雲群島 `cloudisles` 849–860：畫完＋入口（阿里山清晨 5:00–7:30 月台東端往北推、連續 7 天；通用 `CityDef.secret`＋`secretLock`）。截圖在桌面「截圖/浮雲群島」，他同意照待修清單修。
-  - 3–6 還沒動。全做完再試做立體實景。
+- 〔筆電・master・12-22 傍晚〕隱藏地圖（`docs/PLAN_HIDDEN_WORLDS.md`），**等他看截圖、點頭部署**：
+  - 1 雲頂試煉塔 `skytower` 837–848：5 層做完，全程自動走過一次。規則 `pages/index/tower.ts`、樓層 `CityDef.floors`（同一座標系的不同區塊，後端不用改）、2F／3F 美術 `skytowerTrials.ts`。截圖「截圖/雲頂試煉塔/五層版」。
+  - 2 浮雲群島 `cloudisles` 849–860：四個待修都修了，截圖「截圖/浮雲群島/第二版」。
+  - 部署前：拿掉 TEMP 開關和 `cityStub.ts`、build、後端先。3–6 還沒動；全做完再試做立體實景。
 
 ## 3. 等使用者決定
-1. （浮雲群島、試煉塔 5 層內容 12-22 已點頭。）
+1. 試煉塔 5 層、浮雲群島第二版的截圖可不可以、要不要部署這兩張。
 2. 真機試：Android 通知、iPhone 主畫面＋通知、邀請坐下自動開始、隱藏地圖、好友邀請。
 3. 還沒挑：公會／讀書小組、UptimeRobot（要他帳號）。cron-job.org 排程要他自己關。
 

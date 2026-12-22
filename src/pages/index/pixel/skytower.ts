@@ -1,5 +1,6 @@
 // 祕境 · 雲頂試煉塔（隱藏地圖）：一座插進雲海裡的巨大石塔，修行者從一樓報名，一層一層往上挑戰，越專注爬得越高。
-// 地圖把塔的三個樓層從北到南並排看（北邊最高）：
+// 塔有五層（CityDef.floors）：同一個座標系裡由上到下是 5F、4F、1F（y 0–44），再來是 2F 石像殿（47–69）、3F 迷宮（73–98），
+// 畫面只看得到自己在的那層，搭電梯換層；關卡規則在 tower.ts、2F 和 3F 的美術在 skytowerTrials.ts。
 // 北邊是頂樓的雲海露台（夕陽、遠方浮在雲上的山頭、風旗、看雲海的長椅）；
 // 中間是下沉式的圓形擂台（一圈圈階梯觀眾席、四角的火盆、擂台上兩個小人在比劃）；
 // 南邊是一樓報名大廳（通往樓上的大拱門、樓層告示板、報名櫃台和排隊的挑戰者、三個小吃攤、候場長椅）。
@@ -10,7 +11,9 @@ import { SKYTOWER_ITEMS as I } from './cityItems';
 
 export const ST = {
   W: 56,
-  H: 44,
+  H: 99,
+  // 原本三層的南邊（天空、雲海畫到這裡）
+  baseH: 44,
   // 塔身（東西兩邊再出去是雲海）
   tower: { x0: 8, x1: 48 },
   // 天空到頂樓露台的交界（露台北緣的女兒牆）
@@ -47,13 +50,27 @@ export const ARENA_RX = (k: number): number => ST.ring.rx0 - k * ST.ring.rstep;
 export const ARENA_CY = (k: number): number => ST.ring.cy * 16 - (ST.ring.tiers - k) * ST.ring.drop;
 
 // 座位（12 個，順序 = 座位編號 837–848，不要調換）：
-// 頂樓兩張看雲海的長椅（背對畫面，各 2 位）、擂台北邊觀眾席第二排（4 位）、一樓大廳的候場長椅（兩張，各 2 位）
+// 頂樓兩張看雲海的長椅（背對畫面，各 2 位）、擂台北邊觀眾席第二排（4 位）、2F 石像前的石墩（4 個；要跟 tower.ts 的 TOWER_GOLEM_SEAT 對好）
 export const ROOF_BENCHES = [18, 38];
 export const ROOF_BENCH_Y = 11.5;
 export const STAND_TIER = 1;
 export const STAND_DX = [-3.9, -2.7, 2.7, 3.9];
-export const LOBBY_BENCHES = [15.6, 21.2];
-export const LOBBY_BENCH_Y = 35.7;
+// 2F 石像殿：房間、地板的上下緣、石像（過關後退到 aside）、符文環、電梯
+export const GOLEM = {
+  room: { x0: 8, y0: 47, x1: 48, y1: 69 },
+  floorY: 52.6,
+  southY: 68.4,
+  golem: { x: 28, y: 57.2, aside: 35.2, asideY: 55.9 },
+  gate: { x: 28, y: 53.6 },
+  circle: { x: 28, y: 62.6, rx: 6.4, ry: 3.2 },
+  lift: { x: 12.2, y: 53.4 },
+} as const;
+export const TRIAL_SEATS: [number, number][] = [
+  [25.0, 62.4],
+  [27.0, 63.6],
+  [29.0, 63.6],
+  [31.0, 62.4],
+];
 
 // 觀眾席某一排在 dx（格）那裡的座位 y（格）：排中間那條線、再往前一點
 export function standSeatY(dx: number, tier: number = STAND_TIER): number {
@@ -72,7 +89,7 @@ const pair = (xs: number[], y: number, facing: CitySeat['facing']): CitySeat[] =
 export const SKYTOWER_SEATS: CitySeat[] = [
   ...pair(ROOF_BENCHES, ROOF_BENCH_Y, 'up'),
   ...STAND_DX.map((dx): CitySeat => ({ x: ST.ring.cx + dx, y: Math.round(standSeatY(dx) * 100) / 100, facing: 'down' })),
-  ...pair(LOBBY_BENCHES, LOBBY_BENCH_Y, 'down'),
+  ...TRIAL_SEATS.map(([x, y]): CitySeat => ({ x, y, facing: 'up' })),
 ];
 
 const at = (x0: number, y0: number, x1: number, y1: number): Rect => ({ x0, y0, x1, y1 });

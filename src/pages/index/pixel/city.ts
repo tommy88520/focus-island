@@ -2,6 +2,7 @@
 // 這裡只放型別和城市的順序（pixelMap 也會讀，所以不要 import 美術）；各城市的資料、美術在 cities.ts 註冊。
 // 座標單位是格（1 格 = 16px），y 往下。
 import type { ShopItem } from './pixelWorld';
+import type { TowerTrial } from 'src/pages/index/tower';
 import type { SoundscapeKind } from 'src/pages/index/composables/synthAmbience';
 
 // 城市的順序 = 座位編號的順序（每個城市 CITY_SEAT_COUNT 位，接在主地圖四四南村 188 號後面）：只能加在最後面，不能調換
@@ -30,6 +31,32 @@ export interface DrawCtx {
   seconds: number;
   // 晚上（台灣時間 18 點到清晨 5 點）：燈會亮
   night: boolean;
+  // 有樓層的地圖（雲頂試煉塔）：過了哪幾關、石像試煉的進度（0–1）
+  passed?: readonly TowerTrial[];
+  trial?: number;
+}
+
+// 一張地圖裡的一個樓層：各層是同一個座標系裡的不同區塊，畫面只看得到自己在的那層，搭電梯換層
+export interface CityFloor {
+  id: string;
+  no: number;
+  // 這層的關卡；要先過哪一關才進得來
+  trial: TowerTrial;
+  needs?: TowerTrial;
+  // 畫面看得到的範圍；me.y 在 span 裡就算在這層；y 在 draws 裡的東西才畫
+  rect: Rect;
+  span: [number, number];
+  draws: [number, number];
+  // 例外：這段 y 的不畫（從樓上看不到樓下的東西）
+  skip?: [number, number];
+  // 電梯（站在旁邊跳選樓層的面板；可以有兩個）、搭到這層時站的地方
+  // after：過了那一關才有的（2F 石像後面的門）
+  lifts: { x: number; y: number; after?: TowerTrial }[];
+  arrive: { x: number; y: number };
+  // 地圖比畫面小時四周的顏色
+  background: string;
+  // 迷霧：只看得到自己身邊 fog 格（過了這關霧就散）
+  fog?: number;
 }
 
 // 跟著 y 排序畫的東西（建築、樹、攤車…）：y 是它的地面線，人走到它後面就會被擋住
@@ -132,7 +159,7 @@ export interface CityDef {
   station: { x: number; y: number; name: Text2; arrive: { x: number; y: number } };
   background: string;
   soundscape: SoundscapeKind;
-  paintGround: (c: CanvasRenderingContext2D) => void;
+  paintGround: (c: CanvasRenderingContext2D, floor?: string) => void;
   props: CityProp[];
   // 擋路的格子（建築、牆、水池…）；複雜的形狀另外用 blocked
   solid: Rect[];
@@ -148,6 +175,10 @@ export interface CityDef {
   fortune?: CityFortune;
   // 通往隱藏地圖的祕密出口：站在 at 裡、往 push 方向推 SECRET_PUSH_S 秒；能不能去、提示在 secrets.ts 的 secretLock
   secret?: { at: Rect; push: 'up' | 'down' | 'left' | 'right'; to: CityId };
+  // 樓層（試煉塔）；gates 是過了某一關才走得過去的地方；desk 是領挑戰者證的櫃台
+  floors?: CityFloor[];
+  gates?: { at: Rect; until: TowerTrial }[];
+  desk?: Rect;
   infos: CityInfo[];
   labels: CityLabel[];
   walkers: CityWalkLane[];

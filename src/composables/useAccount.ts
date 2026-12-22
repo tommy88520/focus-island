@@ -2,6 +2,7 @@
 // 登入是選擇性的：沒登入就跟以前一樣只存在這個瀏覽器；登入後進度、紀錄、外觀與偏好
 // 會存一份到後端，換裝置登入同一個帳號就會合併回來。不存 email，只存 Google 的使用者編號。
 
+import { mergeTower } from 'src/pages/index/tower';
 import { ref, watch } from 'vue';
 import { backendApiUrl, backendWsUrl } from 'src/utils/backendUrl';
 import { useDisplayName } from 'src/composables/useDisplayName';
@@ -154,6 +155,8 @@ export function useAccount() {
         streakPaid: [...new Set([...(local.prefs.streakPaid ?? []), ...(cloud.prefs.streakPaid ?? [])])].slice(-40),
         // 農曆新年紅包：哪一台領過就算領過
         redEnvelopes: [...new Set([...(local.prefs.redEnvelopes ?? []), ...(cloud.prefs.redEnvelopes ?? [])])].slice(-20),
+        // 試煉塔：哪一台過的關都算
+        tower: mergeTower(local.prefs.tower, cloud.prefs.tower),
       }),
       progress: mergeProgress(local.progress, cloud.progress),
       ...(cloud.displayName || local.displayName ? { displayName: cloud.displayName || local.displayName } : {}),

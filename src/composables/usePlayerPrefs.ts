@@ -1,6 +1,7 @@
 // 玩家自己的偏好：每日目標、角色外觀、勿擾。存在這個瀏覽器，整個 App 共用同一份。
 
 import { ref, watch } from 'vue';
+import { cleanTower, type TowerProgress } from 'src/pages/index/tower';
 
 const STORAGE_KEY = 'focus_island_player_prefs_v1';
 
@@ -116,6 +117,8 @@ export interface PlayerPrefs {
   streakPaid: string[];
   // 農曆新年紅包領過的年份（"2027"…；一年只發一次，雲端同步取聯集）
   redEnvelopes: string[];
+  // 雲頂試煉塔過了哪幾關（tower.ts）
+  tower: TowerProgress;
 }
 
 const COIN_FLOOR = 300;
@@ -125,7 +128,7 @@ export function applyCoinFloor(p: PlayerPrefs): PlayerPrefs {
   return p.coinFloor300 ? p : { ...p, coins: Math.max(p.coins, COIN_FLOOR), coinFloor300: true };
 }
 
-const DEFAULTS: PlayerPrefs = { dailyGoalHours: 6, hair: 0, shirt: 0, body: 0, acc: 0, ownedAcc: [], whispersOff: false, blocked: [], watchInvitesOff: false, carLivery: 0, garden: [], homeVisited: false, villaGarden: false, doNotDisturb: false, groupFocus: false, notifications: false, sceneClock: true, coins: COIN_FLOOR, coinFloor300: true, stamps: {}, quest: { day: '', places: {}, done: [] }, streakPaid: [], hidePresence: false, redEnvelopes: [] };
+const DEFAULTS: PlayerPrefs = { dailyGoalHours: 6, hair: 0, shirt: 0, body: 0, acc: 0, ownedAcc: [], whispersOff: false, blocked: [], watchInvitesOff: false, carLivery: 0, garden: [], homeVisited: false, villaGarden: false, doNotDisturb: false, groupFocus: false, notifications: false, sceneClock: true, coins: COIN_FLOOR, coinFloor300: true, stamps: {}, quest: { day: '', places: {}, done: [] }, streakPaid: [], hidePresence: false, redEnvelopes: [], tower: { passed: [], golemMin: 0 } };
 
 function load(): PlayerPrefs {
   try {
@@ -156,6 +159,7 @@ function load(): PlayerPrefs {
       hidePresence: parsed.hidePresence === true,
       streakPaid: Array.isArray(parsed.streakPaid) ? parsed.streakPaid.filter((v): v is string => typeof v === 'string').slice(-40) : [],
       redEnvelopes: Array.isArray(parsed.redEnvelopes) ? parsed.redEnvelopes.filter((v): v is string => typeof v === 'string' && /^\d{4}$/.test(v)).slice(-20) : [],
+      tower: cleanTower(parsed.tower),
     };
   } catch {
     return { ...DEFAULTS };

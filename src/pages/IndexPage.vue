@@ -454,6 +454,7 @@ import F1Scene from 'src/pages/index/components/F1Scene.vue';
 import F1HubScene from 'src/pages/index/components/F1HubScene.vue';
 import MiaokouScene from 'src/pages/index/components/MiaokouScene.vue';
 import CityScene from 'src/pages/index/components/CityScene.vue';
+import { TOWER_GOLEM_SEAT } from 'src/pages/index/tower';
 import { CITY_META } from 'src/pages/index/pixel/cityMeta';
 import { loadCity, loadedCity } from 'src/pages/index/pixel/cities';
 import { CITY_ORDER, CITY_SEAT_COUNT, isCityId, type CityDef, type CityId } from 'src/pages/index/pixel/city';
@@ -1573,6 +1574,11 @@ watch(
       const loc = sceneLocation.value;
       // 每日任務（出門、去兩個地方）也記一份
       dailyQuests.recordMinutes(loc, now - before);
+      // 雲頂試煉塔 2F：坐在石像前的分鐘另外記（過關用）
+      if (loc === 'skytower') {
+        const seat = currentSeats.value.findIndex((s) => s.id === selectedSeatId.value) - citySeatStart('skytower');
+        if (seat >= TOWER_GOLEM_SEAT && seat < CITY_SEAT_COUNT) playerPrefs.value.tower = { ...playerPrefs.value.tower, golemMin: playerPrefs.value.tower.golemMin + (now - before) };
+      }
       const stamp = playerPrefs.value.stamps[loc];
       if (isStampScene(loc) && stamp) {
         const min = stamp.min + (now - before);

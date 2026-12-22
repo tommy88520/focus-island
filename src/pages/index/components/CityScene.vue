@@ -5,7 +5,7 @@
     <div
       ref="containerRef"
       class="scene-box relative h-[calc(100dvh-235px)] sm:h-[calc(100dvh-262px)] min-h-[320px] w-full overflow-hidden rounded-[3px] outline-none lg:h-[calc(100dvh-262px)] lg:min-h-[460px]"
-      :style="{ touchAction: 'pan-y', background: city.background }"
+      :style="{ touchAction: 'pan-y', background: floorNow?.background ?? city.background }"
       tabindex="0"
     >
       <canvas ref="canvasRef" class="block h-full w-full" @click="handleClick" />
@@ -54,6 +54,14 @@
         <p class="!mb-0 text-xs leading-relaxed">{{ info.text[locale] }}</p>
       </div>
 
+      <!-- 試煉塔：報名處領證、電梯選樓層 -->
+      <div v-else-if="deskOpen" class="pixel-panel absolute bottom-3 left-1/2 z-10 w-[min(22rem,calc(100%-1.5rem))] -translate-x-1/2 px-4 py-3 text-center" @click.stop>
+        <p class="!mb-1 text-sm font-black">🎫 {{ locale === 'zh-TW' ? '挑戰者報名處' : 'Challenger Registration' }}</p>
+        <p class="!mb-2 text-xs leading-relaxed">{{ locale === 'zh-TW' ? '塔裡一共五層，每層都有一道關卡。領了證就能搭電梯上樓；過了的關不用重來。' : 'Five floors, one trial on each. Take a card and the lift will carry you up; a trial once passed stays passed.' }}</p>
+        <button type="button" class="pixel-btn pixel-btn--primary h-10 px-5 text-xs" @click="passTrial('card')">{{ locale === 'zh-TW' ? '領挑戰者證' : 'Take the card' }}</button>
+      </div>
+      <TowerLiftPanel v-else-if="stationOpen && city.floors" :floors="city.floors" :current="floorIndex" :passed="prefs.tower.passed" @ride="rideTo" @leave="emit('leave')" />
+
       <!-- 車站：回台北、去別的城市 -->
       <!-- 城市越來越多：三欄排整齊（只放城市名），太高就在面板裡捲 -->
       <div v-else-if="stationOpen" class="pixel-panel absolute bottom-3 left-1/2 z-10 max-h-[calc(100%-4.5rem)] w-[min(26rem,calc(100%-1rem))] -translate-x-1/2 overflow-y-auto px-2.5 pb-2.5 pt-3 text-center" @click.stop>
@@ -94,6 +102,18 @@
           <button v-for="dest in pierCities" :key="dest.id" type="button" class="pixel-btn pixel-btn--primary h-9 min-w-0 whitespace-nowrap px-1.5 text-xs" :title="dest.stop[locale]" @click="emit('go', dest.id)"><span class="block min-w-0 truncate">{{ dest.emoji }} {{ shortStop(dest) }}</span></button>
         </div>
       </div>
+
+      <!-- 試煉塔：現在這層的關卡和進度 -->
+      <div v-if="floorNow" class="pixel-panel pointer-events-none absolute left-2 top-14 z-[5] max-w-[min(17rem,calc(100%-1rem))] px-2.5 py-1.5">
+        <p class="!mb-0 !text-[11px] font-black leading-snug">{{ floorNow.no }}F {{ TRIAL_TEXT[floorNow.trial].name[locale] }} {{ prefs.tower.passed.includes(floorNow.trial) ? '✅' : '' }}</p>
+        <p v-if="!prefs.tower.passed.includes(floorNow.trial)" class="!mb-0 !text-[10px] font-bold leading-snug text-[color:var(--px-muted)]">{{ TRIAL_TEXT[floorNow.trial].todo[locale] }}{{ trialProgress }}</p>
+      </div>
+      <!-- 電梯過場 -->
+      <Transition name="lift">
+        <div v-if="lifting" class="absolute inset-0 z-20 !flex items-center justify-center bg-[#1c1830] text-center">
+          <p class="!mb-0 text-lg font-black text-amber-200">🛗 {{ lifting }}</p>
+        </div>
+      </Transition>
 
       <div
         v-if="isTouch"
@@ -140,10 +160,13 @@ import { rememberScene, takeArrival } from 'src/pages/index/shareLocation';
 import { pickSeatSpot } from 'src/pages/index/seatPick';
 import { SHOP_ITEM_EMOJI, type ShopItem, type ShopItemId } from 'src/pages/index/pixel/pixelWorld';
 import { drawRoadVehicle } from 'src/pages/index/pixel/miaokouArt';
-import type { CityDef, CityId, CityInfo, DrawCtx, Rect } from 'src/pages/index/pixel/city';
+import type { CityDef, CityFloor, CityId, CityInfo, DrawCtx, Rect } from 'src/pages/index/pixel/city';
 import { CITY_META, type CityMeta } from 'src/pages/index/pixel/cityMeta';
 import { CITY_ORDER, COUNTRIES, COUNTRY_NAMES } from 'src/pages/index/pixel/city';
 import { drawLanternPosts, lunarSeason, lunarStringLights } from 'src/pages/index/pixel/lunar';
+import TowerLiftPanel from 'src/pages/index/components/TowerLiftPanel.vue';
+import { TOWER_GOLEM_MIN, TOWER_SUMMIT_MIN, TOWER_TRIALS, TRIAL_TEXT, type TowerTrial } from 'src/pages/index/tower';
+import { BONUS_ID } from 'src/composables/useDailyQuests';
 import { drawXmasTree, isXmasSeason } from 'src/pages/index/pixel/xmas';
 
 const props = defineProps<{
@@ -206,12 +229,27 @@ const pierCities = computed<CityMeta[]>(() => (CITY_ORDER as readonly CityId[]).
 // 12 月：這張地圖有指定位置就放一棵聖誕樹（擋路）
 const XMAS = isXmasSeason() && city.xmasTree ? city.xmasTree : null;
 const LUNAR = lunarSeason() && city.lunarSpot ? city.lunarSpot : null;
+
+// ── 樓層（只有試煉塔有）：同一個座標系裡的不同區塊，me.y 落在哪個 span 就是哪一層 ──
+const WHOLE: Rect = { x0: 0, y0: 0, x1: W, y1: H };
+const floorIndex = ref(0);
+const floorNow = computed<CityFloor | null>(() => city.floors?.[floorIndex.value] ?? null);
+const floorOf = (y: number) => Math.max(0, city.floors?.findIndex((f) => y >= f.span[0] && y < f.span[1]) ?? 0);
+const hasPassed = (id: TowerTrial) => prefs.value.tower.passed.includes(id);
+const floorOpen = (i: number) => {
+  const needs = city.floors?.[i]?.needs;
+  return !needs || hasPassed(needs);
+};
+const lifting = ref('');
+const deskOpen = ref(false);
+
 const inRect = (x: number, y: number, r: Rect) => x > r.x0 && x < r.x1 && y > r.y0 && y < r.y1;
 const blocked = (x: number, y: number) =>
   x < 0.5 || x > W - 0.5 || y < 0.5 || y > H - 0.5 ||
   city.solid.some((r) => inRect(x, y, r)) ||
   SEATS.some((s) => Math.abs(x - s.x) < 0.42 && Math.abs(y - s.y) < 0.4) ||
   (city.blocked?.(x, y) ?? false) ||
+  (city.gates?.some((g) => !hasPassed(g.until) && inRect(x, y, g.at)) ?? false) ||
   (XMAS !== null && Math.abs(x - XMAS.x) < 1.6 && y > XMAS.y - 0.9 && y < XMAS.y + 0.2);
 
 // ── 點別人的名牌 ──
@@ -402,6 +440,7 @@ function nearestSeat(): number | null {
 }
 
 function updateWalk(dt: number): void {
+  if (lifting.value) return;
   if (props.disabled && seatedIndex === null) {
     const mine = props.seats.findIndex((s) => s.id === props.selectedSeatId);
     if (mine >= 0) sitAt(mine);
@@ -441,15 +480,22 @@ function updateWalk(dt: number): void {
     me.facing = Math.abs(x) > Math.abs(y) ? (x > 0 ? 'right' : 'left') : y > 0 ? 'down' : 'up';
     me.walkClock += dt;
     if (info.value) info.value = null;
+    // 走樓梯換層（擂台 ↔ 頂樓）
+    if (city.floors) floorIndex.value = floorOf(me.y);
   }
   // 站在哪裡前面就打開哪個面板：車站 > 抽籤 > 店家
-  const atStation = Math.hypot(me.x - city.station.x, me.y - city.station.y) < 1.4;
+  const atStation = floorNow.value ? floorNow.value.lifts.some((l) => (!l.after || hasPassed(l.after)) && Math.hypot(me.x - l.x, me.y - l.y) < (floorNow.value?.fog ? 1 : 1.4)) : Math.hypot(me.x - city.station.x, me.y - city.station.y) < 1.4;
   if (!atStation) stationLock = false;
   stationOpen.value = atStation && !stationLock;
   gateOpen.value = !stationOpen.value && !!city.gate && Math.hypot(me.x - city.gate.x, me.y - city.gate.y) < 1.6;
   pierOpen.value = !stationOpen.value && !gateOpen.value && !!city.pier && Math.hypot(me.x - city.pier.x, me.y - city.pier.y) < 1.6;
   fortuneOpen.value = !stationOpen.value && !gateOpen.value && !pierOpen.value && !!city.fortune && inRect(me.x, me.y, city.fortune.at);
   if (!fortuneOpen.value) fortune.value = null;
+  deskOpen.value = !stationOpen.value && !!city.desk && !hasPassed('card') && inRect(me.x, me.y, city.desk);
+  if (floorNow.value?.trial === 'maze' && !hasPassed('maze')) {
+    const exit = floorNow.value.lifts[1];
+    if (exit && Math.hypot(me.x - exit.x, me.y - exit.y) < 1) passTrial('maze');
+  }
   const here = city.shops.findIndex((s) => inRect(me.x, me.y, s.at));
   if (here !== shopLock) shopLock = null;
   const next = !stationOpen.value && !gateOpen.value && !pierOpen.value && !fortuneOpen.value && here >= 0 && here !== shopLock ? here : null;
@@ -485,6 +531,57 @@ function updateSecret(dt: number): void {
   if (now - secretHintAt < 6) return;
   secretHintAt = now;
   Notify.create({ message: t.value.city.secretStreak(lock.streakLeft), color: 'deep-purple-7', position: 'top', timeout: 5000 });
+}
+
+// ── 試煉塔的關卡（規則在 tower.ts）──
+function passTrial(id: TowerTrial): void {
+  if (hasPassed(id)) return;
+  prefs.value.tower = { ...prefs.value.tower, passed: TOWER_TRIALS.filter((x) => x === id || hasPassed(x)) };
+  deskOpen.value = false;
+  Notify.create({ message: TRIAL_TEXT[id].done[locale.value], color: 'amber-9', position: 'top', timeout: 5000 });
+  containerRef.value?.focus({ preventScroll: true });
+}
+const questsAllDone = computed(() => prefs.value.quest.day === pomodoro.todayKey && prefs.value.quest.done.includes(BONUS_ID));
+const towerMin = computed(() => prefs.value.stamps[city.id]?.min ?? 0);
+const trialProgress = computed(() => {
+  const trial = floorNow.value?.trial;
+  if (trial === 'golem') return `（${Math.min(TOWER_GOLEM_MIN, prefs.value.tower.golemMin)}/${TOWER_GOLEM_MIN}）`;
+  if (trial === 'summit') return `（${Math.min(TOWER_SUMMIT_MIN, towerMin.value)}/${TOWER_SUMMIT_MIN}）`;
+  return '';
+});
+if (city.floors) {
+  watch(
+    () => [floorNow.value?.trial, prefs.value.tower.golemMin, pomodoro.isRunning, questsAllDone.value, towerMin.value] as const,
+    ([trial, golemMin, running, quests, total]) => {
+      // 番茄鐘結束那一刻的最後一分鐘不一定算得到，停下來時差 1 分也算過
+      if (trial === 'golem' && (golemMin >= TOWER_GOLEM_MIN || (!running && golemMin >= TOWER_GOLEM_MIN - 1))) passTrial('golem');
+      if (trial === 'arena' && quests) passTrial('arena');
+      if (trial === 'summit' && total >= TOWER_SUMMIT_MIN) passTrial('summit');
+    },
+    { immediate: true },
+  );
+}
+let liftTimers: number[] = [];
+function rideTo(i: number): void {
+  const floor = city.floors?.[i];
+  if (!floor || !floorOpen(i) || lifting.value) return;
+  lifting.value = `${floor.no}F ${TRIAL_TEXT[floor.trial].name[locale.value]}`;
+  keys.clear();
+  stationOpen.value = false;
+  liftTimers = [
+    window.setTimeout(() => {
+      if (seatedIndex !== null) standUp();
+      walkTarget = null;
+      Object.assign(me, { ...floor.arrive, facing: 'down', moving: false });
+      floorIndex.value = i;
+      stationLock = true;
+      info.value = null;
+    }, 350),
+    window.setTimeout(() => {
+      lifting.value = '';
+      containerRef.value?.focus({ preventScroll: true });
+    }, 950),
+  ];
 }
 
 // ── 路人（用時間算的裝飾）：沿著線段來回走 ──
@@ -549,11 +646,14 @@ let ctx: CanvasRenderingContext2D | null = null;
 let ground: HTMLCanvasElement | null = null;
 // 底圖用幾倍畫：畫面放大倍數 × 螢幕像素（變了就重畫），招牌的字和線條才清楚
 let groundRes = 1;
+let groundFloor = 0;
 const view = { scale: 2, ox: 0, oy: 0 };
 
 function paintGround(): HTMLCanvasElement {
-  const { canvas, c } = layerCanvas(W * T, H * T, groundRes);
-  if (c) city.paintGround(c);
+  const R = floorNow.value?.rect ?? WHOLE;
+  const { canvas, c } = layerCanvas((R.x1 - R.x0) * T, (R.y1 - R.y0) * T, groundRes);
+  c?.translate(-R.x0 * T, -R.y0 * T);
+  if (c) city.paintGround(c, floorNow.value?.id);
   return canvas;
 }
 
@@ -712,41 +812,55 @@ function render(seconds: number): void {
   }
   const scale = (window as unknown as { __cityScale?: number }).__cityScale ?? (cssW >= 900 ? 3 : 2); // TEMP
   const follow = (size: number, world: number, at: number) => (world <= size ? (size - world) / 2 : Math.min(0, Math.max(size - world, size / 2 - at)));
-  const ox = Math.round(follow(cssW, W * T * scale, me.x * T * scale) * dpr) / dpr;
+  const floor = floorNow.value;
+  const R = floor?.rect ?? WHOLE;
+  const ox = Math.round((follow(cssW, (R.x1 - R.x0) * T * scale, (me.x - R.x0) * T * scale) - R.x0 * T * scale) * dpr) / dpr;
   // 左上角有一排按鈕：地圖最上緣可以再往下捲一點
   const TOP_PAD = 52;
   const followY = (size: number, world: number, at: number) => (world <= size - TOP_PAD ? (size - world + TOP_PAD) / 2 : Math.min(TOP_PAD, Math.max(size - world, size / 2 - at)));
   // 城市裡高樓多：鏡頭往上偏一點，站在樓下也看得到屋頂
-  const oy = Math.round(followY(cssH, H * T * scale, (me.y - 2.2) * T * scale) * dpr) / dpr;
+  const oy = Math.round((followY(cssH, (R.y1 - R.y0) * T * scale, (me.y - 2.2 - R.y0) * T * scale) - R.y0 * T * scale) * dpr) / dpr;
   Object.assign(view, { scale, ox, oy });
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.clearRect(0, 0, canvas.width, canvas.height);
   ctx.imageSmoothingEnabled = false;
   ctx.setTransform(scale * dpr, 0, 0, scale * dpr, ox * dpr, oy * dpr);
-  if (scale * dpr !== groundRes) {
+  if (!ground || scale * dpr !== groundRes || floorIndex.value !== groundFloor) {
     groundRes = scale * dpr;
+    groundFloor = floorIndex.value;
     ground = paintGround();
   }
-  if (ground) drawLayer(ctx, ground, 0, 0, W * T, H * T);
+  if (ground) drawLayer(ctx, ground, R.x0 * T, R.y0 * T, (R.x1 - R.x0) * T, (R.y1 - R.y0) * T);
   const c = ctx;
+  // 有樓層：只畫這一層的東西，不畫到這層的外面
+  const drawn = (y: number) => !floor || (y >= floor.draws[0] && y < floor.draws[1] && !(floor.skip && y > floor.skip[0] && y < floor.skip[1]));
+  const seen = (x: number, y: number) => !floor || (inRect(x, y, R) && (!floor.fog || hasPassed(floor.trial) || Math.hypot(x - me.x, y - me.y) < floor.fog));
+  c.save();
+  if (floor) {
+    c.beginPath();
+    c.rect(R.x0 * T, R.y0 * T, (R.x1 - R.x0) * T, (R.y1 - R.y0) * T);
+    c.clip();
+  }
   const forcedNight = (window as unknown as { __cityNight?: boolean }).__cityNight; // TEMP
-  const d: DrawCtx = { seconds, night: forcedNight ?? isNight() };
+  const d: DrawCtx = { seconds, night: forcedNight ?? isNight(), ...(floor ? { passed: prefs.value.tower.passed, trial: Math.min(1, prefs.value.tower.golemMin / TOWER_GOLEM_MIN) } : {}) };
 
   const items: { y: number; draw: () => void }[] = [];
-  for (const p of city.props) items.push({ y: p.sortY ? p.sortY(d) : p.y, draw: () => p.draw(c, d) });
+  for (const p of city.props) if (drawn(p.y)) items.push({ y: p.sortY ? p.sortY(d) : p.y, draw: () => p.draw(c, d) });
   if (XMAS) items.push({ y: XMAS.y, draw: () => drawXmasTree(c, XMAS.x * T, XMAS.y * T, 2, seconds) });
   if (LUNAR) items.push({ y: LUNAR.y, draw: () => drawLanternPosts(c, LUNAR.x * T, LUNAR.y * T, LUNAR.w * T, seconds, d.night) });
-  SEATS.forEach((spot, i) => items.push({ y: spot.y, draw: () => drawSeated(c, i, d) }));
+  SEATS.forEach((spot, i) => {
+    if (drawn(spot.y)) items.push({ y: spot.y, draw: () => drawSeated(c, i, d) });
+  });
   for (const w of WALKERS) {
     const p = walkerPos(w, seconds);
-    items.push({ y: p.y, draw: () => drawPerson(c, p.x, p.y, w.colors, p.facing, true, seconds + w.phase) });
+    if (drawn(p.y)) items.push({ y: p.y, draw: () => drawPerson(c, p.x, p.y, w.colors, p.facing, true, seconds + w.phase) });
   }
   for (const v of VEHICLES) {
     const p = vehiclePos(v, seconds);
     items.push({ y: p.y, draw: () => drawRoadVehicle(c, v.kind, p.x, p.y, p.dir, v.color, v.rider) });
   }
   if (seatedIndex === null) items.push({ y: me.y + 0.35, draw: () => drawPerson(c, me.x, me.y, lookColors(prefs.value.hair, prefs.value.shirt, prefs.value), me.facing, me.moving, me.walkClock) });
-  for (const other of shownRemotes) items.push({ y: other.y + 0.35, draw: () => drawPerson(c, other.x, other.y, remoteColors(other.remote), other.remote.facing, other.remote.moving, seconds) });
+  for (const other of shownRemotes) if (drawn(other.y)) items.push({ y: other.y + 0.35, draw: () => drawPerson(c, other.x, other.y, remoteColors(other.remote), other.remote.facing, other.remote.moving, seconds) });
   items.sort((a, b) => a.y - b.y).forEach((it) => it.draw());
 
   // 晚上：整張地圖調暗偏藍，燈、窗戶再加亮
@@ -763,6 +877,7 @@ function render(seconds: number): void {
     const xmasLights = XMAS ? [{ x: XMAS.x * T, y: XMAS.y * T - 40, r: 56, color: 'rgba(255, 220, 150, 0.3)' }, { x: XMAS.x * T, y: XMAS.y * T - 100, r: 28 + Math.sin(seconds * 3) * 4, color: 'rgba(255, 230, 120, 0.6)' }] : [];
     const lunarLights = LUNAR ? lunarStringLights(LUNAR) : [];
     for (const l of [...city.lights, ...xmasLights, ...lunarLights]) {
+      if (!drawn(l.y / T)) continue;
       const g = c.createRadialGradient(l.x, l.y, 0, l.x, l.y, l.r);
       g.addColorStop(0, l.color ?? 'rgba(255, 210, 140, 0.45)');
       g.addColorStop(1, 'rgba(0,0,0,0)');
@@ -771,6 +886,9 @@ function render(seconds: number): void {
     }
     c.restore();
   }
+
+  if (floor?.fog) drawFog(c, R, floor.fog, hasPassed(floor.trial), d);
+  c.restore();
 
   // ── 螢幕座標：手上的東西、名牌、泡泡 ──
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -784,7 +902,7 @@ function render(seconds: number): void {
     ctx.fillText(SHOP_ITEM_EMOJI[mine], p.x, p.y);
   }
   for (const other of shownRemotes) {
-    if (!other.remote.item) continue;
+    if (!other.remote.item || !seen(other.x, other.y)) continue;
     const p = screen(other.x + 0.45, other.y - 0.55);
     ctx.fillText(SHOP_ITEM_EMOJI[other.remote.item], p.x, p.y);
   }
@@ -799,9 +917,12 @@ function render(seconds: number): void {
   };
   // 地圖縮小（手機）時名牌會擠在一起：車站類一定畫，再來求籤、店家、座位區，疊到的往上推或省略
   const placed: PillBox[] = [];
-  const stationText = `${lineEmoji} ${city.station.name[locale.value]}`;
-  const sp = dodgeMe(screen(city.station.x, city.station.y - 1.2), stationText);
-  placePill(ctx, placed, stationText, sp.x, sp.y, '#fbbf24', true);
+  for (const at of floor?.lifts.filter((l) => !l.after || hasPassed(l.after)) ?? [city.station]) {
+    if (!seen(at.x, at.y)) continue;
+    const stationText = floor ? ('after' in at && at.after ? `✨ ${locale.value === 'zh-TW' ? `往 ${floor.no + 1}F` : `To ${floor.no + 1}F`}` : `🛗 ${locale.value === 'zh-TW' ? '登塔電梯' : 'Tower Lift'}`) : `${lineEmoji} ${city.station.name[locale.value]}`;
+    const sp = dodgeMe(screen(at.x, at.y - 1.2), stationText);
+    placePill(ctx, placed, stationText, sp.x, sp.y, '#fbbf24', true);
+  }
   if (city.gate) {
     const gateText = `✈️ ${city.gate.name[locale.value]}`;
     const gp = dodgeMe(screen(city.gate.x, city.gate.y - 1.2), gateText);
@@ -818,21 +939,24 @@ function render(seconds: number): void {
   }
   city.shops.forEach((s) => {
     const at = s.label ?? { x: (s.at.x0 + s.at.x1) / 2, y: s.at.y0 };
+    if (!seen(at.x, at.y)) return;
     const p = screen(at.x, at.y);
     placePill(ctx!, placed, `🛍️ ${s.name[locale.value]}`, p.x, p.y, '#94a3b8');
   });
   for (const l of city.labels) {
+    if (!seen(l.x, l.y)) continue;
     const p = screen(l.x, l.y);
     placePill(ctx, placed, l.text[locale.value], p.x, p.y, l.color);
   }
-  if (mp) pill(ctx, t.value.common.meLabel, mp.x, mp.y, '#fbbf24');
+  if (mp) pill(ctx, floor && hasPassed('summit') ? `🏔️ ${t.value.common.meLabel}` : t.value.common.meLabel, mp.x, mp.y, '#fbbf24');
   for (const other of shownRemotes) {
+    if (!seen(other.x, other.y)) continue;
     const op = screen(other.x, other.y - 1);
     pill(ctx, remoteLabel(other), op.x, op.y, '#2dd4bf');
   }
   SEATS.forEach((spot, i) => {
     const mate = props.seats[i] ? props.getMateAtSeat(props.seats[i]?.id ?? '') : null;
-    if (!mate) return;
+    if (!mate || !seen(spot.x, spot.y)) return;
     const p = screen(spot.x, spot.y - 1.4);
     pill(ctx!, mate.displayName, p.x, p.y, '#2dd4bf');
   });
@@ -847,6 +971,37 @@ function render(seconds: number): void {
     const sAt = s ? s.label ?? { x: (s.at.x0 + s.at.x1) / 2, y: s.at.y0 } : null;
     const at = key === 'me' ? screen(me.x, me.y - 1.6) : sAt ? screen(sAt.x, sAt.y - 1.4) : null;
     if (at) bubble(ctx, b.text, at.x, at.y);
+  }
+}
+
+// 迷霧：身邊看得清楚，往外越來越濃，上面有幾團慢慢飄的霧；過了關就只剩薄薄一層
+function drawFog(c: CanvasRenderingContext2D, R: Rect, radius: number, cleared: boolean, d: DrawCtx): void {
+  const rgb = d.night ? '58, 60, 104' : '196, 202, 226';
+  const dense = cleared ? 0.22 : 1;
+  const x = me.x * T;
+  const y = me.y * T;
+  const g = c.createRadialGradient(x, y, radius * T * 0.45, x, y, radius * T);
+  g.addColorStop(0, `rgba(${rgb}, 0)`);
+  g.addColorStop(0.55, `rgba(${rgb}, ${dense * 0.42})`);
+  g.addColorStop(1, `rgba(${rgb}, ${dense})`);
+  c.fillStyle = g;
+  c.fillRect(R.x0 * T, R.y0 * T, (R.x1 - R.x0) * T, (R.y1 - R.y0) * T);
+  const puffRgb = d.night ? '92, 96, 150' : '232, 236, 248';
+  const span = (R.x1 - R.x0) * T + 160;
+  for (let k = 0; k < 16; k += 1) {
+    const px0 = R.x0 * T - 80 + ((k * 137 + d.seconds * (4 + (k % 4) * 2)) % span);
+    const py0 = (R.y0 + 1.5 + ((k * 5.7) % (R.y1 - R.y0 - 2))) * T;
+    const near = Math.min(1, Math.max(0, Math.hypot(px0 - x, py0 - y) / (radius * T) - 0.6));
+    const rx = 60 + (k % 5) * 12;
+    c.save();
+    c.translate(px0, py0);
+    c.scale(1, 0.24 + (k % 3) * 0.06);
+    const soft = c.createRadialGradient(0, 0, 0, 0, 0, rx);
+    soft.addColorStop(0, `rgba(${puffRgb}, ${(cleared ? 0.16 : 0.5) * near})`);
+    soft.addColorStop(1, `rgba(${puffRgb}, 0)`);
+    c.fillStyle = soft;
+    c.fillRect(-rx, -rx, rx * 2, rx * 2);
+    c.restore();
   }
 }
 
@@ -953,7 +1108,10 @@ function onKeyDown(event: KeyboardEvent): void {
   }
   if (event.code === 'KeyE' || event.code === 'Space') {
     event.preventDefault();
-    if (stationOpen.value) emit('leave');
+    if (deskOpen.value) passTrial('card');
+    else if (stationOpen.value) {
+      if (!city.floors) emit('leave');
+    }
     else if (fortuneOpen.value) drawFortune();
     else if (seatedIndex !== null) standUp();
     else {
@@ -976,6 +1134,8 @@ function handleClick(event: MouseEvent): void {
   if (!at) return;
   const x = (at.x - view.ox) / view.scale / T;
   const y = (at.y - view.oy) / view.scale / T;
+  // 點到這層外面（畫面比地圖大）不算
+  if (floorNow.value && !inRect(x, y, floorNow.value.rect)) return;
   if (pickPerson(x, y)) return;
   if (props.disabled) {
     const clicked = pickSeatSpot(SEATS, x, y, (i) => seatState(i) === 'empty');
@@ -1031,11 +1191,10 @@ function clearKeys(): void {
 onMounted(() => {
   ctx = canvasRef.value?.getContext('2d') ?? null;
   isTouch.value = window.matchMedia('(pointer: coarse)').matches;
-  ground = paintGround();
   // 分享連結：站到朋友旁邊；坐過的位子就坐回去；不然站在車站出口
   const arrival = takeArrival(city.id);
   const mine = props.seats.findIndex((s) => s.id === props.selectedSeatId);
-  if (arrival) {
+  if (arrival && floorOpen(floorOf(arrival.y))) {
     const spot = [[1, 0], [-1, 0], [0, 1], [0, -1], [0, 0]].map(([dx = 0, dy = 0]) => ({ x: arrival.x + dx, y: arrival.y + dy })).find((p) => !blocked(p.x, p.y));
     if (spot) {
       me.x = spot.x;
@@ -1043,6 +1202,7 @@ onMounted(() => {
       stationLock = false;
     }
   } else if (mine >= 0) sitAt(mine);
+  if (city.floors) floorIndex.value = floorOf(me.y);
   window.addEventListener('keydown', onKeyDown);
   window.addEventListener('keyup', onKeyUp);
   window.addEventListener('blur', clearKeys);
@@ -1059,8 +1219,20 @@ watch(
 
 onBeforeUnmount(() => {
   cancelAnimationFrame(rafId);
+  liftTimers.forEach((id) => window.clearTimeout(id));
   window.removeEventListener('keydown', onKeyDown);
   window.removeEventListener('keyup', onKeyUp);
   window.removeEventListener('blur', clearKeys);
 });
 </script>
+
+<style scoped>
+.lift-enter-active,
+.lift-leave-active {
+  transition: opacity 0.28s;
+}
+.lift-enter-from,
+.lift-leave-to {
+  opacity: 0;
+}
+</style>
