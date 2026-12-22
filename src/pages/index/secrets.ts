@@ -7,6 +7,26 @@ import { stampCount } from './passport';
 
 export const MAGIC_STAMPS = 15;
 
+// - 雲頂試煉塔：晚上在主地圖 101 正門前，對著門按住「往上」SKYTOWER_PUSH_S 秒，電梯就把你送上去；
+//   累計專注要滿 SKYTOWER_MIN 分鐘（護照各地分鐘加總，伺服器核對過的）。晚上 101 頂端偶爾打出一道光當提示。
+export const SKYTOWER_MIN = 30 * 60;
+export const SKYTOWER_PUSH_S = 1.2;
+export const SKYTOWER_DOOR_X = -13;
+export const SKYTOWER_DOOR_Y = 9;
+// 還差幾分鐘（0 = 開了）
+export function skytowerMinutesLeft(stamps: Record<string, Stamp>): number {
+  const total = Object.values(stamps).reduce((sum, s) => sum + (s?.min ?? 0), 0);
+  return Math.max(0, SKYTOWER_MIN - Math.floor(total));
+}
+// 101 頂端的光：每 SKYTOWER_BEAM_PERIOD 秒打一次，亮 SKYTOWER_BEAM_ON 秒（每個人看到一樣）
+export const SKYTOWER_BEAM_PERIOD = 45;
+export const SKYTOWER_BEAM_ON = 9;
+export function skytowerBeam(seconds: number): number {
+  const t = seconds % SKYTOWER_BEAM_PERIOD;
+  if (t > SKYTOWER_BEAM_ON) return 0;
+  return Math.sin((t / SKYTOWER_BEAM_ON) * Math.PI);
+}
+
 // 還差幾個章（0 = 開了）；隱藏地圖自己的章不算
 export function magicStampsLeft(stamps: Record<string, Stamp>): number {
   const own = ['magic', 'isekai', 'skytower'].filter((id) => stamps[id]).length;

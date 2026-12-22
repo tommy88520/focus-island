@@ -188,6 +188,7 @@ const translations = {
     seatScene: {
       truckHonk: '叭——！',
       truckLocked: '🚚 卡車在你面前急煞停住了……（今天的 3 個每日任務全做完，好像會發生什麼事）',
+      skytowerLocked: (h: number) => `🛗 電梯門動也不動……（累計專注再 ${h} 小時，好像就能上去）`,
       hintDesktop: 'WASD／方向鍵移動 · 空白鍵入座 · 點地板或座位走過去 · E 上下車、借還 YouBike、躺下 · 北邊台北車站搭車去各地 · L 躺在地板上 · H／1–4 打招呼（森林區靜音） · 往海裡走可以游泳 · M 開小地圖',
       hintTouch: '點地板走過去 · 點座位入座 · 點 YouBike 站借車 · 北邊台北車站搭車去各地 · 點躺椅或懶骨頭躺下 · 點自己躺在地板上 · 右下角打招呼 · 走樓梯或搭電梯換樓層、左右出口換分區 · 南邊的出口通往海灘，點海裡就游過去',
       stairUp: (floor: number) => `↑ ${floor}F`,
@@ -874,6 +875,7 @@ const translations = {
     seatScene: {
       truckHonk: 'HONK!',
       truckLocked: '🚚 The truck screeches to a stop right in front of you… (finish all 3 daily quests today and something might happen)',
+      skytowerLocked: (h: number) => `🛗 The elevator door won't budge… (focus ${h} more hour${h === 1 ? '' : 's'} in total and it might take you up)`,
       hintDesktop: 'WASD / arrows to move · Space to sit · click the floor or a seat to walk there · E to ride, rent/return a YouBike or lie down · Taipei Main Station up north goes everywhere · L to lie on the floor · H / 1–4 to say hi (not in the forest) · walk into the sea to swim · M for the minimap',
       hintTouch: 'Tap the floor to walk · tap a seat to sit · tap a YouBike station to rent a bike · Taipei Main Station up north goes everywhere · tap a lounger or beanbag to lie down · tap yourself to lie on the floor · say hi from the bottom-right · take the stairs or the elevator to change floor, the side exits to change zone · the south exit leads to the beach, tap the sea to swim',
       stairUp: (floor: number) => `↑ ${floor}F`,

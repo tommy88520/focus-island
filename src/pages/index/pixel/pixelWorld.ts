@@ -572,6 +572,17 @@ function paintTower101(ctx: CanvasRenderingContext2D, x: number, y: number, w: n
   px(ctx, 'rgba(0,0,0,0.2)', x - 4, base - 6, w + 8, 8);
   px(ctx, '#3e6f6a', x, base - 3 * TILE, w, 3 * TILE);
   px(ctx, '#5e928b', x + 2, base - 3 * TILE + 2, w - 4, 3 * TILE - 4);
+  // 正門：金框的電梯門（雲頂試煉塔的入口就在這裡，secrets.ts）
+  px(ctx, '#2a3b3a', cx - 10, base - 24, 20, 22);
+  px(ctx, '#c9a24a', cx - 10, base - 24, 20, 2);
+  px(ctx, '#c9a24a', cx - 10, base - 24, 2, 22);
+  px(ctx, '#c9a24a', cx + 8, base - 24, 2, 22);
+  px(ctx, night ? '#9fc8d8' : '#7fa9b4', cx - 8, base - 22, 7, 20);
+  px(ctx, night ? '#9fc8d8' : '#7fa9b4', cx + 1, base - 22, 7, 20);
+  px(ctx, 'rgba(255,255,255,0.35)', cx - 7, base - 21, 1, 18);
+  px(ctx, 'rgba(255,255,255,0.35)', cx + 2, base - 21, 1, 18);
+  px(ctx, '#1e2a2a', cx - 1, base - 22, 2, 20);
+  px(ctx, night ? '#ffd86a' : '#e8c45a', cx - 2, base - 29, 4, 3);
   for (let i = 0; i < 8; i += 1) {
     const segBottom = base - 3 * TILE - i * 22;
     const segW = w - 10 - i * 3;

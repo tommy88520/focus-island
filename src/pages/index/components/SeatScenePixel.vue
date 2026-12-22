@@ -303,7 +303,7 @@ import { lanternRackSpots, lunarSeason, RACK_H } from 'src/pages/index/pixel/lun
 const LUNAR_LAMPS = lunarSeason() !== null;
 import { Notify } from 'quasar';
 import { useDailyQuests } from 'src/composables/useDailyQuests';
-import { TRUCK_HALF_W, TRUCK_LANE_X, TRUCK_LEN, TRUCK_PERIOD, TRUCK_RUN } from 'src/pages/index/secrets';
+import { SKYTOWER_DOOR_X, SKYTOWER_DOOR_Y, SKYTOWER_PUSH_S, skytowerBeam, skytowerMinutesLeft, TRUCK_HALF_W, TRUCK_LANE_X, TRUCK_LEN, TRUCK_PERIOD, TRUCK_RUN } from 'src/pages/index/secrets';
 import { paintFloorSeat, paintRattanChair } from 'src/pages/index/pixel/xinyiArt';
 import { XY } from 'src/pages/index/pixel/xinyi';
 import { CITY_ORDER, isCityId, type CityId } from 'src/pages/index/pixel/city';
@@ -687,6 +687,7 @@ const player = {
   moving: false,
   walkClock: 0,
 };
+(window as unknown as { __player?: typeof player }).__player = player; // TEMP
 
 let ctx: CanvasRenderingContext2D | null = null;
 let sheet: HTMLImageElement | null = null;
@@ -2138,6 +2139,32 @@ function truckFront(): number | null {
   const y1 = map.libraryHeight + 3;
   return y0 + ((y1 - y0) * truckClock) / TRUCK_RUN;
 }
+// ── 隱藏地圖：晚上在 101 正門前按住「往上」→ 電梯送上雲頂試煉塔（secrets.ts）。還沒解鎖只跳提示 ──
+let towerPush = 0;
+let towerFired = false;
+let towerHintAt = -99;
+function updateSkytowerDoor(dt: number, seconds: number): void {
+  const up = keys.has('up') || stick.y < -0.5;
+  const atDoor = Math.abs(player.x - SKYTOWER_DOOR_X) < 0.9 && player.y > SKYTOWER_DOOR_Y - 0.5 && player.y < SKYTOWER_DOOR_Y + 1.2;
+  const onFoot = player.state === 'idle' || player.state === 'walking';
+  if (!(up && atDoor && onFoot && lightingNow() !== 'day')) {
+    towerPush = Math.max(0, towerPush - dt * 2);
+    return;
+  }
+  towerPush += dt;
+  if (towerPush < SKYTOWER_PUSH_S || towerFired) return;
+  const left = skytowerMinutesLeft(playerPrefs.value.stamps);
+  if (left === 0) {
+    towerFired = true;
+    goCity('skytower');
+    return;
+  }
+  towerPush = 0;
+  if (seconds - towerHintAt > 6) {
+    towerHintAt = seconds;
+    Notify.create({ message: t.value.seatScene.skytowerLocked(Math.ceil(left / 60)), color: 'deep-purple-7', position: 'top', timeout: 5000 });
+  }
+}
 function updateTruck(dt: number, seconds: number): void {
   truckBraking = false;
   const front = truckFront();
@@ -2301,7 +2328,19 @@ function drawNightLighting(c: CanvasRenderingContext2D, seconds: number, tint = 
       glow(prop.tx * TILE + 12, prop.ty * TILE + 10, 46, 'rgba(255, 214, 140, 0.32)');
     }
     if (prop.kind === 'mrt') glow((prop.tx + prop.w / 2) * TILE, prop.ty * TILE, 40, 'rgba(255, 255, 255, 0.25)');
-    if (prop.kind === 'tower101') glow((prop.tx + prop.w / 2) * TILE, prop.ty * TILE - 60, 90, 'rgba(140, 220, 255, 0.18)');
+    if (prop.kind === 'tower101') {
+      glow((prop.tx + prop.w / 2) * TILE, prop.ty * TILE - 60, 90, 'rgba(140, 220, 255, 0.18)');
+      // 雲頂試煉塔的提示：頂端偶爾往天上打一道光（secrets.ts）
+      const beam = skytowerBeam(seconds);
+      if (beam > 0) {
+        const bx = (prop.tx + prop.w / 2) * TILE;
+        const top = (prop.ty + 3) * TILE - 3 * TILE - 8 * 22 - 48;
+        for (let k = 0; k < 7; k += 1) glow(bx, top - k * 26, 18 - k, `rgba(255, 236, 170, ${(0.55 - k * 0.06) * beam})`);
+        glow(bx, top, 28, `rgba(255, 250, 220, ${0.7 * beam})`);
+      }
+      // 正在對著門推：門口亮起來
+      if (towerPush > 0) glow(SKYTOWER_DOOR_X * TILE, SKYTOWER_DOOR_Y * TILE - 10, 22, `rgba(255, 230, 160, ${0.6 * Math.min(1, towerPush / SKYTOWER_PUSH_S)})`);
+    }
   }
   const tvX = (map.tv.tx + map.tv.w / 2) * TILE;
   glow(tvX, TILE * 3, 60, `rgba(${TV_GLOW[map.theme]}, ${0.2 + Math.sin(seconds * 0.8) * 0.03})`);
@@ -2741,6 +2780,7 @@ function animate(time: number): void {
   lastFrameTime = seconds;
   updatePlayer(dt);
   updateTruck(dt, seconds);
+  updateSkytowerDoor(dt, seconds);
   returnIdleVehicles();
   updateRemotePlayers();
   syncPosition(seconds);
