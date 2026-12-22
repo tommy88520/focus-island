@@ -61,4 +61,5 @@ export const CITY_META: Record<CityId, CityMeta> = {
   shifen: { id: 'shifen', title: { 'zh-TW': '平溪 · 十分老街', 'en-US': 'Pingxi · Shifen Old Street' }, stop: { 'zh-TW': '十分（瑞芳轉平溪線）', 'en-US': 'Shifen (Pingxi Line via Ruifang)' }, emoji: '🪔', soundscape: 'market', line: 'tra' },
   yehliu: { id: 'yehliu', title: { 'zh-TW': '野柳 · 地質公園', 'en-US': 'Yehliu · Geopark' }, stop: { 'zh-TW': '野柳（基隆轉客運）', 'en-US': 'Yehliu (bus via Keelung)' }, emoji: '🪨', soundscape: 'beach', line: 'tra' },
   isekai: { id: 'isekai', title: { 'zh-TW': '異世界 · 起始之村', 'en-US': 'Another World · The Starting Village' }, stop: { 'zh-TW': '起始之村', 'en-US': 'Starting Village' }, emoji: '⚔️', soundscape: 'market', hidden: true },
+  skytower: { id: 'skytower', title: { 'zh-TW': '祕境 · 雲頂試煉塔', 'en-US': 'Secret · The Cloudtop Trial Tower' }, stop: { 'zh-TW': '雲頂試煉塔', 'en-US': 'Cloudtop Trial Tower' }, emoji: '🗼', soundscape: 'city', hidden: true },
 };

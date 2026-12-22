@@ -339,7 +339,10 @@ export type ShopItemId =
   | 'goldCroissant'
   | 'biluochunTea'
   | 'tubeRiceCake'
-  | 'taroPastry';
+  | 'taroPastry'
+  | 'championBento'
+  | 'energyOnigiri'
+  | 'cloudSoda';
 
 export interface ShopItem {
   id: ShopItemId;
