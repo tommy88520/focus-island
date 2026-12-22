@@ -47,9 +47,26 @@ export function namelessBoat(now: Date): { k: number; leaving: boolean } {
   return { k: Math.min(1, (leaving ? NAMELESS_STAY - s : s) / NAMELESS_SAIL), leaving };
 }
 
+// - 巨木之森：在阿里山繞著香林神木走完一圈，樹根會打開一個洞，ROOT_OPEN_S 秒內走進去；護照要先集滿 GIANTWOOD_STAMPS 個章（祕境的不算）。
+export const GIANTWOOD_STAMPS = 30;
+const ROOT_OPEN_S = 25;
+let rootOpenedAt = -Infinity;
+export function giantwoodStampsLeft(stamps: Record<string, Stamp>): number {
+  return Math.max(0, GIANTWOOD_STAMPS - (stampCount(stamps) - ownStamps(stamps)));
+}
+export function openRoot(): void {
+  rootOpenedAt = performance.now() / 1000;
+}
+// 樹根的洞開多大（0 = 關著、1 = 全開）
+export function rootHole(): number {
+  const t = performance.now() / 1000 - rootOpenedAt;
+  return t > ROOT_OPEN_S ? 0 : Math.min(1, t / 1.2, (ROOT_OPEN_S - t) / 1.2);
+}
+
 // 城市地圖裡的祕密出口：回 'open' 可以去、'quiet' 時候不對（什麼都不發生）、或還差多少（streakLeft 幾天、piersLeft 幾個碼頭）
 export type SecretLock = 'open' | 'quiet' | { streakLeft: number } | { piersLeft: number };
 export function secretLock(to: string, ctx: { streak: number; now: Date; stamps: Record<string, Stamp> }): SecretLock {
+  if (to === 'giantwood') return rootHole() > 0.5 ? 'open' : 'quiet';
   if (to === 'canalcity') {
     if (namelessBoat(ctx.now).k < 1) return 'quiet';
     const left = piersLeft(ctx.stamps);
@@ -74,8 +91,10 @@ export function skytowerBeam(seconds: number): number {
 
 // 還差幾個章（0 = 開了）；隱藏地圖自己的章不算
 export function magicStampsLeft(stamps: Record<string, Stamp>): number {
-  const own = ['magic', 'isekai', 'skytower', 'cloudisles', 'canalcity'].filter((id) => stamps[id]).length;
-  return Math.max(0, MAGIC_STAMPS - (stampCount(stamps) - own));
+  return Math.max(0, MAGIC_STAMPS - (stampCount(stamps) - ownStamps(stamps)));
+}
+function ownStamps(stamps: Record<string, Stamp>): number {
+  return ['magic', 'isekai', 'skytower', 'cloudisles', 'canalcity', 'giantwood'].filter((id) => stamps[id]).length;
 }
 
 // F1 月台的祕密磁磚（格）：在第 2、3 張海報中間的空牆

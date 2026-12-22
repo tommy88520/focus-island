@@ -152,7 +152,7 @@ import ProfileCard from 'src/pages/index/components/ProfileCard.vue';
 import { usePlayerPrefs } from 'src/composables/usePlayerPrefs';
 import { usePomodoroStore } from 'src/stores/pomodoro';
 import { eventNow } from 'src/pages/index/eventClock';
-import { SECRET_PUSH_S, secretLock } from 'src/pages/index/secrets';
+import { SECRET_PUSH_S, giantwoodStampsLeft, openRoot, rootHole, secretLock } from 'src/pages/index/secrets';
 import { Notify } from 'quasar';
 import { AVATAR_SIZE, getAvatarFrame, lookColors, readerColors, SEATED_ROWS } from 'src/pages/index/pixel/pixelArt';
 import { px, seeded, pillTextWidth, fillPillText, canvasDpr, drawLayer, layerCanvas } from 'src/pages/index/pixel/pixelUtil';
@@ -508,12 +508,50 @@ const pomodoro = usePomodoroStore();
 let secretPush = 0;
 let secretFired = false;
 let secretHintAt = -99;
+const SECRETS = city.secret ? [city.secret].flat() : [];
+// 要先繞一圈的（神木）：累計繞了多少角度，走太遠就重來
+const CIRCLE = SECRETS.find((s) => s.circle)?.circle;
+let circleTurn = 0;
+let circleAngle: number | null = null;
+function secretNotice(message: string): void {
+  const now = performance.now() / 1000;
+  if (now - secretHintAt < 6) return;
+  secretHintAt = now;
+  Notify.create({ message, color: 'deep-purple-7', position: 'top', timeout: 5000 });
+}
+function updateCircle(): void {
+  if (!CIRCLE) return;
+  const dx = me.x - CIRCLE.x;
+  const dy = me.y - CIRCLE.y;
+  if (seatedIndex !== null || Math.hypot(dx, dy) > CIRCLE.r) {
+    circleTurn = 0;
+    circleAngle = null;
+    return;
+  }
+  const a = Math.atan2(dy, dx);
+  if (circleAngle !== null) circleTurn += Math.atan2(Math.sin(a - circleAngle), Math.cos(a - circleAngle));
+  circleAngle = a;
+  if (Math.abs(circleTurn) < Math.PI * 2) return;
+  circleTurn = 0;
+  if (rootHole() > 0) return;
+  const left = giantwoodStampsLeft(prefs.value.stamps);
+  if (left === 0) {
+    openRoot();
+    secretHintAt = -99;
+    secretNotice(t.value.city.secretRootOpen);
+  } else secretNotice(t.value.city.secretRoot(left));
+}
 function updateSecret(dt: number): void {
-  const sec = city.secret;
-  if (!sec || seatedIndex !== null || props.disabled) return;
+  updateCircle();
+  const sec = SECRETS.find((s) => inRect(me.x, me.y, s.at));
+  if (seatedIndex !== null || props.disabled) return;
+  if (!sec) {
+    secretPush = 0;
+    return;
+  }
   const { x, y } = input();
   const pushing = sec.push === 'up' ? y < -0.5 : sec.push === 'down' ? y > 0.5 : sec.push === 'left' ? x < -0.5 : x > 0.5;
-  if (!pushing || !inRect(me.x, me.y, sec.at)) {
+  if (!pushing) {
     secretPush = Math.max(0, secretPush - dt * 2);
     return;
   }
@@ -527,11 +565,7 @@ function updateSecret(dt: number): void {
     return;
   }
   if (lock === 'quiet') return;
-  const now = performance.now() / 1000;
-  if (now - secretHintAt < 6) return;
-  secretHintAt = now;
-  const message = 'piersLeft' in lock ? t.value.city.secretPiers(lock.piersLeft) : t.value.city.secretStreak(lock.streakLeft);
-  Notify.create({ message, color: 'deep-purple-7', position: 'top', timeout: 5000 });
+  secretNotice('piersLeft' in lock ? t.value.city.secretPiers(lock.piersLeft) : t.value.city.secretStreak(lock.streakLeft));
 }
 
 // ── 試煉塔的關卡（規則在 tower.ts）──

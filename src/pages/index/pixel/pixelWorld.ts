@@ -348,7 +348,10 @@ export type ShopItemId =
   | 'skyHoneyBun'
   | 'canalSkewer'
   | 'harborSoda'
-  | 'bellTart';
+  | 'bellTart'
+  | 'honeyNutCookie'
+  | 'berryTea'
+  | 'mushroomSoup';
 
 export interface ShopItem {
   id: ShopItemId;

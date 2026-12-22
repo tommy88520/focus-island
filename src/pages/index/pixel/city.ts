@@ -7,7 +7,7 @@ import type { SoundscapeKind } from 'src/pages/index/composables/synthAmbience';
 
 // 城市的順序 = 座位編號的順序（每個城市 CITY_SEAT_COUNT 位，接在主地圖四四南村 188 號後面）：只能加在最後面，不能調換
 // 也是獨立地圖的 scene id（跟後端 allowedScenes 對好）
-export const CITY_ORDER = ['tainan', 'taichung', 'kaohsiung', 'tamsui', 'sunmoon', 'hualien', 'keelung', 'hsinchu', 'chiayi', 'yilan', 'taitung', 'kenting', 'penghu', 'alishan', 'airport', 'kyoto', 'osaka', 'kobe', 'tokyo', 'nara', 'sapporo', 'hiroshima', 'fukuoka', 'okinawa', 'seoul', 'bangkok', 'sanfrancisco', 'lasvegas', 'losangeles', 'newyork', 'kualalumpur', 'shanghai', 'kanazawa', 'yokohama', 'hakodate', 'jiufen', 'xiaoliuqiu', 'greenisland', 'lukang', 'qingjing', 'aquarium', 'keelungport', 'keelungprison', 'miaoli', 'kinmen', 'matsu', 'lanyu', 'magic', 'isekai', 'shifen', 'yehliu', 'taroko', 'sanxia', 'gaomei', 'skytower', 'cloudisles', 'canalcity'] as const;
+export const CITY_ORDER = ['tainan', 'taichung', 'kaohsiung', 'tamsui', 'sunmoon', 'hualien', 'keelung', 'hsinchu', 'chiayi', 'yilan', 'taitung', 'kenting', 'penghu', 'alishan', 'airport', 'kyoto', 'osaka', 'kobe', 'tokyo', 'nara', 'sapporo', 'hiroshima', 'fukuoka', 'okinawa', 'seoul', 'bangkok', 'sanfrancisco', 'lasvegas', 'losangeles', 'newyork', 'kualalumpur', 'shanghai', 'kanazawa', 'yokohama', 'hakodate', 'jiufen', 'xiaoliuqiu', 'greenisland', 'lukang', 'qingjing', 'aquarium', 'keelungport', 'keelungprison', 'miaoli', 'kinmen', 'matsu', 'lanyu', 'magic', 'isekai', 'shifen', 'yehliu', 'taroko', 'sanxia', 'gaomei', 'skytower', 'cloudisles', 'canalcity', 'giantwood'] as const;
 export type CityId = (typeof CITY_ORDER)[number];
 export const CITY_SEAT_COUNT = 12;
 
@@ -138,6 +138,14 @@ export const COUNTRY_NAMES: Record<Country, Text2 & { flag: string }> = {
   cn: { flag: '🇨🇳', 'zh-TW': '中國', 'en-US': 'China' },
 };
 
+// circle：要先繞著 (x, y) 走完一圈（離中心 r 格以內），出口才會打開（阿里山神木）
+export interface CitySecret {
+  at: Rect;
+  push: 'up' | 'down' | 'left' | 'right';
+  to: CityId;
+  circle?: { x: number; y: number; r: number };
+}
+
 export interface CityDef {
   id: CityId;
   W: number;
@@ -174,7 +182,7 @@ export interface CityDef {
   shops: CityShop[];
   fortune?: CityFortune;
   // 通往隱藏地圖的祕密出口：站在 at 裡、往 push 方向推 SECRET_PUSH_S 秒；能不能去、提示在 secrets.ts 的 secretLock
-  secret?: { at: Rect; push: 'up' | 'down' | 'left' | 'right'; to: CityId };
+  secret?: CitySecret | CitySecret[];
   // 樓層（試煉塔）；gates 是過了某一關才走得過去的地方；desk 是領挑戰者證的櫃台
   floors?: CityFloor[];
   gates?: { at: Rect; until: TowerTrial }[];

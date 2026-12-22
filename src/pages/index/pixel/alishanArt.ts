@@ -4,6 +4,7 @@
 import type { CityDef, CityProp, DrawCtx, Rect } from './city';
 import { AL, ALISHAN_SEATS, ALISHAN_SHOPS, MARKET_CARTS, PLAZA_TABLES, POND_BENCHES, POND_BENCH_Y, TABLE_Y, WALK_BENCHES, WALK_BENCH_Y } from './alishan';
 import { px, seeded } from './pixelUtil';
+import { rootHole } from 'src/pages/index/secrets';
 import { T, SERIF_TC, text, glow, cached, blit, tiles, drawLamp, drawBench, drawFoodCart, drawStringLights, drawMarketTable, drawStool, drawStoneBench } from './cityArt';
 
 // 紅檜（尖尖的深綠色，一層層的枝）
@@ -306,6 +307,7 @@ function drawPavilion(c: CanvasRenderingContext2D): void {
 }
 
 // ── 香林神木：超粗的紅檜樹幹（裂開的樹皮）、上面稀稀的樹冠，前面一圈木圍欄 ──
+const rootLight = { x: AL.sacredTree.x * T, y: AL.sacredTree.y * T - 6, r: 46, color: 'rgba(200, 255, 140, 0)' };
 function drawSacredTree(c: CanvasRenderingContext2D, d: DrawCtx): void {
   const cx = Math.round(AL.sacredTree.x * T);
   const by = Math.round(AL.sacredTree.y * T);
@@ -338,10 +340,37 @@ function drawSacredTree(c: CanvasRenderingContext2D, d: DrawCtx): void {
     c.fill();
     px(c, '#3f6e4c', cx + dx - rw / 2, by + dy - 5, rw, 3);
   }
-  // 木圍欄
-  for (let x = cx - 40; x <= cx + 40; x += 10) px(c, '#8a5a32', x, by + 2, 3, 12);
-  px(c, '#a8703f', cx - 40, by + 4, 83, 2);
-  px(c, '#a8703f', cx - 40, by + 9, 83, 2);
+  // 樹根的洞（繞神木走完一圈才會打開 → 巨木之森，條件在 secrets.ts）
+  const open = rootHole();
+  if (open > 0) {
+    const oval = (w: number, h: number, col: string) => {
+      c.fillStyle = col;
+      c.beginPath();
+      c.ellipse(cx, by + 1, w * open, h * open, 0, Math.PI, 0);
+      c.fill();
+    };
+    oval(14, 27, '#4a2c1c');
+    oval(11, 23, '#2f6a50');
+    oval(8, 17, '#8fd87a');
+    oval(5, 11, '#f0ffc8');
+    for (let k = 0; k < 7; k += 1) {
+      const u = (d.seconds * 0.45 + k / 7) % 1;
+      px(c, `rgba(226,255,160,${((1 - u) * open).toFixed(2)})`, Math.round(cx + Math.sin(k * 2.4 + d.seconds) * (6 + u * 10)), Math.round(by - 4 - u * 30), 2, 2);
+    }
+  }
+  rootLight.color = `rgba(200, 255, 140, ${(0.75 * open).toFixed(2)})`;
+  // 樹根旁一小叢發光的蘑菇
+  for (const [dx, h] of [[-29, 5], [-25, 8], [26, 6]] as const) {
+    px(c, '#eaf6e0', cx + dx, by - h, 2, h);
+    px(c, '#7fd8d4', cx + dx - 2, by - h - 2, 6, 3);
+    px(c, '#c8f6ee', cx + dx - 1, by - h - 3, 3, 1);
+  }
+  // 木圍欄（中間留一個缺口）
+  for (let x = cx - 40; x <= cx + 40; x += 10) if (Math.abs(x - cx) > 5) px(c, '#8a5a32', x, by + 2, 3, 12);
+  for (const x of [cx - 40, cx + 10]) {
+    px(c, '#a8703f', x, by + 4, 33, 2);
+    px(c, '#a8703f', x, by + 9, 33, 2);
+  }
   // 牌子
   px(c, '#5a3820', cx + 44, by - 2, 2, 16);
   px(c, '#f4efe2', cx + 34, by - 12, 22, 12);
@@ -416,6 +445,8 @@ const solid: Rect[] = [
 ];
 
 const lights: CityDef['lights'] = [
+  rootLight,
+  { x: AL.sacredTree.x * T - 26, y: AL.sacredTree.y * T - 7, r: 16, color: 'rgba(120, 240, 236, 0.55)' },
   ...LAMPS.map(([x, y]) => ({ x: x * T + 4, y: y * T - 26, r: 34 })),
   ...MARKET_CARTS.map((s) => ({ x: s.x * T, y: AL.cartY * T - 14, r: 40, color: 'rgba(255, 215, 140, 0.55)' })),
   { x: ((AL.station.x0 + AL.station.x1) / 2) * T, y: AL.station.line * T - 24, r: 80, color: 'rgba(255, 220, 150, 0.45)' },
@@ -433,7 +464,11 @@ export const ALISHAN: CityDef = {
   emoji: '🌲',
   line: 'tra',
   // 祕密出口：清晨在月台東端往北邊的雲海踏出去 → 浮雲群島（條件在 secrets.ts）
-  secret: { at: r(50, 10.5, 55.6, 12.4), push: 'up', to: 'cloudisles' },
+  // 另一個：繞香林神木走完一圈，樹根打開一個洞 → 巨木之森
+  secret: [
+    { at: r(50, 10.5, 55.6, 12.4), push: 'up', to: 'cloudisles' },
+    { at: r(AL.sacredTree.x - 1, AL.sacredTree.y + 0.8, AL.sacredTree.x + 1, AL.sacredTree.y + 2), push: 'up', to: 'giantwood', circle: { x: AL.sacredTree.x, y: AL.sacredTree.y + 0.2, r: 6.5 } },
+  ],
   station: {
     x: stationX,
     y: AL.station.line + 0.7,

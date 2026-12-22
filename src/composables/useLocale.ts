@@ -409,6 +409,8 @@ const translations = {
     city: {
       secretStreak: (n: number) => `☁️ 腳下的雲軟軟的，好像還踩不上去……（再連續專注 ${n} 天試試看）`,
       secretPiers: (n: number) => `🛶 船夫看了看你的護照，搖搖頭……（有碼頭的地方還有 ${n} 個沒去過）`,
+      secretRoot: (n: number) => `🌳 神木的樹根輕輕動了一下，又睡著了……（護照再集 ${n} 個章）`,
+      secretRootOpen: '🌳 樹根慢慢張開，露出一個發光的洞……走進去看看！',
       stationPrompt: (name: string) => `${name} · 要去哪裡？`,
       backToTaipei: '回台北',
       loadFailed: '⚠️ 地圖載入失敗，點這裡重試',
@@ -1098,6 +1100,8 @@ const translations = {
     city: {
       secretStreak: (n: number) => `☁️ The clouds feel soft underfoot, but won't hold you yet… (keep a focus streak for ${n} more day${n === 1 ? '' : 's'})`,
       secretPiers: (n: number) => `🛶 The boatman glances at your passport and shakes his head… (${n} harbor${n === 1 ? '' : 's'} left to visit)`,
+      secretRoot: (n: number) => `🌳 The old roots stir, then doze off again… (${n} more passport stamp${n === 1 ? '' : 's'})`,
+      secretRootOpen: '🌳 The roots slowly part, revealing a glowing hollow… step inside!',
       stationPrompt: (name: string) => `${name} · Where to?`,
       backToTaipei: 'Back to Taipei',
       loadFailed: '⚠️ Couldn’t load the map — tap to retry',
