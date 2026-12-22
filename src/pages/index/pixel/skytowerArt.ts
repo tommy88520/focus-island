@@ -988,6 +988,8 @@ function drawScope(c: CanvasRenderingContext2D): void {
 const PINES: [number, number, number][] = [
   [12.6, 13.9, 1],
   [43.4, 13.9, -1],
+  [10.2, 10.9, -1],
+  [45.8, 10.9, 1],
 ];
 function drawPine(c: CanvasRenderingContext2D, x: number, y: number, flip: number, d: DrawCtx): void {
   const cx = Math.round(x * T);
@@ -1056,6 +1058,8 @@ function drawPlanter(c: CanvasRenderingContext2D, x: number, y: number, k: numbe
 const ROOF_LANTERNS: [number, number][] = [
   [25.3, 14.7],
   [30.7, 14.7],
+  [14.6, 11.2],
+  [41.4, 11.2],
 ];
 function drawStoneLantern(c: CanvasRenderingContext2D, x: number, y: number, d: DrawCtx): void {
   const cx = Math.round(x * T);
@@ -1526,6 +1530,8 @@ const POTS: [number, number][] = [
   [9.7, 18.7],
   [46.3, 18.7],
   [46.4, 29.0],
+  [9.7, 23.2],
+  [41.6, 28.9],
   [10.0, 34.9],
   [18.4, 35.0],
   [24.0, 34.9],
@@ -1919,6 +1925,8 @@ const LAMPS: [number, number][] = [
   [24.8, 42.7],
   [31.2, 42.7],
   [9.8, 29.0],
+  [46.6, 24.4],
+  [16.6, 20.4],
 ];
 function drawLamp(c: CanvasRenderingContext2D, x: number, y: number, d: DrawCtx): void {
   const cx = Math.round(x * T);
@@ -2115,8 +2123,8 @@ function drawElevator(c: CanvasRenderingContext2D, d: DrawCtx): void {
 }
 
 // 一樓電梯口的銅門框＋往東伸出來的小招牌（上面的箭頭亮在電梯要去的方向）
-const GATE = { x: 8.5, y0: ST.stops.lobby - 1.9, y1: ST.stops.lobby, sign: { x: 10.4, y: 38.0 } };
-function drawGate(c: CanvasRenderingContext2D, d: DrawCtx): void {
+const GATE = { x: 8.5, y0: ST.stops.lobby - 1.9, y1: ST.stops.lobby };
+function drawGate(c: CanvasRenderingContext2D): void {
   const x = Math.round(GATE.x * T);
   // 門口兩邊的銅柱（金色柱頭）
   for (const y of [Math.round(GATE.y0 * T), Math.round(GATE.y1 * T)]) {
@@ -2125,30 +2133,6 @@ function drawGate(c: CanvasRenderingContext2D, d: DrawCtx): void {
     px(c, BRONZE.hi, x, y - 22, 1, 22);
     disc(c, GOLD.hi, x + 1.5, y - 23, 2);
   }
-  // 立牌：登塔電梯＋上下箭頭（亮在電梯要去的方向）
-  const sx = Math.round(GATE.sign.x * T);
-  const sy = Math.round(GATE.sign.y * T);
-  ell(c, sx + 1, sy, 5, 1.8, 'rgba(60,35,45,0.3)');
-  px(c, BRONZE.dark, sx - 3, sy - 2, 7, 2);
-  px(c, BRONZE.base, sx, sy - 20, 2, 18);
-  px(c, BRONZE.hi, sx, sy - 20, 1, 18);
-  const bx = sx - 17;
-  const by = sy - 32;
-  px(c, 'rgba(40,25,30,0.3)', bx + 1, by + 1, 36, 13);
-  px(c, INDIGO.dark, bx, by, 36, 13);
-  px(c, GOLD.base, bx, by, 36, 1);
-  px(c, GOLD.base, bx, by + 12, 36, 1);
-  px(c, GOLD.dark, bx, by + 1, 1, 11);
-  px(c, GOLD.dark, bx + 35, by + 1, 1, 11);
-  text(c, '登塔電梯', bx + 15, by + 6.8, GOLD.hi, `900 6px ${SERIF_TC}`);
-  const { dir } = carState(d.seconds);
-  const blink = Math.sin(d.seconds * 6) > 0;
-  const upCol = dir === -1 && blink ? '#ffd36a' : '#5a5f8a';
-  const dnCol = dir === 1 && blink ? '#ffd36a' : '#5a5f8a';
-  px(c, upCol, bx + 31, by + 3, 1, 1);
-  px(c, upCol, bx + 30, by + 4, 3, 1);
-  px(c, dnCol, bx + 30, by + 8, 3, 1);
-  px(c, dnCol, bx + 31, by + 9, 1, 1);
 }
 
 // ═══════════════ 座位 ═══════════════
@@ -2196,7 +2180,7 @@ const props: CityProp[] = [
   { y: 40.95, draw: (c) => drawStanchions(c) },
   ...(Object.keys(ST.stalls) as StallKey[]).map((k): CityProp => ({ y: ST.stallLine, draw: (c, d) => drawStall(c, k, d) })),
   ...LAMPS.map(([x, y]): CityProp => ({ y, draw: (c, d) => drawLamp(c, x, y, d) })),
-  { y: GATE.sign.y, draw: (c, d) => drawGate(c, d) },
+  { y: GATE.y1, draw: (c) => drawGate(c) },
   { y: SH.base, draw: (c, d) => drawElevator(c, d) },
   { y: ST.lobby.y1 + 0.15, draw: (c) => drawSouthBalustrade(c) },
   { y: ST.H + 1, draw: (c, d) => drawSideClouds(c, d, true) },
@@ -2222,7 +2206,6 @@ const solid: Rect[] = [
   r(ST.queue.x0 - 0.15, ST.queue.y0, ST.queue.x1 + 0.15, ST.queue.y1 + 0.05),
   ...(Object.values(ST.stalls) as number[]).map((x) => r(x - 1.8, ST.stallLine - 1.5, x + 1.8, ST.stallLine + 0.05)),
   ...LAMPS.map(([x, y]) => r(x - 0.3, y - 0.25, x + 0.3, y + 0.05)),
-  r(GATE.sign.x - 0.25, GATE.sign.y - 0.25, GATE.sign.x + 0.3, GATE.sign.y + 0.05),
 ];
 // 塔外是雲；兩層之間的塔壁只能走樓梯和拱門；擂台本身不能上去
 const blocked = (x: number, y: number): boolean => {
@@ -2236,7 +2219,21 @@ const blocked = (x: number, y: number): boolean => {
 };
 
 const warm = 'rgba(255, 200, 130, 0.45)';
+// 晚上的星星：天空畫的星星會被夜色壓暗，挑幾顆亮的用燈光層再點一次（燈光層畫在夜色上面）
+const STAR_LIGHTS: CityDef['lights'] = (() => {
+  const rand = seeded(4242);
+  const out: CityDef['lights'] = [];
+  for (let i = 0; i < 34; i += 1) {
+    const x = rand() * W;
+    const y = Math.pow(rand(), 1.4) * (HZ - 24);
+    if (Math.hypot(x - MOON.x, y - MOON.y) < 40) continue;
+    const big = rand() < 0.25;
+    out.push({ x, y, r: big ? 5 : 3, color: big ? 'rgba(255, 250, 230, 0.95)' : 'rgba(235, 240, 255, 0.8)' });
+  }
+  return out;
+})();
 const lights: CityDef['lights'] = [
+  ...STAR_LIGHTS,
   { x: MOON.x, y: MOON.y, r: 46, color: 'rgba(255, 240, 210, 0.3)' },
   ...BRAZIERS.map(([x, y]) => ({ x: x * T, y: y * T - 28, r: 48, color: 'rgba(255, 170, 90, 0.6)' })),
   ...BRAZIERS.map(([x, y]) => ({ x: x * T, y: y * T - 70, r: 26, color: 'rgba(255, 200, 130, 0.35)' })),
