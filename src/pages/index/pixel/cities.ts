@@ -63,6 +63,7 @@ const LOADERS: Record<CityId, () => Promise<CityDef>> = {
   gaomei: () => import('./gaomeiArt').then((m) => m.GAOMEI),
   skytower: () => import('./skytowerArt').then((m) => m.SKYTOWER),
   cloudisles: () => import('./cloudislesArt').then((m) => m.CLOUDISLES),
+  canalcity: () => import('./canalcityArt').then((m) => m.CANALCITY),
 };
 
 const loaded = new Map<CityId, CityDef>();

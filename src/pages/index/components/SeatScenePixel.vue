@@ -687,6 +687,7 @@ const player = {
   moving: false,
   walkClock: 0,
 };
+(window as unknown as { __player?: typeof player }).__player = player; // TEMP
 
 let ctx: CanvasRenderingContext2D | null = null;
 let sheet: HTMLImageElement | null = null;

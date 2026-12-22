@@ -345,7 +345,10 @@ export type ShopItemId =
   | 'cloudSoda'
   | 'cloudCandy'
   | 'starFizz'
-  | 'skyHoneyBun';
+  | 'skyHoneyBun'
+  | 'canalSkewer'
+  | 'harborSoda'
+  | 'bellTart';
 
 export interface ShopItem {
   id: ShopItemId;

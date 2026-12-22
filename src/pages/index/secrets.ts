@@ -50,7 +50,7 @@ export function skytowerBeam(seconds: number): number {
 
 // 還差幾個章（0 = 開了）；隱藏地圖自己的章不算
 export function magicStampsLeft(stamps: Record<string, Stamp>): number {
-  const own = ['magic', 'isekai', 'skytower', 'cloudisles'].filter((id) => stamps[id]).length;
+  const own = ['magic', 'isekai', 'skytower', 'cloudisles', 'canalcity'].filter((id) => stamps[id]).length;
   return Math.max(0, MAGIC_STAMPS - (stampCount(stamps) - own));
 }
 

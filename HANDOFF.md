@@ -3,11 +3,11 @@
 > 固定 7 段、整份改寫、**≤4KB**。**只在 master 上改這份**（兩台電腦靠它互通，方法見 `.claude/skills/handoff`）。細節 grep `docs/HANDOFF_ARCHIVE.md`。
 
 ## 1. 版本
-- 正式站：前端 v1.41.0（`3fa170f`：試煉塔 5 層、浮雲群島）、後端 `ea049d6`（860）。master 沒有 TEMP 開關，可部署。
+- 正式站：前端 v1.41.0（`3fa170f`：試煉塔 5 層、浮雲群島）、後端 `ea049d6`（860）。master 正在畫圖、有 TEMP 開關，不能部署。
 - 上線每次都要他點頭；**後端先部署、前端後**。傳送門：`users.perks.teleport`，已給他的帳號（好友碼 SJPH4R＝id 1）。
 
-## 2. 進行中（他說**畫圖先暫停**，下個 session 再做）
-- 沒有做一半的。隱藏地圖（`docs/PLAN_HIDDEN_WORLDS.md`）1、2 已上線；下一張是 3 運河水都 `canalcity`（座位 861–872），全做完再試做立體實景。
+## 2. 進行中
+- **筆電 session 正在畫隱藏地圖 3 運河水都 `canalcity`**（座位 861–872，12-22 認領；`pixel/canalcity*.ts`＋基隆港晚上小船的入口）。master 有 TEMP 開關，**不能部署**。1、2 已上線；規劃在 `docs/PLAN_HIDDEN_WORLDS.md`，全做完再試做立體實景。
 - 畫新地圖要的 TEMP 開關（`__me/__cityScale/__cityNight`、`__player`）和 `cityStub.ts` 從 `01bf08f` 拿回來。
 
 ## 3. 等使用者決定
