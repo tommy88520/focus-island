@@ -300,7 +300,6 @@ const shop = computed(() => (shopAt.value !== null ? city.shops[shopAt.value] ??
 
 // ── 自己 ──
 const me = { x: city.station.arrive.x, y: city.station.arrive.y, facing: 'down' as 'up' | 'down' | 'left' | 'right', moving: false, walkClock: 0 };
-(window as unknown as { __me?: typeof me }).__me = me; // TEMP
 let stationLock = true;
 let seatedIndex: number | null = null;
 let walkTarget: number | null = null;
@@ -810,7 +809,7 @@ function render(seconds: number): void {
     canvas.width = Math.round(cssW * dpr);
     canvas.height = Math.round(cssH * dpr);
   }
-  const scale = (window as unknown as { __cityScale?: number }).__cityScale ?? (cssW >= 900 ? 3 : 2); // TEMP
+  const scale = cssW >= 900 ? 3 : 2;
   const follow = (size: number, world: number, at: number) => (world <= size ? (size - world) / 2 : Math.min(0, Math.max(size - world, size / 2 - at)));
   const floor = floorNow.value;
   const R = floor?.rect ?? WHOLE;
@@ -841,8 +840,7 @@ function render(seconds: number): void {
     c.rect(R.x0 * T, R.y0 * T, (R.x1 - R.x0) * T, (R.y1 - R.y0) * T);
     c.clip();
   }
-  const forcedNight = (window as unknown as { __cityNight?: boolean }).__cityNight; // TEMP
-  const d: DrawCtx = { seconds, night: forcedNight ?? isNight(), ...(floor ? { passed: prefs.value.tower.passed, trial: Math.min(1, prefs.value.tower.golemMin / TOWER_GOLEM_MIN) } : {}) };
+  const d: DrawCtx = { seconds, night: isNight(), ...(floor ? { passed: prefs.value.tower.passed, trial: Math.min(1, prefs.value.tower.golemMin / TOWER_GOLEM_MIN) } : {}) };
 
   const items: { y: number; draw: () => void }[] = [];
   for (const p of city.props) if (drawn(p.y)) items.push({ y: p.sortY ? p.sortY(d) : p.y, draw: () => p.draw(c, d) });
