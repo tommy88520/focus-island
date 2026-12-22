@@ -407,6 +407,7 @@ const translations = {
       none: '找不到這個地方',
     },
     city: {
+      secretStreak: (n: number) => `☁️ 腳下的雲軟軟的，好像還踩不上去……（再連續專注 ${n} 天試試看）`,
       stationPrompt: (name: string) => `${name} · 要去哪裡？`,
       backToTaipei: '回台北',
       loadFailed: '⚠️ 地圖載入失敗，點這裡重試',
@@ -1094,6 +1095,7 @@ const translations = {
       none: 'No matching place',
     },
     city: {
+      secretStreak: (n: number) => `☁️ The clouds feel soft underfoot, but won't hold you yet… (keep a focus streak for ${n} more day${n === 1 ? '' : 's'})`,
       stationPrompt: (name: string) => `${name} · Where to?`,
       backToTaipei: 'Back to Taipei',
       loadFailed: '⚠️ Couldn’t load the map — tap to retry',

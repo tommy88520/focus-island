@@ -146,6 +146,8 @@ export interface CityDef {
   drawSeatFront?: (c: CanvasRenderingContext2D, i: number, d: DrawCtx) => void;
   shops: CityShop[];
   fortune?: CityFortune;
+  // 通往隱藏地圖的祕密出口：站在 at 裡、往 push 方向推 SECRET_PUSH_S 秒；能不能去、提示在 secrets.ts 的 secretLock
+  secret?: { at: Rect; push: 'up' | 'down' | 'left' | 'right'; to: CityId };
   infos: CityInfo[];
   labels: CityLabel[];
   walkers: CityWalkLane[];

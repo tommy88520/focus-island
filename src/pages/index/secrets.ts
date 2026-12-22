@@ -18,6 +18,27 @@ export function skytowerMinutesLeft(stamps: Record<string, Stamp>): number {
   const total = Object.values(stamps).reduce((sum, s) => sum + (s?.min ?? 0), 0);
   return Math.max(0, SKYTOWER_MIN - Math.floor(total));
 }
+// - 浮雲群島：清晨（台灣時間 5:00–7:30，阿里山看得到日出的時候）走到阿里山月台東端，往北邊的雲海踏出去；
+//   要連續 CLOUDISLES_STREAK 天有專注。不是清晨就什麼都不會發生（不給提示，保持神祕）。
+export const CLOUDISLES_STREAK = 7;
+export const SECRET_PUSH_S = 1.2;
+export function taiwanHourAt(now: Date): number {
+  const parts = new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: 'numeric', hour12: false, timeZone: 'Asia/Taipei' }).formatToParts(now);
+  const h = Number(parts.find((p) => p.type === 'hour')?.value ?? 12) % 24;
+  const m = Number(parts.find((p) => p.type === 'minute')?.value ?? 0);
+  return h + m / 60;
+}
+// 城市地圖裡的祕密出口：回 'open' 可以去、'quiet' 時候不對（什麼都不發生）、或 { streakLeft } 還差幾天
+export type SecretLock = 'open' | 'quiet' | { streakLeft: number };
+export function secretLock(to: string, ctx: { streak: number; now: Date }): SecretLock {
+  if (to === 'cloudisles') {
+    const h = taiwanHourAt(ctx.now);
+    if (h < 5 || h >= 7.5) return 'quiet';
+    return ctx.streak >= CLOUDISLES_STREAK ? 'open' : { streakLeft: CLOUDISLES_STREAK - ctx.streak };
+  }
+  return 'quiet';
+}
+
 // 101 頂端的光：每 SKYTOWER_BEAM_PERIOD 秒打一次，亮 SKYTOWER_BEAM_ON 秒（每個人看到一樣）
 export const SKYTOWER_BEAM_PERIOD = 45;
 export const SKYTOWER_BEAM_ON = 9;

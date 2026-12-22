@@ -432,6 +432,8 @@ export const ALISHAN: CityDef = {
   stop: { 'zh-TW': '阿里山（嘉義轉小火車）', 'en-US': 'Alishan (via Chiayi)' },
   emoji: '🌲',
   line: 'tra',
+  // 祕密出口：清晨在月台東端往北邊的雲海踏出去 → 浮雲群島（條件在 secrets.ts）
+  secret: { at: r(50, 10.5, 55.6, 12.4), push: 'up', to: 'cloudisles' },
   station: {
     x: stationX,
     y: AL.station.line + 0.7,

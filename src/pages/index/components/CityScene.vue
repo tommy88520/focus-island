@@ -130,6 +130,10 @@ import SceneHint from 'src/pages/index/components/SceneHint.vue';
 import LeaveFocusDialog from 'src/pages/index/components/LeaveFocusDialog.vue';
 import ProfileCard from 'src/pages/index/components/ProfileCard.vue';
 import { usePlayerPrefs } from 'src/composables/usePlayerPrefs';
+import { usePomodoroStore } from 'src/stores/pomodoro';
+import { eventNow } from 'src/pages/index/eventClock';
+import { SECRET_PUSH_S, secretLock } from 'src/pages/index/secrets';
+import { Notify } from 'quasar';
 import { AVATAR_SIZE, getAvatarFrame, lookColors, readerColors, SEATED_ROWS } from 'src/pages/index/pixel/pixelArt';
 import { px, seeded, pillTextWidth, fillPillText, canvasDpr, drawLayer, layerCanvas } from 'src/pages/index/pixel/pixelUtil';
 import { rememberScene, takeArrival } from 'src/pages/index/shareLocation';
@@ -451,6 +455,36 @@ function updateWalk(dt: number): void {
   const next = !stationOpen.value && !gateOpen.value && !pierOpen.value && !fortuneOpen.value && here >= 0 && here !== shopLock ? here : null;
   if (next !== null && next !== shopAt.value) say(`shop:${next}`, city.shops[next]?.call[locale.value] ?? '');
   shopAt.value = next;
+}
+
+// ── 祕密出口（CityDef.secret）：站在那塊區域往指定方向推 SECRET_PUSH_S 秒；能不能去看 secrets.ts ──
+const pomodoro = usePomodoroStore();
+let secretPush = 0;
+let secretFired = false;
+let secretHintAt = -99;
+function updateSecret(dt: number): void {
+  const sec = city.secret;
+  if (!sec || seatedIndex !== null || props.disabled) return;
+  const { x, y } = input();
+  const pushing = sec.push === 'up' ? y < -0.5 : sec.push === 'down' ? y > 0.5 : sec.push === 'left' ? x < -0.5 : x > 0.5;
+  if (!pushing || !inRect(me.x, me.y, sec.at)) {
+    secretPush = Math.max(0, secretPush - dt * 2);
+    return;
+  }
+  secretPush += dt;
+  if (secretPush < SECRET_PUSH_S || secretFired) return;
+  secretPush = 0;
+  const lock = secretLock(sec.to, { streak: pomodoro.currentStreak, now: eventNow() });
+  if (lock === 'open') {
+    secretFired = true;
+    emit('go', sec.to);
+    return;
+  }
+  if (lock === 'quiet') return;
+  const now = performance.now() / 1000;
+  if (now - secretHintAt < 6) return;
+  secretHintAt = now;
+  Notify.create({ message: t.value.city.secretStreak(lock.streakLeft), color: 'deep-purple-7', position: 'top', timeout: 5000 });
 }
 
 // ── 路人（用時間算的裝飾）：沿著線段來回走 ──
@@ -824,6 +858,7 @@ function frame(time: number): void {
   const dt = last ? Math.min(0.05, seconds - last) : 0;
   last = seconds;
   updateWalk(dt);
+  updateSecret(dt);
   shownRemotes = viewRemotes(props.remotePlayers, city.id, dt);
   const r2 = (v: number) => Math.round(v * 100) / 100;
   const item = heldItemNow();
