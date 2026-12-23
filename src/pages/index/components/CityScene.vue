@@ -564,7 +564,7 @@ function updateSecret(dt: number): void {
     return;
   }
   if (lock === 'quiet') return;
-  secretNotice('piersLeft' in lock ? t.value.city.secretPiers(lock.piersLeft) : t.value.city.secretStreak(lock.streakLeft));
+  secretNotice('hoursLeft' in lock ? t.value.city.secretFlight(lock.hoursLeft) : 'piersLeft' in lock ? t.value.city.secretPiers(lock.piersLeft) : t.value.city.secretStreak(lock.streakLeft));
 }
 
 // ── 試煉塔的關卡（規則在 tower.ts）──

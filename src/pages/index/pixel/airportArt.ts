@@ -7,6 +7,8 @@ import { px, seeded } from './pixelUtil';
 import { getAvatarFrame, lookColors } from './pixelArt';
 import { T, FONT_TC, text, glow, cached, blit, road, tiles, zebra, drawLamp, drawBench, drawStreetTree } from './cityArt';
 import { drawRoadVehicle } from './miaokouArt';
+import { eventNow } from 'src/pages/index/eventClock';
+import { ghostFlight } from 'src/pages/index/secrets';
 
 // ── 地面（畫一次）──
 export function paintAirportGround(c: CanvasRenderingContext2D): void {
@@ -363,7 +365,73 @@ function drawFids(c: CanvasRenderingContext2D, d: DrawCtx): void {
     if (f.open) text(c, on ? '登機中' : 'BOARDING', x0 + w - 8, y, on ? '#4ade80' : '#86efac', `900 5px ${FONT_TC}`, 'right');
     else text(c, on ? '規劃中' : 'PLANNED', x0 + w - 8, y, on ? '#ffb020' : '#ffd54f', `900 5px ${FONT_TC}`, 'right');
   });
+  // 偶爾多出一班不存在的航班，蓋掉最後一行
+  if (ghostFlight(eventNow()) > 0 && d.seconds % 3.1 > 0.18) {
+    const y = top + 15.5 + (FLIGHTS.length - 1) * 5.2;
+    px(c, '#3a2412', x0 + 2, y - 2.8, w - 4, 5.6);
+    const col = Math.floor(d.seconds * 1.6) % 2 ? '#ffd98a' : '#ffb54a';
+    text(c, '??:??', x0 + 8, y, col, `800 5px ${FONT_TC}`, 'left');
+    text(c, '雲上某處', x0 + 34, y, '#fff3d6', `800 5px ${FONT_TC}`, 'left');
+    text(c, 'FI 000', x0 + 92, y, col, `800 5px ${FONT_TC}`, 'left');
+    text(c, '登機門 0', x0 + w - 8, y, col, `900 5px ${FONT_TC}`, 'right');
+  }
   if (d.night) glow(c, x0 + w / 2, top + 26, 90, '120, 170, 255', 0.15);
+}
+
+// 登機門 0：不存在的航班來的時候，玻璃帷幕上才會出現的黃銅圓拱門，裡面看得到雲和一艘飛空艇
+const GATE0 = { x: 41.6 };
+const gate0Light = { x: GATE0.x * T, y: AP.glass * T - 14, r: 0, color: 'rgba(255, 205, 120, 0.7)' };
+function drawGateZero(c: CanvasRenderingContext2D, d: DrawCtx): void {
+  const k = ghostFlight(eventNow());
+  gate0Light.r = k * 46;
+  if (k <= 0) return;
+  const x = GATE0.x * T;
+  const by = AP.glass * T + 2;
+  c.save();
+  c.globalAlpha = k;
+  const arch = (g: number, color: string) => {
+    c.fillStyle = color;
+    c.beginPath();
+    c.moveTo(x - 13 - g, by);
+    c.lineTo(x - 13 - g, by - 24);
+    c.arc(x, by - 24, 13 + g, Math.PI, 0);
+    c.lineTo(x + 13 + g, by);
+    c.closePath();
+    c.fill();
+  };
+  glow(c, x, by - 20, 44, '255, 210, 130', 0.5 + Math.sin(d.seconds * 2) * 0.1);
+  arch(5, '#5e3c22');
+  arch(4, '#cf9a40');
+  arch(2.4, '#fff0b8');
+  arch(1.2, '#94632c');
+  arch(0, '#7cc0cc');
+  c.save();
+  arch(0, '#8fcdd0');
+  c.clip();
+  px(c, '#ffe2b0', x - 14, by - 18, 28, 18);
+  for (let i = 0; i < 6; i += 1) {
+    c.fillStyle = i % 2 ? '#ffffff' : '#fff1dc';
+    c.beginPath();
+    c.ellipse(x - 16 + ((i * 7 + d.seconds * 3) % 34), by - 7 + (i % 3) * 3, 8, 4, 0, 0, Math.PI * 2);
+    c.fill();
+  }
+  const sx = x + Math.sin(d.seconds * 0.6) * 3;
+  const sy = by - 25 + Math.sin(d.seconds * 1.1);
+  c.fillStyle = '#b9443f';
+  c.beginPath();
+  c.ellipse(sx, sy, 8, 3.4, 0, 0, Math.PI * 2);
+  c.fill();
+  px(c, '#f7a58a', sx - 5, sy - 2.2, 8, 1);
+  px(c, '#7a4e33', sx - 3, sy + 4.6, 6, 2);
+  c.restore();
+  for (let i = 0; i < 9; i += 1) {
+    const a = Math.PI + (i / 8) * Math.PI;
+    px(c, '#5e3c22', x + Math.cos(a) * 15.8 - 0.6, by - 24 + Math.sin(a) * 15.8 - 0.6, 1.2, 1.2);
+  }
+  px(c, '#5e3c22', x - 17, by - 52, 34, 11);
+  px(c, '#184553', x - 16, by - 51, 32, 9);
+  text(c, '登機門 0', x, by - 46.3, '#ffe9ae', `900 6.5px ${FONT_TC}`);
+  c.restore();
 }
 
 // 出境口：上面「出境 DEPARTURES」大招牌，護照查驗的門拉下一半，前面立牌「國際航線規劃中」
@@ -663,6 +731,7 @@ const props: CityProp[] = [
   { y: AP.taxiway.y1 + 0.3, draw: (c, d) => clipped(c, () => drawBaggageTug(c, d)) },
   ...AP.gates.map((g, i): CityProp => ({ y: AP.glass - 0.3, draw: (c, d) => drawGatePlane(c, g, i, d) })),
   { y: AP.glass + 0.02, draw: (c) => drawGlassWall(c) },
+  { y: AP.glass + 0.03, draw: drawGateZero },
   ...WINDOW_BENCHES.map((x): CityProp => ({ y: WINDOW_Y - 0.02, draw: (c) => drawLoungeBeam(c, x) })),
   ...PLANTS.map(([x, y]): CityProp => ({ y, draw: (c) => drawPlant(c, x, y) })),
   { y: AP.fids.line, draw: (c, d) => drawFids(c, d) },
@@ -720,6 +789,7 @@ const lights: CityDef['lights'] = [
   // 航廈裡的天花板燈
   ...Array.from({ length: 7 }, (_, k) => ({ x: (4 + k * 8) * T, y: 17 * T, r: 90, color: 'rgba(255, 240, 210, 0.4)' })),
   ...Array.from({ length: 7 }, (_, k) => ({ x: (4 + k * 8) * T, y: 23.5 * T, r: 80, color: 'rgba(255, 240, 210, 0.35)' })),
+  gate0Light,
   // 停機坪的投光燈
   ...AP.gates.map((g) => ({ x: g * T, y: 8 * T, r: 70, color: 'rgba(255, 220, 160, 0.35)' })),
   ...LAMPS.map(([x, y]) => ({ x: x * T + 4, y: y * T - 26, r: 34 })),
@@ -749,6 +819,7 @@ export const AIRPORT: CityDef = {
   paintGround: paintAirportGround,
   props,
   solid,
+  secret: { at: r(GATE0.x - 1.2, AP.glass, GATE0.x + 1.2, AP.glass + 1), push: 'up', to: 'airship' },
   seats: AIRPORT_SEATS,
   drawSeat: (c, i) => drawSeat(c, i),
   drawSeatFront: (c, i) => drawSeatFront(c, i),

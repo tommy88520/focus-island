@@ -351,7 +351,10 @@ export type ShopItemId =
   | 'bellTart'
   | 'honeyNutCookie'
   | 'berryTea'
-  | 'mushroomSoup';
+  | 'mushroomSoup'
+  | 'steamBun'
+  | 'gearCookie'
+  | 'boilerMilkTea';
 
 export interface ShopItem {
   id: ShopItemId;

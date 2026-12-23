@@ -15,8 +15,11 @@ export const SKYTOWER_DOOR_X = -13;
 export const SKYTOWER_DOOR_Y = 9;
 // 還差幾分鐘（0 = 開了）
 export function skytowerMinutesLeft(stamps: Record<string, Stamp>): number {
+  return minutesLeft(stamps, SKYTOWER_MIN);
+}
+function minutesLeft(stamps: Record<string, Stamp>, need: number): number {
   const total = Object.values(stamps).reduce((sum, s) => sum + (s?.min ?? 0), 0);
-  return Math.max(0, SKYTOWER_MIN - Math.floor(total));
+  return Math.max(0, need - Math.floor(total));
 }
 // - 浮雲群島：清晨（台灣時間 5:00–7:30，阿里山看得到日出的時候）走到阿里山月台東端，往北邊的雲海踏出去；
 //   要連續 CLOUDISLES_STREAK 天有專注。不是清晨就什麼都不會發生（不給提示，保持神祕）。
@@ -63,10 +66,26 @@ export function rootHole(): number {
   return t > ROOT_OPEN_S ? 0 : Math.min(1, t / 1.2, (ROOT_OPEN_S - t) / 1.2);
 }
 
-// 城市地圖裡的祕密出口：回 'open' 可以去、'quiet' 時候不對（什麼都不發生）、或還差多少（streakLeft 幾天、piersLeft 幾個碼頭）
-export type SecretLock = 'open' | 'quiet' | { streakLeft: number } | { piersLeft: number };
+// - 蒸汽飛空港：桃園機場的航班看板偶爾跳出一班「不存在的航班」，同時玻璃帷幕上多出一個登機門 0，走進去；
+//   累計專注要滿 AIRSHIP_MIN 分鐘。航班每 GHOST_PERIOD 秒來一次、停 GHOST_STAY 秒（用真的時間算，大家看到的一樣），不在就什麼都沒有。
+export const AIRSHIP_MIN = 60 * 60;
+const GHOST_PERIOD = 600;
+const GHOST_STAY = 180;
+// 登機門出現的程度：0 = 沒有、1 = 完全出現
+export function ghostFlight(now: Date): number {
+  const s = (now.getTime() / 1000) % GHOST_PERIOD;
+  return s > GHOST_STAY ? 0 : Math.min(1, s / 2, (GHOST_STAY - s) / 2);
+}
+
+// 城市地圖裡的祕密出口：回 'open' 可以去、'quiet' 時候不對（什麼都不發生）、或還差多少（streakLeft 幾天、piersLeft 幾個碼頭、hoursLeft 幾小時）
+export type SecretLock = 'open' | 'quiet' | { streakLeft: number } | { piersLeft: number } | { hoursLeft: number };
 export function secretLock(to: string, ctx: { streak: number; now: Date; stamps: Record<string, Stamp> }): SecretLock {
   if (to === 'giantwood') return rootHole() > 0.5 ? 'open' : 'quiet';
+  if (to === 'airship') {
+    if (ghostFlight(ctx.now) < 0.5) return 'quiet';
+    const left = minutesLeft(ctx.stamps, AIRSHIP_MIN);
+    return left === 0 ? 'open' : { hoursLeft: Math.ceil(left / 60) };
+  }
   if (to === 'canalcity') {
     if (namelessBoat(ctx.now).k < 1) return 'quiet';
     const left = piersLeft(ctx.stamps);
@@ -94,7 +113,7 @@ export function magicStampsLeft(stamps: Record<string, Stamp>): number {
   return Math.max(0, MAGIC_STAMPS - (stampCount(stamps) - ownStamps(stamps)));
 }
 function ownStamps(stamps: Record<string, Stamp>): number {
-  return ['magic', 'isekai', 'skytower', 'cloudisles', 'canalcity', 'giantwood'].filter((id) => stamps[id]).length;
+  return ['magic', 'isekai', 'skytower', 'cloudisles', 'canalcity', 'giantwood', 'airship'].filter((id) => stamps[id]).length;
 }
 
 // F1 月台的祕密磁磚（格）：在第 2、3 張海報中間的空牆

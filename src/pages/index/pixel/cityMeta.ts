@@ -65,4 +65,5 @@ export const CITY_META: Record<CityId, CityMeta> = {
   cloudisles: { id: 'cloudisles', title: { 'zh-TW': '祕境 · 浮雲群島', 'en-US': 'Secret · The Floating Cloud Isles' }, stop: { 'zh-TW': '浮雲群島', 'en-US': 'Floating Cloud Isles' }, emoji: '☁️', soundscape: 'beach', hidden: true },
   canalcity: { id: 'canalcity', title: { 'zh-TW': '祕境 · 運河水都', 'en-US': 'Secret · The Canal City' }, stop: { 'zh-TW': '運河水都', 'en-US': 'The Canal City' }, emoji: '🛶', soundscape: 'beach', hidden: true },
   giantwood: { id: 'giantwood', title: { 'zh-TW': '祕境 · 巨木之森', 'en-US': 'Secret · The Giantwood' }, stop: { 'zh-TW': '巨木之森', 'en-US': 'The Giantwood' }, emoji: '🌳', soundscape: 'zoo', hidden: true },
+  airship: { id: 'airship', title: { 'zh-TW': '祕境 · 蒸汽飛空港', 'en-US': 'Secret · The Steam Skyport' }, stop: { 'zh-TW': '蒸汽飛空港', 'en-US': 'The Steam Skyport' }, emoji: '⚙️', soundscape: 'city', hidden: true },
 };
