@@ -63,6 +63,9 @@ export const usePomodoroStore = defineStore('pomodoro', {
     todayFocusedMinutes: (state) => Math.floor(state.todayFocusedSeconds / 60),
     todayFocusedHoursText: (state) => (state.todayFocusedSeconds / 3600).toFixed(1),
 
+    // 專注最多的一天有幾分鐘（隱藏地圖星空鐵道的解鎖條件）
+    bestDayMinutes: (state) => Math.floor(Math.max(state.todayFocusedSeconds, ...state.history.map((entry) => entry.focusedSeconds)) / 60),
+
     // Last 7 days including today, oldest first. Days with no recorded
     // activity (never visited, or a day that hasn't happened yet) show as 0.
     last7Days(state): DailyHistoryEntry[] {

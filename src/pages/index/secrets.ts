@@ -77,6 +77,31 @@ export function ghostFlight(now: Date): number {
   return s > GHOST_STAY ? 0 : Math.min(1, s / 2, (GHOST_STAY - s) / 2);
 }
 
+// - 星空鐵道：晚上的十分，偶爾有一盞藍色天燈沿著鐵軌慢慢飄過去；站在鐵軌上等它飄到頭上，星空列車就從天上開下來。
+//   要曾經在一天之內專注滿 STARTRAIN_DAY_MIN 分鐘。天燈每 BLUE_PERIOD 秒來一次、飄 BLUE_DRIFT 秒（用真的時間算，大家看到的一樣）。
+export const STARTRAIN_DAY_MIN = 4 * 60;
+const BLUE_PERIOD = 600;
+const BLUE_DRIFT = 150;
+// 藍色天燈現在飄到哪（格；y 是燈底），沒有就回 null；a 是淡入淡出
+export function blueLantern(now: Date): { x: number; y: number; a: number } | null {
+  const h = taiwanHourAt(now);
+  const s = (now.getTime() / 1000) % BLUE_PERIOD;
+  if ((h >= 5 && h < 18) || s > BLUE_DRIFT) return null;
+  return { x: 54 - (s / BLUE_DRIFT) * 40, y: 11.6 + Math.sin(s * 0.35) * 0.5, a: Math.min(1, s / 4, (BLUE_DRIFT - s) / 4) };
+}
+// 星空列車從天上開下來接人：從叫它的那一刻算 STAR_ARRIVE 秒到
+export const STAR_ARRIVE = 4.5;
+let starCall: { x: number; at: number } | null = null;
+export function callStarTrain(x: number): void {
+  starCall = { x, at: performance.now() / 1000 };
+}
+// 回傳要停在哪（x，格）和開到的程度 0–1；沒有就回 null
+export function starTrainCall(): { x: number; k: number } | null {
+  if (!starCall) return null;
+  const t = performance.now() / 1000 - starCall.at;
+  return t > STAR_ARRIVE + 3 ? null : { x: starCall.x, k: Math.min(1, t / STAR_ARRIVE) };
+}
+
 // 城市地圖裡的祕密出口：回 'open' 可以去、'quiet' 時候不對（什麼都不發生）、或還差多少（streakLeft 幾天、piersLeft 幾個碼頭、hoursLeft 幾小時）
 export type SecretLock = 'open' | 'quiet' | { streakLeft: number } | { piersLeft: number } | { hoursLeft: number };
 export function secretLock(to: string, ctx: { streak: number; now: Date; stamps: Record<string, Stamp> }): SecretLock {
@@ -113,7 +138,7 @@ export function magicStampsLeft(stamps: Record<string, Stamp>): number {
   return Math.max(0, MAGIC_STAMPS - (stampCount(stamps) - ownStamps(stamps)));
 }
 function ownStamps(stamps: Record<string, Stamp>): number {
-  return ['magic', 'isekai', 'skytower', 'cloudisles', 'canalcity', 'giantwood', 'airship'].filter((id) => stamps[id]).length;
+  return ['magic', 'isekai', 'skytower', 'cloudisles', 'canalcity', 'giantwood', 'airship', 'startrain'].filter((id) => stamps[id]).length;
 }
 
 // F1 月台的祕密磁磚（格）：在第 2、3 張海報中間的空牆

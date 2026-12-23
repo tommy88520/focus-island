@@ -354,7 +354,10 @@ export type ShopItemId =
   | 'mushroomSoup'
   | 'steamBun'
   | 'gearCookie'
-  | 'boilerMilkTea';
+  | 'boilerMilkTea'
+  | 'meteorCandy'
+  | 'moonMilk'
+  | 'ringDonut';
 
 export interface ShopItem {
   id: ShopItemId;

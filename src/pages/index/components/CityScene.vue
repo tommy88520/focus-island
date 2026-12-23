@@ -152,7 +152,7 @@ import ProfileCard from 'src/pages/index/components/ProfileCard.vue';
 import { usePlayerPrefs } from 'src/composables/usePlayerPrefs';
 import { usePomodoroStore } from 'src/stores/pomodoro';
 import { eventNow } from 'src/pages/index/eventClock';
-import { SECRET_PUSH_S, giantwoodStampsLeft, openRoot, rootHole, secretLock } from 'src/pages/index/secrets';
+import { SECRET_PUSH_S, STARTRAIN_DAY_MIN, STAR_ARRIVE, blueLantern, callStarTrain, giantwoodStampsLeft, openRoot, rootHole, secretLock } from 'src/pages/index/secrets';
 import { Notify } from 'quasar';
 import { AVATAR_SIZE, getAvatarFrame, lookColors, readerColors, SEATED_ROWS } from 'src/pages/index/pixel/pixelArt';
 import { px, seeded, pillTextWidth, fillPillText, canvasDpr, drawLayer, layerCanvas } from 'src/pages/index/pixel/pixelUtil';
@@ -540,9 +540,36 @@ function updateCircle(): void {
     secretNotice(t.value.city.secretRootOpen);
   } else secretNotice(t.value.city.secretRoot(left));
 }
+// 藍色天燈飄到頭上（十分）：達成條件就叫星空列車下來，車到了才出發；中途走開就不載
+const LANTERN = SECRETS.find((s) => s.lantern);
+let starLeft: number | null = null;
+function updateLantern(dt: number): void {
+  if (!LANTERN || secretFired || props.disabled) return;
+  const here = seatedIndex === null && inRect(me.x, me.y, LANTERN.at);
+  if (starLeft !== null) {
+    starLeft -= dt;
+    if (starLeft > 0) return;
+    starLeft = null;
+    if (!here) return;
+    secretFired = true;
+    emit('go', LANTERN.to);
+    return;
+  }
+  const lamp = here ? blueLantern(eventNow()) : null;
+  if (!lamp || Math.abs(lamp.x - me.x) > 1) return;
+  if (pomodoro.bestDayMinutes < STARTRAIN_DAY_MIN) {
+    secretNotice(t.value.city.secretLantern((Math.floor(pomodoro.bestDayMinutes / 6) / 10).toFixed(1)));
+    return;
+  }
+  starLeft = STAR_ARRIVE + 0.8;
+  callStarTrain(me.x);
+  secretHintAt = -99;
+  secretNotice(t.value.city.secretLanternOpen);
+}
 function updateSecret(dt: number): void {
   updateCircle();
-  const sec = SECRETS.find((s) => inRect(me.x, me.y, s.at));
+  updateLantern(dt);
+  const sec = SECRETS.find((s) => !s.lantern && inRect(me.x, me.y, s.at));
   if (seatedIndex !== null || props.disabled) return;
   if (!sec) {
     secretPush = 0;

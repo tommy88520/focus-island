@@ -8,6 +8,9 @@ import { px, seeded } from './pixelUtil';
 import { getAvatarFrame, lookColors } from './pixelArt';
 import { T, FONT_TC, text, glow, cached, blit, drawBench, drawFoodCart, drawLamp } from './cityArt';
 import { drawLantern } from './kyotoArt';
+import { starTrain } from './artKit';
+import { eventNow } from 'src/pages/index/eventClock';
+import { blueLantern, starTrainCall } from 'src/pages/index/secrets';
 
 const RAIL_A = SF.rail.y0 * T + 9;
 const RAIL_B = SF.rail.y1 * T - 9;
@@ -381,6 +384,32 @@ function drawSkyLanterns(c: CanvasRenderingContext2D, d: DrawCtx): void {
   c.restore();
 }
 
+// 偶爾飄過鐵軌上方的藍色天燈（星空鐵道的入口），和它叫下來的星空列車
+function drawBlueLantern(c: CanvasRenderingContext2D, d: DrawCtx): void {
+  const lamp = blueLantern(eventNow());
+  if (lamp) {
+    const x = lamp.x * T;
+    const y = lamp.y * T;
+    glow(c, x, y - 11, 46, '120, 190, 255', 0.55 * lamp.a);
+    // 灑在鐵軌上的一小片光：站在這裡等
+    glow(c, x, 14.7 * T, 26, '150, 205, 255', 0.4 * lamp.a);
+    skyLantern(c, x, y, 1.25, ['#4f9cf0', '#7cc4ff'], false, lamp.a, false);
+    for (let k = 0; k < 6; k += 1) {
+      const t = (d.seconds * 0.35 + k / 6) % 1;
+      px(c, `rgba(220, 240, 255, ${(lamp.a * (1 - t)).toFixed(2)})`, x + 4 + t * 30, y - 8 + Math.sin(k * 2.1 + t * 4) * 6, 2, 2);
+    }
+    lights.push({ x, y: y - 11, r: 58, color: `rgba(120, 190, 255, ${(0.85 * lamp.a).toFixed(2)})` }, { x, y: 14.7 * T, r: 30, color: `rgba(150, 205, 255, ${(0.5 * lamp.a).toFixed(2)})` });
+  }
+  const call = starTrainCall();
+  if (!call) return;
+  // 從右上的天空滑下來，最後貼著鐵軌停在人的旁邊
+  const e = 1 - Math.pow(1 - call.k, 2.2);
+  const x = call.x * T + 26 + (1 - e) * 430;
+  const y = SF.rail.y1 * T - 6 - (1 - e) * (1 - e) * 250;
+  starTrain(c, x, y, 1.15, -(1 - e) * 0.5, d.seconds);
+  for (const [dx, r2] of [[0, 60], [80, 70], [150, 70]] as const) lights.push({ x: x + dx, y: y - 18 - dx * (1 - e) * 0.5, r: r2, color: 'rgba(255, 226, 160, 0.6)' });
+}
+
 // ── 十分車站：小小的站房（米白牆、灰瓦斜屋頂、綠框窗、門口的站名） ──
 function stationSprite(): HTMLCanvasElement {
   const w = Math.round((SF.station.x1 - SF.station.x0) * T);
@@ -673,10 +702,14 @@ function trainLeft(seconds: number): { left: number; dir: 1 | -1 } | null {
   return null;
 }
 
+let trainAlpha = 1;
 function drawTrain(c: CanvasRenderingContext2D, d: DrawCtx): void {
+  // 星空列車來的時候，平溪線的火車淡出讓路
+  trainAlpha = Math.max(0, Math.min(1, trainAlpha + (starTrainCall() ? -0.03 : 0.03)));
   const p = trainLeft(d.seconds);
-  if (!p) return;
+  if (!p || trainAlpha === 0) return;
   c.save();
+  c.globalAlpha = trainAlpha;
   c.beginPath();
   c.rect(0, 0, SF.W * T, SF.H * T);
   c.clip();
@@ -1093,6 +1126,7 @@ const props: CityProp[] = [
   ...TREES.map(([x, y], i): CityProp => ({ y, draw: (c) => drawForestTree(c, x, y, i) })),
   ...LAMPS.map(([x, y]): CityProp => ({ y, draw: (c, d) => drawLamp(c, x, y, d.night) })),
   { y: 999, draw: (c, d) => drawSkyLanterns(c, d) },
+  { y: 999.5, draw: drawBlueLantern },
 ];
 
 const r = (x0: number, y0: number, x1: number, y1: number): Rect => ({ x0, y0, x1, y1 });
@@ -1170,6 +1204,7 @@ export const SHIFEN: CityDef = {
   props,
   solid,
   blocked,
+  secret: { at: r(13, SF.rail.y0 - 0.1, 55, SF.rail.y1 + 0.1), push: 'up', to: 'startrain', lantern: true },
   seats: SHIFEN_SEATS,
   drawSeat: (c, i) => drawSeat(c, i),
   shops: SHIFEN_SHOPS,

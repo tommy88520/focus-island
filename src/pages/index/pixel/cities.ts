@@ -66,6 +66,7 @@ const LOADERS: Record<CityId, () => Promise<CityDef>> = {
   canalcity: () => import('./canalcityArt').then((m) => m.CANALCITY),
   giantwood: () => import('./giantwoodArt').then((m) => m.GIANTWOOD),
   airship: () => import('./airshipArt').then((m) => m.AIRSHIP),
+  startrain: () => import('./startrainArt').then((m) => m.STARTRAIN),
 };
 
 const loaded = new Map<CityId, CityDef>();

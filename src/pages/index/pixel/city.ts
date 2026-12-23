@@ -7,7 +7,7 @@ import type { SoundscapeKind } from 'src/pages/index/composables/synthAmbience';
 
 // 城市的順序 = 座位編號的順序（每個城市 CITY_SEAT_COUNT 位，接在主地圖四四南村 188 號後面）：只能加在最後面，不能調換
 // 也是獨立地圖的 scene id（跟後端 allowedScenes 對好）
-export const CITY_ORDER = ['tainan', 'taichung', 'kaohsiung', 'tamsui', 'sunmoon', 'hualien', 'keelung', 'hsinchu', 'chiayi', 'yilan', 'taitung', 'kenting', 'penghu', 'alishan', 'airport', 'kyoto', 'osaka', 'kobe', 'tokyo', 'nara', 'sapporo', 'hiroshima', 'fukuoka', 'okinawa', 'seoul', 'bangkok', 'sanfrancisco', 'lasvegas', 'losangeles', 'newyork', 'kualalumpur', 'shanghai', 'kanazawa', 'yokohama', 'hakodate', 'jiufen', 'xiaoliuqiu', 'greenisland', 'lukang', 'qingjing', 'aquarium', 'keelungport', 'keelungprison', 'miaoli', 'kinmen', 'matsu', 'lanyu', 'magic', 'isekai', 'shifen', 'yehliu', 'taroko', 'sanxia', 'gaomei', 'skytower', 'cloudisles', 'canalcity', 'giantwood', 'airship'] as const;
+export const CITY_ORDER = ['tainan', 'taichung', 'kaohsiung', 'tamsui', 'sunmoon', 'hualien', 'keelung', 'hsinchu', 'chiayi', 'yilan', 'taitung', 'kenting', 'penghu', 'alishan', 'airport', 'kyoto', 'osaka', 'kobe', 'tokyo', 'nara', 'sapporo', 'hiroshima', 'fukuoka', 'okinawa', 'seoul', 'bangkok', 'sanfrancisco', 'lasvegas', 'losangeles', 'newyork', 'kualalumpur', 'shanghai', 'kanazawa', 'yokohama', 'hakodate', 'jiufen', 'xiaoliuqiu', 'greenisland', 'lukang', 'qingjing', 'aquarium', 'keelungport', 'keelungprison', 'miaoli', 'kinmen', 'matsu', 'lanyu', 'magic', 'isekai', 'shifen', 'yehliu', 'taroko', 'sanxia', 'gaomei', 'skytower', 'cloudisles', 'canalcity', 'giantwood', 'airship', 'startrain'] as const;
 export type CityId = (typeof CITY_ORDER)[number];
 export const CITY_SEAT_COUNT = 12;
 
@@ -144,6 +144,8 @@ export interface CitySecret {
   push: 'up' | 'down' | 'left' | 'right';
   to: CityId;
   circle?: { x: number; y: number; r: number };
+  // 不用推：站在 at 裡等藍色天燈飄到頭上，星空列車就會開下來（十分）
+  lantern?: boolean;
 }
 
 export interface CityDef {

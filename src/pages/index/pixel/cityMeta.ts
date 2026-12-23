@@ -66,4 +66,5 @@ export const CITY_META: Record<CityId, CityMeta> = {
   canalcity: { id: 'canalcity', title: { 'zh-TW': '祕境 · 運河水都', 'en-US': 'Secret · The Canal City' }, stop: { 'zh-TW': '運河水都', 'en-US': 'The Canal City' }, emoji: '🛶', soundscape: 'beach', hidden: true },
   giantwood: { id: 'giantwood', title: { 'zh-TW': '祕境 · 巨木之森', 'en-US': 'Secret · The Giantwood' }, stop: { 'zh-TW': '巨木之森', 'en-US': 'The Giantwood' }, emoji: '🌳', soundscape: 'zoo', hidden: true },
   airship: { id: 'airship', title: { 'zh-TW': '祕境 · 蒸汽飛空港', 'en-US': 'Secret · The Steam Skyport' }, stop: { 'zh-TW': '蒸汽飛空港', 'en-US': 'The Steam Skyport' }, emoji: '⚙️', soundscape: 'city', hidden: true },
+  startrain: { id: 'startrain', title: { 'zh-TW': '祕境 · 星空鐵道', 'en-US': 'Secret · The Starlight Railway' }, stop: { 'zh-TW': '星空鐵道', 'en-US': 'The Starlight Railway' }, emoji: '🌌', soundscape: 'beach', hidden: true },
 };
