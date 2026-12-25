@@ -1,0 +1,642 @@
+// 千本鳥居的立體實景：three.js 畫的真 3D，貼圖和人物維持像素風。只在自己的瀏覽器裡跑，不送任何訊息給伺服器。
+// 走路用跟 2D 地圖一樣的輸入（x 右、y 下），鏡頭跟在人後面沿著參道看上去，拖曳可以轉頭看。
+import {
+  AdditiveBlending, BackSide, BufferGeometry, Color, DepthTexture, DirectionalLight, DoubleSide, Float32BufferAttribute, FogExp2, HalfFloatType, HemisphereLight,
+  InstancedMesh, LinearFilter, Mesh, MeshBasicMaterial, MeshLambertMaterial, NeutralToneMapping, NoToneMapping, Object3D, OrthographicCamera, PCFShadowMap, PerspectiveCamera,
+  PlaneGeometry, PointLight, Points, PointsMaterial, Scene, ShaderMaterial, SphereGeometry, Texture, Vector2, Vector3, WebGLRenderTarget, WebGLRenderer, type Material,
+} from 'three';
+import { getAvatarFrame, lookColors, type AvatarColors } from 'src/pages/index/pixel/pixelArt';
+import { seeded } from 'src/pages/index/pixel/pixelUtil';
+import { Geo } from './geo';
+import { GATE_S, LENGTH, SHRINE_S, TUNNEL, frameAt, groundAt, halfWidth, heightAt, nearest, toWorld } from './path';
+import { PEDESTAL_H, bench, forest, fox, lantern, paving, pedestal, place, shrine, terrain, torii, toriiRow, type Lamp, type Plants } from './build';
+import { barkTexture, cedarTexture, cutout, fernTexture, forestTexture, grassTexture, gravelTexture, greenTexture, leafTexture, mapleTexture, pillarTextTexture, signTexture, stoneTexture, woodTexture } from './textures';
+
+export interface InariOptions {
+  input: () => { x: number; y: number };
+  colors: () => AvatarColors;
+  night: boolean;
+  mobile: boolean;
+  // 從哪裡開始（沿著參道幾公尺）
+  start?: number;
+  // 走回廣場外面：回 2D 地圖
+  onExit?: () => void;
+}
+export interface InariView {
+  setNight: (night: boolean) => void;
+  look: (dYaw: number, dPitch: number) => void;
+  dispose: () => void;
+  // 截圖、除錯用：直接站到某一點
+  jump: (s: number, lat?: number, yaw?: number, pitch?: number) => void;
+}
+
+const SPRITE_H = 1.32;
+const SPRITE_W = (SPRITE_H * 16) / 20;
+
+const DAY = { sun: '#ffdca6', sunI: 5.2, sky: '#d6e6ff', ground: '#a8805a', hemi: 2.1, fog: '#cfdabb', fogD: 0.0145, top: '#86bdf0', horizon: '#f4f1d6', exposure: 0.98, bloom: 0.55, fill: 1.15 };
+const NIGHT = { sun: '#9dbaff', sunI: 1.15, sky: '#4a68a8', ground: '#3a3050', hemi: 1.15, fog: '#16244a', fogD: 0.024, top: '#0a1230', horizon: '#263a6e', exposure: 1.1, bloom: 0.8, fill: 0.25 };
+
+export function createInari(canvas: HTMLCanvasElement, o: InariOptions): InariView {
+  const renderer = new WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = PCFShadowMap;
+  // 東西都不會動：影子只在換日夜時算一次
+  renderer.shadowMap.autoUpdate = false;
+  const scene = new Scene();
+  const camera = new PerspectiveCamera(46, 1, 0.12, 170);
+  const junk: { dispose: () => void }[] = [];
+  const keep = <T extends { dispose: () => void }>(x: T): T => { junk.push(x); return x; };
+  const time = { value: 0 };
+
+  // ── 材質 ──
+  const lambert = (map: Texture, extra: ConstructorParameters<typeof MeshLambertMaterial>[0] = {}) => keep(new MeshLambertMaterial({ map: keep(map), vertexColors: true, ...extra }));
+  const wood = lambert(woodTexture());
+  const stone = lambert(stoneTexture());
+  const bark = lambert(barkTexture());
+  // 葉子：去背、兩面都用同一個法線（整團才會圓圓的）、被風吹動
+  const leafy = (map: Texture, sway: number) => {
+    const m = lambert(map, { alphaTest: 0.5, side: DoubleSide });
+    m.onBeforeCompile = (sh) => {
+      sh.uniforms.uTime = time;
+      sh.vertexShader = `uniform float uTime;\n${sh.vertexShader}`.replace('#include <begin_vertex>', `#include <begin_vertex>
+        float wind = sin(uTime * 1.1 + position.x * 0.6 + position.z * 0.5) + 0.5 * sin(uTime * 2.3 + position.x * 1.7 + position.y);
+        transformed.x += wind * ${sway.toFixed(3)} * SWAY;
+        transformed.y += wind * ${(sway * 0.4).toFixed(3)} * SWAY;`.replace(/SWAY/g, sway > 0.03 ? '1.0' : 'uv.y'));
+      sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n normal = normalize(vNormal);');
+    };
+    return m;
+  };
+  const mapleMat = leafy(mapleTexture(), 0.035);
+  const greenMat = leafy(greenTexture(), 0.031);
+  const cedarMat = leafy(cedarTexture(), 0.05);
+  const fernMat = leafy(fernTexture(), 0.024);
+  const grassMat = leafy(grassTexture(), 0.028);
+  // 地面：碎石和林地用一格一格的邊界混在一起
+  const ground = lambert(forestTexture());
+  const gravel = keep(gravelTexture());
+  ground.onBeforeCompile = (sh) => {
+    sh.uniforms.uGravel = { value: gravel };
+    sh.vertexShader = `attribute float aPath;\nvarying float vPath;\nvarying vec2 vGround;\n${sh.vertexShader}`.replace('#include <begin_vertex>', '#include <begin_vertex>\n vPath = aPath; vGround = position.xz;');
+    sh.fragmentShader = `uniform sampler2D uGravel;\nvarying float vPath;\nvarying vec2 vGround;\n${sh.fragmentShader}`.replace('#include <map_fragment>', `
+      vec2 cell = floor(vGround * 14.0);
+      float dith = fract(sin(dot(cell, vec2(12.9898, 78.233))) * 43758.5453);
+      vec4 forestC = texture2D(map, vGround * 0.2);
+      vec4 gravelC = texture2D(uGravel, vGround * 0.22);
+      diffuseColor *= mix(forestC, gravelC, step(dith * 0.86 + 0.07, vPath));`);
+  };
+
+  const add = (g: BufferGeometry, m: Material, cast = true, receive = true) => {
+    const mesh = new Mesh(keep(g), m);
+    mesh.castShadow = cast;
+    mesh.receiveShadow = receive;
+    mesh.matrixAutoUpdate = false;
+    scene.add(mesh);
+    return mesh;
+  };
+
+  // ── 造景 ──
+  const terra = terrain();
+  // 地形沒有 uv：補一份空的，map 才會啟用
+  terra.setAttribute('uv', new Float32BufferAttribute(new Float32Array((terra.getAttribute('position').count) * 2), 2));
+  add(terra, ground, false);
+  const lampsAt: Lamp[] = [];
+  const woodG = new Geo(1.5);
+  const stoneG = new Geo(0.62);
+  const lampG = new Geo(1);
+  const textG = new Geo(1);
+  const paperG = new Geo(1);
+  paving(stoneG);
+  toriiRow(woodG, textG, lampG, lampsAt);
+  place(woodG, GATE_S, 0, heightAt(GATE_S) - 0.05);
+  torii(woodG, 2.65, 5.3, 0.25, '#e4492c', '#2a2220');
+  const solid: { x: number; z: number; r: number }[] = [];
+  for (const s of [-1, 1]) solid.push({ ...toWorld(GATE_S, s * 2.65), r: 0.5 });
+
+  // 狐狸：廣場兩隻、奧社前兩隻
+  const foxStone = lambert(woodTexture(), { map: null });
+  const foxes = [keep(fox(true)), keep(fox(false))];
+  const foxSpots: [number, number, number][] = [[7.4, -3.5, 0.42], [7.4, 3.5, -0.42], [SHRINE_S - 5.6, -2.7, 0.35], [SHRINE_S - 5.6, 2.7, -0.35]];
+  foxSpots.forEach(([s, lat, turn], i) => {
+    const at = place(stoneG, s, lat, undefined, turn);
+    pedestal(stoneG);
+    const m = new Mesh(foxes[i % 2], foxStone);
+    m.position.set(at.x, at.y + PEDESTAL_H, at.z);
+    m.rotation.y = at.ry;
+    m.scale.setScalar(i < 2 ? 1.12 : 0.92);
+    m.castShadow = true;
+    m.receiveShadow = true;
+    scene.add(m);
+    solid.push({ x: at.x, z: at.z, r: 0.85 });
+  });
+  // 石燈籠
+  const lanternSpots: [number, number, number][] = [[3.2, -2.5, 1.12], [3.2, 2.5, 1.12], [11.6, -2.7, 1], [11.6, 2.7, 1], [19.5, 2.35, 0.86], [26, -2.35, 0.86], [32.5, 2.35, 0.86], [39.5, -2.35, 0.86], [46.5, 2.35, 0.86], [53.5, -2.35, 0.86], [SHRINE_S - 8, -2.9, 1], [SHRINE_S - 8, 2.9, 1], [SHRINE_S - 2.4, -3.9, 1.1], [SHRINE_S - 2.4, 3.9, 1.1]];
+  for (const [s, lat, k] of lanternSpots) {
+    const at = place(stoneG, s, lat);
+    lantern(stoneG, lampG, at, lampsAt, k);
+    solid.push({ x: at.x, z: at.z, r: 0.5 });
+  }
+  // 奧社
+  const okusha = place(woodG, SHRINE_S, 0, heightAt(SHRINE_S) - 0.1);
+  shrine(woodG, stoneG, lampG, paperG, okusha, lampsAt);
+  // 旁邊堆著信眾奉納的小鳥居
+  const r = seeded(404);
+  for (let i = 0; i < 26; i += 1) {
+    const side = i % 2 ? 1 : -1;
+    const row = Math.floor(i / 2) % 3;
+    const at = toWorld(SHRINE_S + 0.9 - row * 0.55 + r() * 0.2, side * (3.7 + ((i * 0.37) % 1.8)));
+    const step = 0.36 - row * 0.16;
+    woodG.at(at.x, groundAt(at.x, at.z) + step + 0.04, at.z, okusha.ry + (r() - 0.5) * 0.5, -0.06 - r() * 0.14);
+    torii(woodG, 0.16 + r() * 0.1, 0.5 + r() * 0.35, 0.024, ['#e4492c', '#dc4327', '#c9583c'][i % 3]!, '#2a2220');
+  }
+  for (const side of [-1, 1]) for (let row = 0; row < 3; row += 1) {
+    const at = toWorld(SHRINE_S + 0.9 - row * 0.55, side * 4.6);
+    stoneG.at(at.x, groundAt(at.x, at.z), at.z, okusha.ry);
+    stoneG.box(0, 0.36 - row * 0.16 - 0.2, 0, 2.3, 0.5, 0.62, { color: '#aaa498', ao: 0.6, noBottom: true });
+  }
+  // 長椅、旗子
+  const seat = place(woodG, SHRINE_S - 6.2, 4.7, undefined, -0.9);
+  bench(woodG);
+  solid.push({ x: seat.x, z: seat.z, r: 0.9 });
+  const flags: { mesh: Mesh; phase: number }[] = [];
+  const sign = keep(signTexture());
+  const signMat = keep(new MeshLambertMaterial({ map: sign, alphaTest: 0.5, side: DoubleSide }));
+  const flagSpots: [number, number][] = [[1.2, -4.1], [1.2, 4.1], [5.3, -5.1], [5.3, 5.1], [SHRINE_S - 9.2, -3.9], [SHRINE_S - 9.2, 3.9], [SHRINE_S - 3.6, -5.6], [SHRINE_S - 3.6, 5.9]];
+  flagSpots.forEach(([s, lat], i) => {
+    const at = place(woodG, s, lat);
+    woodG.cyl(0, 0, 0, 0.035, 0.03, 3.1, 6, '#5a473a');
+    woodG.box(0.3, 2.98, 0, 0.72, 0.035, 0.035, { color: '#5a473a' });
+    const g = keep(new PlaneGeometry(0.62, 2.2, 3, 8));
+    const uv = g.getAttribute('uv');
+    for (let k = 0; k < uv.count; k += 1) uv.setX(k, (34 + uv.getX(k) * 26) / 64);
+    const m = new Mesh(g, signMat);
+    m.position.set(at.x, at.y + 1.86, at.z);
+    m.rotation.y = at.ry;
+    m.translateX(0.35);
+    m.castShadow = true;
+    m.receiveShadow = true;
+    scene.add(m);
+    flags.push({ mesh: m, phase: i * 1.7 });
+    solid.push({ x: at.x, z: at.z, r: 0.35 });
+  });
+  // 大鳥居的匾額
+  {
+    const f = frameAt(GATE_S);
+    const g = keep(new PlaneGeometry(0.72, 1.06));
+    const uv = g.getAttribute('uv');
+    for (let k = 0; k < uv.count; k += 1) { uv.setX(k, (uv.getX(k) * 30) / 64); uv.setY(k, 1 - ((1 - uv.getY(k)) * 44) / 96); }
+    const m = new Mesh(g, signMat);
+    m.position.set(f.x, heightAt(GATE_S) + 4.42, f.z + 0.42);
+    m.rotation.x = 0.14;
+    scene.add(m);
+  }
+
+  const plants: Plants = { bark: new Geo(0.5), maple: new Geo(), green: new Geo(), cedar: new Geo(), fern: new Geo(), grass: new Geo() };
+  forest(plants, [...solid, { x: okusha.x, z: okusha.z, r: 4.2 }]);
+  add(woodG.build(), wood);
+  add(stoneG.build(), stone);
+  add(plants.bark.build(), bark);
+  add(plants.maple.build(), mapleMat);
+  add(plants.green.build(), greenMat);
+  // 杉樹的葉子不擋陽光：太密了，隧道裡會整條都是陰的（樹幹和楓葉照樣有影子）
+  add(plants.cedar.build(), cedarMat, false);
+  add(plants.fern.build(), fernMat, false);
+  add(plants.grass.build(), grassMat, false);
+  add(textG.build(), lambert(pillarTextTexture(), { alphaTest: 0.5 }), false);
+  add(paperG.build(), keep(new MeshLambertMaterial({ color: '#ffffff', side: DoubleSide })), false);
+  const lampMat = keep(new MeshBasicMaterial({ color: '#ffffff' }));
+  add(lampG.build(), lampMat, false, false);
+
+  // ── 天空、光 ──
+  const skyMat = keep(new ShaderMaterial({
+    side: BackSide, depthWrite: false, fog: false,
+    uniforms: { top: { value: new Color() }, horizon: { value: new Color() }, stars: { value: 0 } },
+    vertexShader: 'varying vec3 vDir; void main(){ vDir = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
+    fragmentShader: `uniform vec3 top; uniform vec3 horizon; uniform float stars; varying vec3 vDir;
+      void main(){ vec3 d = normalize(vDir); float h = clamp(d.y * 1.7, 0.0, 1.0); vec3 c = mix(horizon, top, pow(h, 0.7));
+      vec2 cell = floor(vec2(atan(d.z, d.x) * 90.0, d.y * 110.0)); float s = fract(sin(dot(cell, vec2(12.9898,78.233))) * 43758.5453);
+      c += stars * step(0.9965, s) * smoothstep(0.05, 0.4, d.y) * vec3(0.9,0.95,1.1); gl_FragColor = vec4(c, 1.0); }`,
+  }));
+  const sky = new Mesh(keep(new SphereGeometry(120, 24, 16)), skyMat);
+  scene.add(sky);
+  const fog = new FogExp2('#ffffff', 0.02);
+  scene.fog = fog;
+  const hemi = new HemisphereLight('#ffffff', '#ffffff', 1);
+  scene.add(hemi);
+  const sun = new DirectionalLight('#ffffff', 1);
+  const SUN_DIR = new Vector3(0.86, 0.5, 0.2).normalize();
+  const center = new Vector3(-0.5, 5, -21);
+  sun.position.copy(center).addScaledVector(SUN_DIR, 60);
+  sun.target.position.copy(center);
+  sun.castShadow = true;
+  sun.shadow.mapSize.setScalar(o.mobile ? 2048 : 4096);
+  const sc = sun.shadow.camera;
+  sc.left = -46; sc.right = 46; sc.top = 34; sc.bottom = -34; sc.near = 5; sc.far = 120;
+  sun.shadow.bias = -0.0006;
+  sun.shadow.normalBias = 0.03;
+  scene.add(sun, sun.target);
+  // 從鏡頭這邊補一點光：朝著人的那一面才不會整片死暗
+  const fill = new DirectionalLight('#ffe0c4', 1);
+  fill.position.set(-0.25, 0.5, 1);
+  scene.add(fill);
+  // 燈籠的光：只點亮離人最近的幾盞
+  const pool = Array.from({ length: o.mobile ? 4 : 7 }, () => { const l = new PointLight('#ffc078', 0, 9, 1.15); scene.add(l); return l; });
+  // 隧道裡朱紅色的反光
+  const bounce = new PointLight('#ffb48a', 0, 7, 1.1);
+  scene.add(bounce);
+
+  // ── 光束：順著陽光的方向，畫面上永遠朝著鏡頭 ──
+  const beamCanvas = document.createElement('canvas');
+  beamCanvas.width = 32;
+  beamCanvas.height = 64;
+  const bc = beamCanvas.getContext('2d');
+  if (bc) {
+    const img = bc.createImageData(32, 64);
+    for (let y = 0; y < 64; y += 1) for (let x = 0; x < 32; x += 1) {
+      const a = Math.sin(((x + 0.5) / 32) * Math.PI) ** 2 * Math.sin(((y + 0.5) / 64) * Math.PI) ** 0.8;
+      img.data.set([255, 255, 255, Math.round(a * 255)], (y * 32 + x) * 4);
+    }
+    bc.putImageData(img, 0, 0);
+  }
+  const beamTex = keep(new Texture(beamCanvas));
+  beamTex.needsUpdate = true;
+  const beamGeo = keep(new PlaneGeometry(1, 1));
+  const br = seeded(88);
+  const beams = Array.from({ length: 22 }, (_, i) => {
+    const s = 5 + (i / 22) * (LENGTH - 8) + br() * 2;
+    const q = toWorld(s, (br() - 0.5) * 7);
+    const m = new Mesh(beamGeo, keep(new MeshBasicMaterial({ map: beamTex, color: '#ffe2a6', transparent: true, blending: AdditiveBlending, depthWrite: false, fog: false, side: DoubleSide, opacity: 0 })));
+    m.position.set(q.x, groundAt(q.x, q.z), q.z).addScaledVector(SUN_DIR, 5);
+    m.scale.set(0.5 + br() * 1.3, 13, 1);
+    scene.add(m);
+    return { m, phase: br() * 9, k: 0.05 + br() * 0.07 };
+  });
+
+  // ── 飄落的葉子、光塵（晚上是螢火蟲）──
+  const LEAVES = o.mobile ? 60 : 110;
+  const leafMat = keep(new MeshLambertMaterial({ map: keep(leafTexture()), alphaTest: 0.5, side: DoubleSide }));
+  const leaves = new InstancedMesh(keep(new PlaneGeometry(0.13, 0.13)), leafMat, LEAVES);
+  leaves.frustumCulled = false;
+  const lr = seeded(55);
+  const leafSeeds = Array.from({ length: LEAVES }, (_, i) => {
+    leaves.setColorAt(i, new Color(['#e2582f', '#f0943a', '#c8402a', '#f2bb4c'][Math.floor(lr() * 4)]));
+    return { x: lr() * 18, z: lr() * 18, v: 0.35 + lr() * 0.4, p: lr() * 20, sway: 0.4 + lr() * 0.7 };
+  });
+  scene.add(leaves);
+  const DUST = 150;
+  const dustG = keep(new BufferGeometry());
+  dustG.setAttribute('position', new Float32BufferAttribute(new Float32Array(DUST * 3), 3));
+  const dustSeeds = Array.from({ length: DUST }, () => ({ x: lr() * 16, y: lr() * 3.6, z: lr() * 16, p: lr() * 20 }));
+  const dustMat = keep(new PointsMaterial({ size: 0.035, color: '#ffe9b8', transparent: true, opacity: 0.5, blending: AdditiveBlending, depthWrite: false }));
+  const dust = new Points(dustG, dustMat);
+  dust.frustumCulled = false;
+  scene.add(dust);
+
+  // ── 人物：像素圖立在 3D 裡，永遠轉向鏡頭 ──
+  const spriteGeo = keep(new PlaneGeometry(SPRITE_W, SPRITE_H));
+  spriteGeo.translate(0, SPRITE_H / 2 - 0.02, 0);
+  {
+    // 法線朝上一點，受光跟地面差不多，人不會忽明忽暗
+    const n = spriteGeo.getAttribute('normal');
+    for (let i = 0; i < n.count; i += 1) n.setXYZ(i, 0, 0.8, 0.6);
+  }
+  const frames = new Map<HTMLCanvasElement, Texture>();
+  const frameTex = (c: HTMLCanvasElement) => {
+    let t = frames.get(c);
+    if (!t) { t = keep(cutout(c)); frames.set(c, t); }
+    return t;
+  };
+  const blobMat = keep(new MeshBasicMaterial({ map: beamTex, color: '#000000', transparent: true, opacity: 0.5, depthWrite: false }));
+  const makePerson = () => {
+    const mat = keep(new MeshLambertMaterial({ alphaTest: 0.04, transparent: true, emissive: '#ffffff', emissiveIntensity: 0.16 }));
+    const m = new Mesh(spriteGeo, mat);
+    m.receiveShadow = true;
+    const shadow = new Mesh(beamGeo, blobMat);
+    shadow.rotation.x = -Math.PI / 2;
+    shadow.scale.set(1.0, 0.62, 1);
+    scene.add(m, shadow);
+    return { m, mat, shadow };
+  };
+  type Facing = 'up' | 'down' | 'left' | 'right';
+  const hero = makePerson();
+  const me = { s: o.start ?? 1.6, x: 0, z: 0, y: 0, heading: 0, moving: false, clock: 0 };
+  {
+    const q = toWorld(me.s, 0);
+    me.x = q.x; me.z = q.z; me.y = heightAt(me.s);
+    const f = frameAt(me.s);
+    me.heading = Math.atan2(f.tx, -f.tz);
+  }
+  const nr = seeded(909);
+  const visitors = Array.from({ length: 4 }, (_, i) => ({
+    body: makePerson(), colors: lookColors(Math.floor(nr() * 5), Math.floor(nr() * 4), { body: i % 2 ? 1 : 0 }), lat: (i % 2 ? 1 : -1) * (0.45 + nr() * 0.2), v: 0.55 + nr() * 0.35, p: nr() * 2,
+  }));
+  const stepY = (s: number) => heightAt(Math.floor(s / 0.42) * 0.42 + 0.21) + 0.02;
+
+  // 從鏡頭看過去是正面、背面還是側面；heading 0 = 往 -z 走、往右轉是正
+  let camYaw = 0;
+  function facingOf(heading: number): Facing {
+    let d = heading - camYaw;
+    d = Math.atan2(Math.sin(d), Math.cos(d));
+    return Math.abs(d) < Math.PI * 0.27 ? 'up' : Math.abs(d) > Math.PI * 0.73 ? 'down' : d > 0 ? 'right' : 'left';
+  }
+  function pose(p: ReturnType<typeof makePerson>, colors: AvatarColors, x: number, y: number, z: number, heading: number, moving: boolean, clock: number): void {
+    const frame = moving ? (Math.floor(clock / 0.15) % 2 ? 'walkA' : 'walkB') : 'idle';
+    const t = frameTex(getAvatarFrame(colors, facingOf(heading), frame));
+    if (p.mat.map !== t) { const first = !p.mat.map; p.mat.map = t; p.mat.emissiveMap = t; if (first) p.mat.needsUpdate = true; }
+    p.m.position.set(x, y + (moving && Math.floor(clock / 0.15) % 2 ? 0.03 : 0), z);
+    p.m.rotation.y = Math.atan2(camera.position.x - x, camera.position.z - z);
+    p.shadow.position.set(x, y + 0.035, z);
+  }
+
+  // ── 後製：縮小模糊（景深、光暈共用）→ 合成 ──
+  const fsq = keep(new PlaneGeometry(2, 2));
+  const fsCam = new OrthographicCamera(-1, 1, 1, -1, 0, 1);
+  const target = keep(new WebGLRenderTarget(4, 4, { type: HalfFloatType, samples: 4 }));
+  target.depthTexture = new DepthTexture(4, 4);
+  const small = () => keep(new WebGLRenderTarget(4, 4, { type: HalfFloatType, depthBuffer: false, magFilter: LinearFilter, minFilter: LinearFilter }));
+  const [half, softA, softB, glowA, glowB] = [small(), small(), small(), small(), small()] as const;
+  const VS = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }';
+  const pass = (uniforms: Record<string, { value: unknown }>, fragmentShader: string) => {
+    const m = keep(new ShaderMaterial({ uniforms, vertexShader: VS, fragmentShader, depthTest: false, depthWrite: false, toneMapped: false }));
+    const sceneP = new Scene();
+    sceneP.add(new Mesh(fsq, m));
+    return { m, sceneP, uniforms };
+  };
+  const down = pass({ t: { value: null }, px: { value: new Vector2() } }, 'uniform sampler2D t; uniform vec2 px; varying vec2 vUv; void main(){ vec3 c = texture2D(t, vUv + px*vec2(-.5,-.5)).rgb + texture2D(t, vUv + px*vec2(.5,-.5)).rgb + texture2D(t, vUv + px*vec2(-.5,.5)).rgb + texture2D(t, vUv + px*vec2(.5,.5)).rgb; gl_FragColor = vec4(min(c * .25, vec3(8.)), 1.); }');
+  const blur = pass({ t: { value: null }, dir: { value: new Vector2() }, cut: { value: 0 } }, `uniform sampler2D t; uniform vec2 dir; uniform float cut; varying vec2 vUv;
+    vec3 s(vec2 u){ vec3 c = texture2D(t, u).rgb; float l = max(c.r, max(c.g, c.b)); return cut > 0. ? c * smoothstep(cut, cut * 2.2, l) : c; }
+    void main(){ vec3 c = s(vUv) * .2270; c += (s(vUv + dir*1.3846) + s(vUv - dir*1.3846)) * .3162; c += (s(vUv + dir*3.2308) + s(vUv - dir*3.2308)) * .0703; gl_FragColor = vec4(c, 1.); }`);
+  const final = pass({ t: { value: null }, soft: { value: null }, glow: { value: null }, depth: { value: null }, near: { value: camera.near }, far: { value: camera.far }, focus: { value: 5 }, bloom: { value: 1 }, warm: { value: 0 } }, `
+    uniform sampler2D t, soft, glow, depth; uniform float near, far, focus, bloom, warm; varying vec2 vUv;
+    void main(){
+      float d = texture2D(depth, vUv).x;
+      float z = near * far / (far - d * (far - near));
+      float coc = smoothstep(focus * 2.6, focus * 9.0, z) * 0.85 + smoothstep(focus * 0.5, focus * 0.16, z) * 0.95;
+      vec3 c = mix(texture2D(t, vUv).rgb, texture2D(soft, vUv).rgb, clamp(coc, 0., 1.));
+      c += texture2D(glow, vUv).rgb * bloom;
+      vec2 q = vUv - .5; c *= 1. - dot(q, q) * .62;
+      float l = dot(c, vec3(.2126, .7152, .0722));
+      c = mix(vec3(l), c, 1.1);
+      c *= mix(vec3(.93, .98, 1.09), vec3(1.035, 1.0, .955), clamp(warm + l * .5, 0., 1.));
+      gl_FragColor = vec4(max(c, 0.), 1.);
+      #include <tonemapping_fragment>
+      #include <colorspace_fragment>
+    }`);
+  final.m.toneMapped = true;
+  const draw = (p: { sceneP: Scene }, to: WebGLRenderTarget | null) => { renderer.setRenderTarget(to); renderer.render(p.sceneP, fsCam); };
+
+  let ratio = Math.min(window.devicePixelRatio || 1, 2);
+  let size = { w: 0, h: 0 };
+  function resize(): void {
+    const w = canvas.clientWidth;
+    const h = canvas.clientHeight;
+    if (!w || !h || (w === size.w && h === size.h)) return;
+    size = { w, h };
+    renderer.setPixelRatio(ratio);
+    renderer.setSize(w, h, false);
+    const [pw, ph] = [Math.round(w * ratio), Math.round(h * ratio)];
+    target.setSize(pw, ph);
+    half.setSize(pw >> 1, ph >> 1);
+    for (const x of [softA, softB, glowA, glowB]) x.setSize(pw >> 2, ph >> 2);
+    camera.aspect = w / h;
+    // 直的畫面：左右至少看得到這麼寬
+    camera.fov = Math.min(66, Math.max(44, (2 * Math.atan(Math.tan((50 * Math.PI) / 360) / camera.aspect) * 180) / Math.PI));
+    camera.updateProjectionMatrix();
+  }
+
+  // ── 日夜 ──
+  let night = o.night;
+  function setNight(v: boolean): void {
+    night = v;
+    const m = v ? NIGHT : DAY;
+    sun.color.set(m.sun);
+    sun.intensity = m.sunI;
+    hemi.color.set(m.sky);
+    hemi.groundColor.set(m.ground);
+    hemi.intensity = m.hemi;
+    fill.intensity = m.fill;
+    fog.color.set(m.fog);
+    fog.density = m.fogD;
+    (skyMat.uniforms.top!.value as Color).set(m.top);
+    (skyMat.uniforms.horizon!.value as Color).set(m.horizon);
+    skyMat.uniforms.stars!.value = v ? 1 : 0;
+    renderer.toneMappingExposure = m.exposure;
+    final.uniforms.bloom!.value = m.bloom;
+    final.uniforms.warm!.value = v ? 0 : 0.6;
+    if (v) lampMat.color.setRGB(3.6, 2.0, 0.85); else lampMat.color.set('#fff3dc');
+    dustMat.size = v ? 0.075 : 0.035;
+    dustMat.color.set(v ? '#d8ff8a' : '#ffe9b8');
+    renderer.shadowMap.needsUpdate = true;
+  }
+  setNight(night);
+
+  // ── 走路和鏡頭 ──
+  let yawOff = 0;
+  let pitch = 0;
+  let baseYaw = me.heading;
+  const camAt = new Vector3();
+  const lookAt = new Vector3();
+  let fresh = true;
+  function walk(dt: number): void {
+    const { x, y } = o.input();
+    me.moving = Math.hypot(x, y) > 0.15;
+    if (!me.moving) return;
+    const len = Math.max(1, Math.hypot(x, y));
+    // 畫面上的右／上 → 世界座標
+    const [fx, fz] = [Math.sin(camYaw), -Math.cos(camYaw)];
+    const dx = (-fz * x - fx * y) / len;
+    const dz = (fx * x - fz * y) / len;
+    const v = 3.1;
+    const nx = me.x + dx * v * dt;
+    const nz = me.z + dz * v * dt;
+    const n = nearest(nx, nz);
+    const lim = halfWidth(n.s) - (n.s > 12.5 && n.s < 62.5 ? 0.7 : 0.5);
+    const lat = Math.min(lim, Math.max(-lim, n.lat));
+    // 大鳥居的兩邊不通，隧道口也只能從中間進去
+    const s = Math.min(SHRINE_S - 3.35, n.s);
+    const q = toWorld(s, lat);
+    for (const t of solid) {
+      const d = Math.hypot(q.x - t.x, q.z - t.z);
+      if (d < t.r && d > 0.001) { q.x = t.x + ((q.x - t.x) / d) * t.r; q.z = t.z + ((q.z - t.z) / d) * t.r; }
+    }
+    me.x = q.x;
+    me.z = q.z;
+    me.s = s;
+    me.heading = Math.atan2(dx, -dz);
+    me.clock += dt;
+    yawOff *= Math.exp(-dt * 0.9);
+    pitch *= Math.exp(-dt * 0.9);
+    if (s < 0.1 && y > 0.2) o.onExit?.();
+  }
+  const inTunnel = (s: number) => Math.min(1, Math.max(0, (s - TUNNEL.from + 0.5) / 4)) * Math.min(1, Math.max(0, (TUNNEL.to + 9 - s) / 4));
+  function follow(dt: number): void {
+    const ahead = frameAt(Math.min(LENGTH - 2, me.s + 2.2));
+    const want = Math.atan2(ahead.tx, -ahead.tz);
+    const ease = fresh ? 1 : 1 - Math.exp(-dt * 3);
+    baseYaw += Math.atan2(Math.sin(want - baseYaw), Math.cos(want - baseYaw)) * ease;
+    camYaw = baseYaw + yawOff;
+    const k = inTunnel(me.s);
+    // 在隧道裡轉到側面：退到外面看整排鳥居
+    const side = Math.max(0, (Math.abs(Math.sin(yawOff)) - 0.5) * 2) * k;
+    const dist = 6.4 - k * 1.7 + side * 3.6;
+    const high = 2.35 - k * 0.55 + side * 1.2 + pitch * 1.6;
+    let cx = me.x - Math.sin(camYaw) * dist;
+    let cz = me.z + Math.cos(camYaw) * dist;
+    // 順著隧道看的時候鏡頭不要穿出柱子
+    const cn = nearest(cx, cz);
+    if (side < 0.05 && cn.s > TUNNEL.from - 1 && cn.s < TUNNEL.to + 1) {
+      const q = toWorld(cn.s, Math.min(0.62, Math.max(-0.62, cn.lat)));
+      cx = q.x;
+      cz = q.z;
+    }
+    const g = groundAt(cx, cz);
+    const cy = Math.max(g + 0.55, g + (me.y - g) * 0.25 * (1 - k) + high);
+    const move = fresh ? 1 : 1 - Math.exp(-dt * 7);
+    camAt.lerp(new Vector3(cx, cy, cz), move);
+    lookAt.lerp(new Vector3(me.x + Math.sin(camYaw) * 1.4, me.y + 1.72 - k * 0.12 - pitch * 0.6, me.z - Math.cos(camYaw) * 1.4), move);
+    camera.position.copy(camAt);
+    camera.lookAt(lookAt);
+    fresh = false;
+  }
+
+  const dummy = new Object3D();
+  const wrap = (v: number, n: number) => ((v % n) + n) % n;
+  function ambient(t: number): void {
+    leafSeeds.forEach((l, i) => {
+      const x = me.x - 9 + wrap(l.x + Math.sin(t * l.sway + l.p) * 0.8 + t * 0.12 - me.x, 18);
+      const z = me.z - 13 + wrap(l.z + Math.cos(t * l.sway * 0.7 + l.p) * 0.5 - me.z, 18);
+      dummy.position.set(x, me.y + 6.5 - wrap(t * l.v + l.p, 7.5), z);
+      // 太靠近鏡頭的一片會變成一大塊，先縮起來
+      dummy.scale.setScalar(dummy.position.distanceTo(camera.position) < 2.6 ? 0.001 : 1);
+      dummy.rotation.set(t * l.sway * 2 + l.p, t * l.sway + l.p, Math.sin(t + l.p));
+      dummy.updateMatrix();
+      leaves.setMatrixAt(i, dummy.matrix);
+    });
+    leaves.instanceMatrix.needsUpdate = true;
+    const dp = dustG.getAttribute('position');
+    dustSeeds.forEach((d, i) => {
+      dummy.position.set(me.x - 8 + wrap(d.x + Math.sin(t * 0.3 + d.p) * 0.7 - me.x, 16), me.y + 0.2 + d.y + Math.sin(t * 0.5 + d.p) * 0.35, me.z - 12 + wrap(d.z + Math.cos(t * 0.25 + d.p) * 0.7 - me.z, 16));
+      // 太靠近鏡頭的不畫，不然會變成一大塊
+      if (dummy.position.distanceTo(camera.position) < 2.8) dummy.position.y = -99;
+      dp.setXYZ(i, dummy.position.x, dummy.position.y, dummy.position.z);
+    });
+    dp.needsUpdate = true;
+    dustMat.opacity = night ? 0.55 + Math.sin(t * 1.7) * 0.25 : 0.42;
+    for (const f of flags) {
+      const p = f.mesh.geometry.getAttribute('position');
+      for (let i = 0; i < p.count; i += 1) p.setZ(i, Math.sin(t * 2 + f.phase + p.getX(i) * 4 - p.getY(i) * 1.6) * 0.07 * (p.getX(i) + 0.31));
+      p.needsUpdate = true;
+    }
+    for (const b of beams) {
+      const mat = b.m.material;
+      mat.opacity = night ? 0 : b.k * (0.65 + 0.35 * Math.sin(t * 0.35 + b.phase));
+      b.m.visible = mat.opacity > 0;
+      if (!b.m.visible) continue;
+      // 長邊順著陽光，寬邊垂直於視線
+      const view = camera.position.clone().sub(b.m.position).normalize();
+      const xAxis = SUN_DIR.clone().cross(view).normalize();
+      dummy.matrix.makeBasis(xAxis, SUN_DIR, xAxis.clone().cross(SUN_DIR));
+      b.m.quaternion.setFromRotationMatrix(dummy.matrix);
+    }
+    // 最近的幾盞燈
+    const near = lampsAt.map((l) => ({ l, d: Math.hypot(l.x - me.x, l.y - me.y - 1, l.z - me.z) })).sort((a, b) => a.d - b.d);
+    pool.forEach((p, i) => {
+      const n = near[i];
+      if (!n || !night) { p.intensity = 0; return; }
+      p.position.set(n.l.x, n.l.y, n.l.z);
+      const edge = near[pool.length]?.d ?? 20;
+      p.intensity = 4.2 * n.l.r * Math.min(1, Math.max(0, (edge - n.d) / 2.5)) * (0.94 + 0.06 * Math.sin(t * 7 + i * 3));
+    });
+    const k = inTunnel(me.s);
+    bounce.position.copy(camera.position);
+    bounce.intensity = (night ? 0.5 : 1.5) * k;
+  }
+
+  // ── 每一幀 ──
+  let raf = 0;
+  let last = 0;
+  let slow = 0;
+  let frameNo = 0;
+  function frame(ms: number): void {
+    raf = requestAnimationFrame(frame);
+    const dt = last ? Math.min(0.05, (ms - last) / 1000) : 0;
+    // 跑不動就降解析度（最低 1 倍），畫面順比較重要
+    if (last && frameNo > 40) {
+      slow = slow * 0.95 + (ms - last) * 0.05;
+      if (slow > 27 && ratio > 1) { ratio = Math.max(1, ratio - 0.25); size = { w: 0, h: 0 }; slow = 16; frameNo = 0; }
+    }
+    last = ms;
+    frameNo += 1;
+    resize();
+    if (!size.w) return;
+    const t = ms / 1000;
+    time.value = t;
+    walk(dt);
+    me.y += (stepY(me.s) - me.y) * (dt ? 1 - Math.exp(-dt * 16) : 1);
+    follow(dt);
+    pose(hero, o.colors(), me.x, me.y, me.z, me.heading, me.moving, me.clock);
+    for (const v of visitors) {
+      const span = 62;
+      const u = ((t * v.v) / span + v.p) % 2;
+      const s = 4 + (u < 1 ? u : 2 - u) * span;
+      const q = toWorld(s, v.lat);
+      const f = frameAt(s);
+      const dir = u < 1 ? 1 : -1;
+      pose(v.body, v.colors, q.x, stepY(s), q.z, Math.atan2(f.tx * dir, -f.tz * dir), true, t);
+      // 擋在鏡頭和自己中間的人慢慢變透明
+      const gap = Math.hypot(q.x - camera.position.x, q.z - camera.position.z) - Math.hypot(me.x - camera.position.x, me.z - camera.position.z);
+      v.body.mat.opacity = Math.min(1, Math.max(0, (gap - 0.1) / 1.2));
+      v.body.m.visible = v.body.mat.opacity > 0.02;
+    }
+    ambient(t);
+    sky.position.copy(camera.position);
+
+    renderer.toneMapping = NoToneMapping;
+    renderer.setRenderTarget(target);
+    renderer.render(scene, camera);
+    const [pw, ph] = [target.width, target.height];
+    down.uniforms.t!.value = target.texture;
+    (down.uniforms.px!.value as Vector2).set(1 / pw, 1 / ph);
+    draw(down, half);
+    const dir = blur.uniforms.dir!.value as Vector2;
+    const run = (src: Texture, dx: number, dy: number, cut: number, to: WebGLRenderTarget) => { blur.uniforms.t!.value = src; dir.set(dx * (4 / pw), dy * (4 / ph)); blur.uniforms.cut!.value = cut; draw(blur, to); };
+    run(half.texture, 1, 0, 0, softA);
+    run(softA.texture, 0, 1, 0, softB);
+    run(half.texture, 1, 0, night ? 0.75 : 1.0, glowA);
+    run(glowA.texture, 0, 1, 0, glowB);
+    run(glowB.texture, 2.4, 0, 0, glowA);
+    run(glowA.texture, 0, 2.4, 0, glowB);
+    final.uniforms.t!.value = target.texture;
+    final.uniforms.soft!.value = softB.texture;
+    final.uniforms.glow!.value = glowB.texture;
+    final.uniforms.depth!.value = target.depthTexture;
+    final.uniforms.focus!.value = camAt.distanceTo(hero.m.position);
+    renderer.toneMapping = NeutralToneMapping;
+    draw(final, null);
+  }
+  raf = requestAnimationFrame(frame);
+
+  return {
+    setNight,
+    look(dYaw, dPitch) {
+      yawOff = Math.atan2(Math.sin(yawOff + dYaw), Math.cos(yawOff + dYaw));
+      pitch = Math.min(1.1, Math.max(-0.55, pitch + dPitch));
+    },
+    jump(s, lat = 0, yaw = 0, p = 0) {
+      const q = toWorld(s, lat);
+      Object.assign(me, { s, x: q.x, z: q.z, y: stepY(s) });
+      const f = frameAt(s);
+      me.heading = Math.atan2(f.tx, -f.tz);
+      yawOff = yaw;
+      pitch = p;
+      fresh = true;
+    },
+    dispose() {
+      cancelAnimationFrame(raf);
+      target.depthTexture?.dispose();
+      junk.forEach((x) => x.dispose());
+      leaves.dispose();
+      renderer.dispose();
+      renderer.forceContextLoss();
+    },
+  };
+}

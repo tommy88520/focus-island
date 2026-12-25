@@ -43,6 +43,13 @@
         <button type="button" class="pixel-btn pixel-btn--primary h-9 px-5 text-xs" :disabled="fortuneCooldown" @click="drawFortune">{{ fortune ? city.fortune.again[locale] : city.fortune.draw[locale] }}</button>
       </div>
 
+      <!-- 立體實景：走到入口跳出按鈕 -->
+      <div v-else-if="view3dNear && city.view3d" class="pixel-panel absolute bottom-3 left-1/2 z-10 w-[min(20rem,calc(100%-1.5rem))] -translate-x-1/2 px-4 py-3 text-center" @click.stop>
+        <p class="!mb-1 text-sm font-black">⛩️ {{ city.view3d.title[locale] }}</p>
+        <p class="!mb-2 text-[11px] leading-relaxed text-[color:var(--px-muted)]">{{ city.view3d.text[locale] }}</p>
+        <button type="button" class="pixel-btn pixel-btn--primary h-11 px-6 text-sm" :disabled="view3dLoading" @click="openView3d">{{ view3dLoading ? (locale === 'zh-TW' ? '載入中…' : 'Loading…') : (locale === 'zh-TW' ? '走進去' : 'Step inside') }}</button>
+      </div>
+
       <!-- 地標介紹 -->
       <div v-else-if="info" class="pixel-panel absolute bottom-3 left-1/2 z-10 w-[min(22rem,calc(100%-1.5rem))] -translate-x-1/2 px-4 py-3" @click.stop>
         <div class="!flex !flex-nowrap items-start justify-between gap-2">
@@ -108,6 +115,7 @@
         <p class="!mb-0 !text-[11px] font-black leading-snug">{{ floorNow.no }}F {{ TRIAL_TEXT[floorNow.trial].name[locale] }} {{ prefs.tower.passed.includes(floorNow.trial) ? '✅' : '' }}</p>
         <p v-if="!prefs.tower.passed.includes(floorNow.trial)" class="!mb-0 !text-[10px] font-bold leading-snug text-[color:var(--px-muted)]">{{ TRIAL_TEXT[floorNow.trial].todo[locale] }}{{ trialProgress }}</p>
       </div>
+      <component :is="view3dComp" v-if="view3dComp" :night="isNight()" :title="city.view3d?.title[locale] ?? ''" @close="closeView3d" />
       <!-- 電梯過場 -->
       <Transition name="lift">
         <div v-if="lifting" class="absolute inset-0 z-20 !flex items-center justify-center bg-[#1c1830] text-center">
@@ -140,7 +148,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch, type Component } from 'vue';
 import type { MyPosition, Reader, RemotePlayer, ProfilePerson, WhisperId } from 'src/pages/index/composables/useLibrarySocket';
 import { createPositionSync, createRemoteView, remoteColors, remoteLabel, type ShownRemote } from 'src/pages/index/sceneRemotes';
 import type { Seat } from 'src/pages/index/components/SeatGrid.vue';
@@ -346,6 +354,29 @@ function drawFortune(): void {
   }, 2500);
 }
 
+// ── 立體實景：按了才下載 three.js；開著的時候 2D 地圖停下來，人留在入口 ──
+const view3dNear = ref(false);
+const view3dLoading = ref(false);
+const view3dComp = shallowRef<Component>();
+let gone = false;
+async function openView3d(): Promise<void> {
+  if (view3dLoading.value || view3dComp.value || props.disabled) return;
+  view3dLoading.value = true;
+  keys.clear();
+  try {
+    const mod = await import('src/pages/index/components/InariView3D.vue');
+    if (!gone && !props.disabled) view3dComp.value = mod.default;
+  } catch {
+    Notify.create({ message: locale.value === 'zh-TW' ? '立體實景載入失敗，重新整理再試一次' : 'Could not load the 3D view. Refresh and try again.', color: 'negative', position: 'top' });
+  }
+  view3dLoading.value = false;
+}
+function closeView3d(): void {
+  view3dComp.value = undefined;
+  keys.clear();
+  containerRef.value?.focus({ preventScroll: true });
+}
+
 function closeInfo(): void {
   info.value = null;
   containerRef.value?.focus({ preventScroll: true });
@@ -490,6 +521,7 @@ function updateWalk(dt: number): void {
   pierOpen.value = !stationOpen.value && !gateOpen.value && !!city.pier && Math.hypot(me.x - city.pier.x, me.y - city.pier.y) < 1.6;
   fortuneOpen.value = !stationOpen.value && !gateOpen.value && !pierOpen.value && !!city.fortune && inRect(me.x, me.y, city.fortune.at);
   if (!fortuneOpen.value) fortune.value = null;
+  view3dNear.value = !!city.view3d && !props.disabled && !stationOpen.value && Math.hypot(me.x - city.view3d.at.x, me.y - city.view3d.at.y) < 1.3;
   deskOpen.value = !stationOpen.value && !!city.desk && !hasPassed('card') && inRect(me.x, me.y, city.desk);
   if (floorNow.value?.trial === 'maze' && !hasPassed('maze')) {
     const exit = floorNow.value.lifts[1];
@@ -1072,8 +1104,10 @@ function frame(time: number): void {
   const seconds = time / 1000;
   const dt = last ? Math.min(0.05, seconds - last) : 0;
   last = seconds;
-  updateWalk(dt);
-  updateSecret(dt);
+  if (!view3dComp.value) {
+    updateWalk(dt);
+    updateSecret(dt);
+  }
   shownRemotes = viewRemotes(props.remotePlayers, city.id, dt);
   const r2 = (v: number) => Math.round(v * 100) / 100;
   const item = heldItemNow();
@@ -1084,7 +1118,7 @@ function frame(time: number): void {
       : { x: r2(me.x), y: r2(me.y), facing: me.facing, moving: me.moving, scene: city.id, ...(item ? { item } : {}) },
     seconds,
   );
-  render(seconds);
+  if (!view3dComp.value) render(seconds);
 }
 
 // ── 輸入 ──
@@ -1137,6 +1171,8 @@ function confirmLeave(): void {
 watch(
   () => props.disabled,
   (disabled) => {
+    // 開始專注：人要坐在 2D 地圖的座位上
+    if (disabled && view3dComp.value) closeView3d();
     if (disabled) return;
     leaveConfirmOpen.value = false;
     const action = leaveAction;
@@ -1154,6 +1190,7 @@ function nearInfo(): CityInfo | null {
 }
 
 function onKeyDown(event: KeyboardEvent): void {
+  if (view3dComp.value) return;
   if (ignoreKey(event) || event.metaKey || event.ctrlKey || event.altKey) return;
   if (props.disabled && (KEY_MAP[event.code] || ['KeyE', 'Space'].includes(event.code))) {
     event.preventDefault();
@@ -1168,7 +1205,8 @@ function onKeyDown(event: KeyboardEvent): void {
   }
   if (event.code === 'KeyE' || event.code === 'Space') {
     event.preventDefault();
-    if (deskOpen.value) passTrial('card');
+    if (view3dNear.value) void openView3d();
+    else if (deskOpen.value) passTrial('card');
     else if (stationOpen.value) {
       if (!city.floors) emit('leave');
     }
@@ -1278,6 +1316,7 @@ watch(
 );
 
 onBeforeUnmount(() => {
+  gone = true;
   cancelAnimationFrame(rafId);
   liftTimers.forEach((id) => window.clearTimeout(id));
   window.removeEventListener('keydown', onKeyDown);
