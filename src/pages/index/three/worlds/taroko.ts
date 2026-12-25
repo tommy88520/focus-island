@@ -46,11 +46,12 @@ function build(kit: Kit): Built {
   add(block, cliffMat);
   add(open, cliffMat, false);
   // 隧道裡面：燈一直開著
-  const bore = new Rock(BULBS.filter((b) => b.where === 'tunnel' || b.where === 'back').map((b): RockLight => ({ x: b.x, y: b.y - 0.2, z: b.z, r: 4.6, color: '#ff9c3e', k: 2.7 })));
+  const bore = new Rock(BULBS.filter((b) => b.where === 'tunnel' || b.where === 'back').map((b): RockLight => ({ x: b.x, y: b.y - 0.2, z: b.z, r: 5.4, color: '#ff9c3e', k: 2.7 })));
   bore.tunnel(PATH, BORE, { day: 0.8, dark: 0.2 });
   bore.tunnel(PATH, BACK_BORE, { day: 0.8, dark: 0.16, ends: [false, true] });
   const boreGlow = { value: 1 };
-  add(bore.build(), marbleMaterial(kit, marble, detail, { glow: boreGlow, wet: { value: 0.7 } }), false);
+  // 洞壁自己也要擋光，不然太陽和月亮會穿過山照在牆上
+  add(bore.build(), marbleMaterial(kit, marble, detail, { glow: boreGlow, wet: { value: 0.7 } }));
 
   // ═══ 橋、步道、觀景台、祠 ═══
   const t = new Parts();
@@ -306,7 +307,7 @@ export const world: World = {
   tunnel: { from: S_IN + 1, to: S_OUT - 5 },
   walled: { from: S_IN - 2, to: S_OUT + 1 },
   confine,
-  lookUp: (s) => 1.1 * (1 - smooth(8, 16, s)) + 1.6 * smooth(S_OUT, S_OUT + 6, s) * (1 - smooth(S_DECK - 8, S_DECK, s)) + 0.5 * smooth(S_DECK, S_DECK + 4, s),
+  lookUp: (s) => 1.1 * (1 - smooth(8, 16, s)) + 1 * smooth(S_OUT, S_OUT + 6, s) * (1 - smooth(S_DECK - 8, S_DECK, s)) + 0.5 * smooth(S_DECK, S_DECK + 4, s),
   lampColor: '#ffb060',
   bounce: '#ffb878',
   nightDust: '#ffd98a',

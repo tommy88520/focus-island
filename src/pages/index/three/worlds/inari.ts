@@ -116,7 +116,7 @@ function build(kit: Kit): Built {
   // 參道口的攤子
   const carts = stalls(kit, [
     { shop: 0, ...beside(PATH, 3.35, -5.5), name: '抹茶霜淇淋', awning: '#4f8a3c', goods: ['#9cc46a', '#86b254', '#b4d488'], ware: 'cup', keeper: [3, 4, 1, 4] },
-    { shop: 1, ...beside(PATH, SHRINE_S - 6.6, 5.6), name: '生八橋', awning: '#7a4a8a', goods: ['#f0e4cc', '#cfe0a8', '#e0b8a0'], keeper: [1, 5, 0, 2] },
+    { shop: 1, ...beside(PATH, SHRINE_S - 6.6, -5.6), name: '生八橋', awning: '#7a4a8a', goods: ['#f0e4cc', '#cfe0a8', '#e0b8a0'], keeper: [1, 5, 0, 2] },
   ]);
 
   return {

@@ -556,6 +556,18 @@ export function createView(canvas: HTMLCanvasElement, o: ViewOptions, world: Wor
     const f = frameAt(Math.min(LENGTH - 2, Math.max(0, s)));
     return Math.atan2(f.tx, -f.tz);
   };
+  // 走到第幾公尺、離路中間多遠。path.nearest 是一格一格算的，彎道內側會把每一步抵銷掉、人停在原地，所以走路用這個平順的
+  const lane = (s: number) => {
+    const [a, b, c] = [toWorld(s + 0.4, 0), toWorld(s - 0.4, 0), toWorld(s, 0)];
+    const len = Math.hypot(a.x - b.x, a.z - b.z) || 1;
+    return { x: c.x, z: c.z, tx: (a.x - b.x) / len, tz: (a.z - b.z) / len };
+  };
+  const project = (x: number, z: number) => {
+    let s = nearest(x, z).s;
+    let f = lane(s);
+    for (let i = 0; i < 4; i += 1) { s += (x - f.x) * f.tx + (z - f.z) * f.tz; f = lane(s); }
+    return { s, lat: -(x - f.x) * f.tz + (z - f.z) * f.tx };
+  };
   // 路有多窄：0 是廣場，1 是隧道
   const narrow = (s: number) => Math.min(1, Math.max(0, (4 - halfWidth(s)) / 1.8));
   // cy：鏡頭的方向；goal：想轉到的方向；glance：邊走邊拖曳時暫時看旁邊
@@ -575,6 +587,7 @@ export function createView(canvas: HTMLCanvasElement, o: ViewOptions, world: Wor
   let latchAng = 0;
   let lastAng = 0;
   let stuck = 0;
+  let round: { c: { x: number; z: number; r: number }; way: number; left: number } | null = null;
   let side: 1 | -1 = -1;
   const camAt = new Vector3();
   const lookAt = new Vector3();
@@ -676,13 +689,20 @@ export function createView(canvas: HTMLCanvasElement, o: ViewOptions, world: Wor
   }
   let nearShop: number | null = null;
   let nearRide: number | null = null;
+  // 直直走在路中間也要按得到：範圍至少到路中間再多半公尺（離路太遠的不算）
+  const centre = new WeakMap<object, number>();
+  const toLane = (x: { x: number; z: number }) => {
+    let d = centre.get(x);
+    if (d === undefined) { d = nearest(x.x, x.z).dist; centre.set(x, d); }
+    return d < 6.5 ? d + 0.6 : 0;
+  };
   function checkSpots(t: number): void {
     const pick = (list: readonly { x: number; z: number; r?: number }[], reach: number, ok: (i: number) => boolean) => {
       let best: number | null = null;
       let bd = Infinity;
       if (!riding && !sitting) list.forEach((x, i) => {
         const d = Math.hypot(me.x - x.x, me.z - x.z);
-        if (d < (x.r ?? reach) && d < bd && ok(i)) { bd = d; best = i; }
+        if (d < Math.max(x.r ?? reach, toLane(x)) && d < bd && ok(i)) { bd = d; best = i; }
       });
       return best as number | null;
     };
@@ -695,10 +715,10 @@ export function createView(canvas: HTMLCanvasElement, o: ViewOptions, world: Wor
   // 離空位夠近就告訴外面（跳「坐下」的按鈕）；2.6：走在路中間經過路邊的長椅也要看得到
   function checkSeats(): void {
     let best: number | null = null;
-    let bd = world.sitRange ?? 2.6;
+    let bd = Infinity;
     if (!sitting && !riding) for (const x of built.seats) {
       const d = Math.hypot(me.x - x.x, me.z - x.z);
-      if (d < bd && seatFree(x.index)) { bd = d; best = x.index; }
+      if (d < bd && d < Math.max(world.sitRange ?? 2.6, toLane(x)) && seatFree(x.index)) { bd = d; best = x.index; }
     }
     if (best !== nearSeat) { nearSeat = best; o.onNearSeat?.(best); }
   }
@@ -770,24 +790,53 @@ export function createView(canvas: HTMLCanvasElement, o: ViewOptions, world: Wor
 
     // 貼到路邊就順著路走，不會卡在柱子上
     const lim = halfWidth(me.s) - margin(me.s);
-    const now = nearest(me.x, me.z);
-    const edge = Math.abs(now.lat) > lim - 0.06 && Math.sign(now.lat) === Math.sign(Math.sin(rel)) && narrow(me.s) > 0.5;
+    const now = project(me.x, me.z);
+    const out = Math.abs(now.lat) > lim - 0.06 && Math.sign(now.lat) === Math.sign(Math.sin(rel));
+    const slim = narrow(me.s) > 0.5;
+    // 寬的地方：斜斜地推才順著走；正對著邊邊推就是要停在那裡看風景
+    const hug = out && !slim && Math.abs(Math.cos(rel)) > 0.25;
+    const edge = (out && slim) || hug;
     stuck = edge ? stuck + dt : 0;
     const go = edge && (Math.abs(Math.cos(rel)) > 0.25 || stuck > 0.25) ? (along > 0 ? 0 : Math.PI) : rel;
     const dir = base + go;
     const v = 3.1 * Math.min(1, Math.hypot(x, y)) * (world.pace?.(me.s) ?? 1);
-    const n = nearest(me.x + Math.sin(dir) * v * dt, me.z - Math.cos(dir) * v * dt);
+    const n = project(me.x + Math.sin(dir) * v * dt, me.z - Math.cos(dir) * v * dt);
     const s = Math.min(world.end, n.s);
     const room = halfWidth(s) - margin(s);
     // 直直走的時候慢慢回到路中間，不會一路貼著柱子、最後撞上狐狸
     const lean = norm(go - (along > 0 ? 0 : Math.PI));
     const straight = !edge && Math.abs(lean) < 0.35 && (latched || Math.abs(ang) < 0.25);
     const mid = n.lat * (straight ? Math.exp(-dt * 0.5) : 1);
-    const q = toWorld(s, Math.min(room, Math.max(-room, mid)));
+    const [f, lat] = [lane(s), Math.min(room, Math.max(-room, mid))];
+    const q = { x: f.x - f.tz * lat, z: f.z + f.tx * lat };
     // 大鳥居的柱子、狐狸、燈籠
-    for (const c of solid) {
-      const d = Math.hypot(q.x - c.x, q.z - c.z);
-      if (d < c.r && d > 0.001) { q.x = c.x + ((q.x - c.x) / d) * c.r; q.z = c.z + ((q.z - c.z) / d) * c.r; }
+    const push = () => {
+      let hit: (typeof solid)[number] | null = null;
+      for (const c of solid) {
+        const d = Math.hypot(q.x - c.x, q.z - c.z);
+        if (d < c.r && d > 0.001) { q.x = c.x + ((q.x - c.x) / d) * c.r; q.z = c.z + ((q.z - c.z) / d) * c.r; hit = c; }
+      }
+      return hit;
+    };
+    const hit = push();
+    // 貼著路邊撞到椅子、攤車：從靠路中間那一側繞過去，不要原地踏步；開始繞就繞到旁邊沒擋住為止
+    if (!round && hit && Math.abs(Math.cos(go)) > 0.25) {
+      const at = project(q.x, q.z);
+      if (Math.abs(at.lat) > 0.3 && (at.s - me.s) * along < 0.3 * v * dt) {
+        const g = lane(me.s);
+        const way = -(me.z - hit.z) * (g.x - me.x) + (me.x - hit.x) * (g.z - me.z) >= 0 ? 1 : -1;
+        round = { c: hit, way, left: 0.4 + hit.r * 1.2 };
+      }
+    }
+    if (round) {
+      const { c, way } = round;
+      const [dx, dz] = [me.x - c.x, me.z - c.z];
+      const d = Math.hypot(dx, dz) || 1;
+      const g = lane(me.s);
+      round.left -= dt;
+      // 繞過最寬的地方、離開它、或繞太久了就放手
+      if (round.left <= 0 || d > c.r + 0.2 || Math.abs(Math.cos(go)) < 0.25 || (dx * g.tx + dz * g.tz) * along > 0) round = null;
+      else { q.x = me.x - (dz / d) * way * v * dt; q.z = me.z + (dx / d) * way * v * dt; push(); }
     }
     me.x = q.x;
     me.z = q.z;
@@ -797,7 +846,11 @@ export function createView(canvas: HTMLCanvasElement, o: ViewOptions, world: Wor
 
     // 往前直走：鏡頭順便慢慢對正參道
     if (straight && !latched) rel = norm(rel - lean * 0.35);
-    goal = viewYaw(latched || straight || narrow(s) > 0.99 ? rel : norm(cy + ang * 0.5 - base), s);
+    const turnTo = latched || straight || narrow(s) > 0.99 ? rel : norm(cy + ang * 0.5 - base);
+    // 一直斜斜往前推：最多偏這麼多，不會轉到面對路邊、或轉回頭一直繞圈；本來就看著旁邊的不拉回來
+    const face = along > 0 ? 0 : Math.PI;
+    const most = hug ? 0.3 : Math.max(0.8, Math.abs(norm(cy - base - face)));
+    goal = viewYaw(chase && !latched && !straight ? face + Math.max(-most, Math.min(most, norm(turnTo - face))) : turnTo, s);
     if (time.value - lookedAt > 0.6) {
       glance *= Math.exp(-dt * 1.4);
       if (Math.abs(glance) < 0.002) glance = 0;

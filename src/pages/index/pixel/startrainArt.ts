@@ -1247,6 +1247,15 @@ export const STARTRAIN: CityDef = {
   seats: STARTRAIN_SEATS,
   drawSeat: (c, i) => drawSeat(c, i),
   shops: STARTRAIN_SHOPS,
+  view3d: [
+    {
+      id: 'startrain',
+      emoji: '🌌',
+      at: { x: 22.2, y: 19.3 },
+      title: { 'zh-TW': '星空鐵道 · 立體實景', 'en-US': 'Starlight Railway in 3D' },
+      text: { 'zh-TW': '穿過發光的花園走上月台，坐進車廂窗邊。列車開動，銀河從窗外慢慢流過。', 'en-US': 'Walk through the glowing garden to the platform and take a window seat. The train sets off and the galaxy drifts past.' },
+    },
+  ],
   infos: [
     {
       at: r(ST.loco.x0 - 0.6, 9, ST.loco.x1, ST.rail),

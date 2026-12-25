@@ -156,7 +156,7 @@ function build(kit: Kit): Built {
     spots.forEach((dx, i) => { const v = t.world(dx, seatY, 0.02); seats.push({ index: first + i, x: v.x, y: v.y, z: v.z, face, view }); });
   };
   // 北邊：天燈店前面，看著老街往回亮過來
-  sit(-2.5, 0, 20 - 26.4, 0.95, 0, [-0.45, 0.45], 0.48, { yaw: 0.06, dist: 4.4, up: 1.3, aim: 1.75 });
+  sit(-2.5, 0, 20 - 26.4, 0.95, 0, [-0.45, 0.45], 0.48, { yaw: 0.34, dist: 3.7, up: 0.95, aim: 1.5 });
   bench(t);
   // 南邊：冰品店前面的空地，整條街和天空都在前面
   sit(2.3, 0, 20 - 8, -0.62, 2, [-0.45, 0.45], 0.48, { yaw: -0.44, dist: 4.5, up: 1.5, aim: 1.95 });
