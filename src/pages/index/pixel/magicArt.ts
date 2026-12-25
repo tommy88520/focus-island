@@ -2173,6 +2173,15 @@ export const MAGIC: CityDef = {
   drawSeat: (c, i) => drawSeat(c, i),
   drawSeatFront: (c, i) => drawSeatFront(c, i),
   shops: MAGIC_SHOPS,
+  view3d: [
+    {
+      id: 'magic',
+      emoji: '📖',
+      at: { x: 28, y: 19.4 },
+      title: { 'zh-TW': '浮空書院 · 立體實景', 'en-US': 'The Floating Academy in 3D' },
+      text: { 'zh-TW': '從傳送陣走進看不到頂的大書塔，坐在長桌前讀書，或到星空露台看月亮。', 'en-US': 'Walk from the portal into a book tower with no visible top, then read at a long table or watch the moon from the terrace.' },
+    },
+  ],
   fortune: {
     at: r(MG.tent.x - 1.8, MG.tent.line, MG.tent.x + 1.8, MG.tent.line + 1.3),
     label: { x: MG.tent.x, y: MG.tent.line - 5.4 },

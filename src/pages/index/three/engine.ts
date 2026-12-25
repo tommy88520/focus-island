@@ -135,6 +135,8 @@ export interface World {
   walled?: { from: number; to: number };
   // 背後視角往前看的時候抬頭多少（公尺，鏡頭也跟著放低一點）：遠處有高塔的時候用
   lookUp?: (s: number) => number;
+  // 往上拖的時候再多抬頭幾公尺（背後視角和坐著）：抬頭很有看頭的地方用（書塔裡面）。預設不變
+  gaze?: (s: number) => number;
   // 燈光、隧道裡反光、晚上飄的光點的顏色
   lampColor?: string;
   bounce?: string;
@@ -988,6 +990,7 @@ export function createView(canvas: HTMLCanvasElement, o: ViewOptions, world: Wor
         to.y += lift;
       }
     }
+    if (world.gaze && mode === 'back' && !riding && pitch < 0) to.y += (world.gaze(me.s) * -pitch) / 0.55;
     if (!riding) world.confine?.(at, me);
     if (riding) { tight = veil = 0; pull = 1; }
     else if (mode === 'back' || mode === 'side') keepClear(at, to, dt, through || mode === 'side', !sitting && mode === 'back' && Math.abs(Math.sin(yaw - pathYaw(me.s))) > 0.5);
