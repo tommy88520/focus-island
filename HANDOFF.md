@@ -3,12 +3,12 @@
 > 固定 7 段、整份改寫、**≤4KB**。**只在 master 上改這份**（兩台電腦靠它互通，方法見 `.claude/skills/handoff`）。細節 grep `docs/HANDOFF_ARCHIVE.md`。
 
 ## 1. 版本
-- 正式站：前端 v1.47.0（`b9a74f7`，十四張 3D，都能坐下專注、買東西）、後端 `ec422a3`（座位到 908）。master 上等部署：星空鐵道、運河水都、浮雲群島 3D、貼邊走不卡住、按鈕從路中間都按得到、稻荷座位鏡頭、太魯閣隧道。
+- 正式站：前端 v1.47.0（`b9a74f7`，十四張 3D，都能坐下專注、買東西）、後端 `ec422a3`（座位到 908）。master 上等部署：星空鐵道、運河水都、浮雲群島、福岡屋台 3D、貼邊走不卡住、按鈕從路中間都按得到、稻荷座位鏡頭、太魯閣隧道。
 - 上線每次都要他點頭；**後端先部署、前端後**。傳送門：`users.perks.teleport`，已給他的帳號（好友碼 SJPH4R＝id 1）。
 
 ## 2. 進行中
-- 〔筆電・master・12-25〕立體實景：助手在畫 giantwood、magic、shuri、nakasu（都還沒 commit，在筆電工作目錄）。規格 `docs/WORLD3D_BRIEF.md`，順序 `docs/PLAN_3D.md`。
-- 另一個 session 檢查畫好的 3D 圖、規劃下一批（不改 src），問題傳給這邊修。接著：beihai → PLAN_3D 第六批。12-25 20:12 有排程接著做（不部署）。
+- 〔筆電・master・12-25〕立體實景：助手在畫 giantwood、magic、shuri、beihai（都還沒 commit，在筆電工作目錄）。規格 `docs/WORLD3D_BRIEF.md`，順序 `docs/PLAN_3D.md`。
+- 另一個 session 檢查畫好的 3D 圖、規劃下一批（不改 src），問題傳給這邊修。接著：PLAN_3D 第六批。
 
 ## 3. 等使用者決定
 1. （立體實景 12-25 已決定：京都先上線、要能坐下、18 張名單順序照規劃）

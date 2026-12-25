@@ -966,6 +966,15 @@ export const FUKUOKA: CityDef = {
   drawSeat: (c, i) => drawSeat(c, i),
   drawSeatFront: (c, i) => drawSeatFront(c, i),
   shops: FUKUOKA_SHOPS,
+  view3d: [
+    {
+      id: 'nakasu',
+      emoji: '🏮',
+      at: { x: 27.5, y: 21.5 },
+      title: { 'zh-TW': '中洲屋台 · 立體實景', 'en-US': 'Nakasu Yatai in 3D' },
+      text: { 'zh-TW': '從霓虹巷子走到那珂川邊，掀開暖簾坐進屋台，跟老闆面對面；再過橋到對岸的柳樹下，看整排燈光倒映在河上。', 'en-US': 'Walk out of a neon alley to the Naka River, slip under the noren and sit face to face with the yatai owner, then cross the bridge and watch the whole row of lights ripple on the water.' },
+    },
+  ],
   fortune: {
     at: r(haidenX - 2.4, FK.haiden.line, haidenX + 2.4, FK.haiden.line + 1.6),
     label: { x: haidenX, y: FK.haiden.line - 6.2 },
