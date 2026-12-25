@@ -866,6 +866,15 @@ export const OKINAWA: CityDef = {
   seats: OKINAWA_SEATS,
   drawSeat: (c, i) => drawSeat(c, i),
   shops: OKINAWA_SHOPS,
+  view3d: [
+    {
+      id: 'shuri',
+      emoji: '🏯',
+      at: { x: 24.5, y: 21.2 },
+      title: { 'zh-TW': '首里城 · 立體實景', 'en-US': 'Shuri Castle in 3D' },
+      text: { 'zh-TW': '穿過守禮門，沿著弧形石牆走上石階，在展望台看看那霸的海；走進城門，紅白條紋的御庭和朱紅色的正殿就在眼前。', 'en-US': 'Pass under Shureimon, climb the steps between curving limestone walls and pause at the lookout over the sea, then walk through the castle gate to the red-and-white courtyard and the vermilion Seiden.' },
+    },
+  ],
   fortune: {
     at: r(shrineX - 2.4, OK.shrine.line, shrineX + 2.4, OK.cliff.edge),
     label: { x: shrineX, y: OK.shrine.line - 5.2 },
