@@ -1136,7 +1136,10 @@ export function createView(canvas: HTMLCanvasElement, o: ViewOptions, world: Wor
       // 擋在鏡頭和自己中間的人慢慢變透明
       const away = Math.hypot(q.x - camera.position.x, q.z - camera.position.z);
       const gap = mode === 'back' ? away - Math.hypot(me.x - camera.position.x, me.z - camera.position.z) : mode === 'first' ? away - 0.3 : 9;
-      v.body.person.setOpacity(Math.min(1, Math.max(0, (gap - 0.1) / 1.2)));
+      const seenK = Math.min(1, Math.max(0, (gap - 0.1) / 1.2));
+      v.body.person.setOpacity(seenK);
+      // 人淡掉，腳下的影子也跟著縮掉
+      v.body.shadow.scale.set(0.95 * seenK, 0.7 * seenK, 1);
     }
     updateBadges(t, !riding && (built.badges?.() ?? true));
     ambient(t);

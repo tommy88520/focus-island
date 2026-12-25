@@ -2041,6 +2041,15 @@ export const CANALCITY: CityDef = {
   seats: CANALCITY_SEATS,
   drawSeat,
   shops: CANALCITY_SHOPS,
+  view3d: [
+    {
+      id: 'canalcity',
+      emoji: '🛶',
+      at: { x: 29, y: 29.6 },
+      title: { 'zh-TW': '運河水都 · 立體實景', 'en-US': 'The Canal City in 3D' },
+      text: { 'zh-TW': '從水上巴士碼頭走過大石橋，在鐘樓廣場坐下來，看整排燈光倒映在水面，小船慢慢划過。', 'en-US': 'Stroll from the water-bus pier over the great stone bridge, then sit in Clock Square as the lights ripple on the canal and little boats drift by.' },
+    },
+  ],
   infos: [
     {
       at: r(CC.tower.x - 1.7, CC.tower.y - 10.6, CC.tower.x + 1.7, CC.tower.y),

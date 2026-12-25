@@ -104,6 +104,7 @@ const WORLDS: Record<CityView3d['id'], () => Promise<{ world: World }>> = {
   shifen: () => import('src/pages/index/three/worlds/shifen'),
   xiaoliuqiu: () => import('src/pages/index/three/worlds/xiaoliuqiu'),
   startrain: () => import('src/pages/index/three/worlds/startrain'),
+  canalcity: () => import('src/pages/index/three/worlds/canalcity'),
 };
 
 export interface Seat3d {
