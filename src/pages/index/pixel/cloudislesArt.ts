@@ -2794,6 +2794,15 @@ export const CLOUDISLES: CityDef = {
   drawSeat: (c, i) => drawSeat(c, i),
   drawSeatFront: (c, i) => drawSeatFront(c, i),
   shops: CLOUDISLES_SHOPS,
+  view3d: [
+    {
+      id: 'cloudisles',
+      emoji: '🎈',
+      at: { x: 28.3, y: 36.2 },
+      title: { 'zh-TW': '浮雲群島 · 立體實景', 'en-US': 'The Floating Cloud Isles in 3D' },
+      text: { 'zh-TW': '走過會晃的吊橋，踩著發光的石板到瞭望島，坐下來看一整片雲海和飄過的熱氣球。', 'en-US': 'Cross the swaying bridge, follow the glowing stones to Lookout Isle, and sit above a sea of clouds as balloons drift by.' },
+    },
+  ],
   infos: [
     {
       at: r(CI.dock.x0, CI.balloon.y - 6, CI.balloon.x + 2.2, CI.balloon.y),
