@@ -1,16 +1,17 @@
 // 千本鳥居的立體實景：three.js 畫的真 3D，貼圖和人物維持像素風。只在自己的瀏覽器裡跑，不送任何訊息給伺服器。
 // 走路用跟 2D 地圖一樣的輸入（x 右、y 下），鏡頭跟在人後面沿著參道看上去，拖曳可以轉頭看。
 import {
-  AdditiveBlending, BackSide, BufferGeometry, Color, DepthTexture, DirectionalLight, DoubleSide, Float32BufferAttribute, FogExp2, HalfFloatType, HemisphereLight,
+  AdditiveBlending, BackSide, BufferGeometry, Color, ConeGeometry, DepthTexture, DirectionalLight, DoubleSide, Float32BufferAttribute, FogExp2, HalfFloatType, HemisphereLight,
   InstancedMesh, LinearFilter, Mesh, MeshBasicMaterial, MeshLambertMaterial, NeutralToneMapping, NoToneMapping, Object3D, OrthographicCamera, PCFShadowMap, PerspectiveCamera,
-  PlaneGeometry, PointLight, Points, PointsMaterial, Scene, ShaderMaterial, SphereGeometry, Texture, Vector2, Vector3, WebGLRenderTarget, WebGLRenderer, type Material,
+  PlaneGeometry, PointLight, Points, PointsMaterial, Scene, ShaderMaterial, SphereGeometry, Texture, Vector2, Vector3, Vector4, WebGLRenderTarget, WebGLRenderer, type Material, type WebGLProgramParametersWithUniforms,
 } from 'three';
-import { getAvatarFrame, lookColors, type AvatarColors } from 'src/pages/index/pixel/pixelArt';
+import { lookColors, type AvatarColors } from 'src/pages/index/pixel/pixelArt';
 import { seeded } from 'src/pages/index/pixel/pixelUtil';
 import { Geo } from './geo';
 import { GATE_S, LENGTH, SHRINE_S, TUNNEL, frameAt, groundAt, halfWidth, heightAt, nearest, toWorld } from './path';
 import { PEDESTAL_H, bench, forest, fox, lantern, paving, pedestal, place, shrine, terrain, torii, toriiRow, type Lamp, type Plants } from './build';
-import { barkTexture, cedarTexture, cutout, fernTexture, forestTexture, grassTexture, gravelTexture, greenTexture, leafTexture, mapleTexture, pillarTextTexture, signTexture, stoneTexture, woodTexture } from './textures';
+import { makePerson } from './people';
+import { barkTexture, cedarTexture, fernTexture, forestTexture, grassTexture, gravelTexture, greenTexture, leafTexture, mapleTexture, pillarTextTexture, signTexture, stoneTexture, woodTexture } from './textures';
 
 export interface InariOptions {
   input: () => { x: number; y: number };
@@ -22,16 +23,20 @@ export interface InariOptions {
   // 走回廣場外面：回 2D 地圖
   onExit?: () => void;
 }
+// 視角：背後跟著、第一人稱、側面（看整排鳥居）、高空
+export const CAMERA_MODES = ['back', 'first', 'side', 'high'] as const;
+export type CameraMode = (typeof CAMERA_MODES)[number];
+
 export interface InariView {
+  setCamera: (mode: CameraMode) => void;
+  // 放大縮小：大於 1 拉遠
+  zoom: (factor: number) => void;
   setNight: (night: boolean) => void;
   look: (dYaw: number, dPitch: number) => void;
   dispose: () => void;
   // 截圖、除錯用：直接站到某一點
   jump: (s: number, lat?: number, yaw?: number, pitch?: number) => void;
 }
-
-const SPRITE_H = 1.32;
-const SPRITE_W = (SPRITE_H * 16) / 20;
 
 const DAY = { sun: '#ffdca6', sunI: 5.2, sky: '#d6e6ff', ground: '#a8805a', hemi: 2.1, fog: '#cfdabb', fogD: 0.0145, top: '#86bdf0', horizon: '#f4f1d6', exposure: 0.98, bloom: 0.55, fill: 1.15 };
 const NIGHT = { sun: '#9dbaff', sunI: 1.15, sky: '#4a68a8', ground: '#3a3050', hemi: 1.15, fog: '#16244a', fogD: 0.024, top: '#0a1230', horizon: '#263a6e', exposure: 1.1, bloom: 0.8, fill: 0.25 };
@@ -53,10 +58,34 @@ export function createInari(canvas: HTMLCanvasElement, o: InariOptions): InariVi
   const wood = lambert(woodTexture());
   const stone = lambert(stoneTexture());
   const bark = lambert(barkTexture());
+  // 從側面、高空看：擋在鏡頭和自己中間的東西，在人的周圍開一個洞（一點一點淡掉）。xy 是人在畫面上的位置、z 半徑、w 深度
+  const holeTrees = { value: new Vector4() };
+  const holeWood = { value: new Vector4() };
+  // 高空：離鏡頭很近的枝葉整片淡掉
+  const nearCut = { value: 0 };
+  const seeThrough = (sh: WebGLProgramParametersWithUniforms, hole: { value: Vector4 }) => {
+    sh.uniforms.uHole = hole;
+    sh.uniforms.uNearCut = nearCut;
+    sh.vertexShader = `varying float vHoleZ;\n${sh.vertexShader}`.replace('#include <project_vertex>', '#include <project_vertex>\n vHoleZ = -mvPosition.z;');
+    sh.fragmentShader = `uniform vec4 uHole;\nuniform float uNearCut;\nvarying float vHoleZ;\n${sh.fragmentShader}`.replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
+      if (uHole.z > 0.0 && vHoleZ < uHole.w) {
+        float hq = distance(gl_FragCoord.xy, uHole.xy) / uHole.z;
+        float hn = fract(52.9829189 * fract(dot(floor(gl_FragCoord.xy / 2.0), vec2(0.06711056, 0.00583715))));
+        if (hq < 0.62 + 0.38 * hn) discard;
+        if (uNearCut > 0.5 && hn > smoothstep(uHole.w * 0.5, uHole.w * 0.72, vHoleZ)) discard;
+      }`);
+  };
+  wood.onBeforeCompile = (sh) => seeThrough(sh, holeWood);
+  wood.customProgramCacheKey = () => 'wood-hole';
+  bark.onBeforeCompile = (sh) => seeThrough(sh, holeTrees);
+  bark.customProgramCacheKey = () => 'bark-hole';
   // 葉子：去背、兩面都用同一個法線（整團才會圓圓的）、被風吹動
   const leafy = (map: Texture, sway: number) => {
     const m = lambert(map, { alphaTest: 0.5, side: DoubleSide });
+    // 三個參數不一樣的程式要分開編譯
+    m.customProgramCacheKey = () => `leafy-${sway}`;
     m.onBeforeCompile = (sh) => {
+      seeThrough(sh, holeTrees);
       sh.uniforms.uTime = time;
       sh.vertexShader = `uniform float uTime;\n${sh.vertexShader}`.replace('#include <begin_vertex>', `#include <begin_vertex>
         float wind = sin(uTime * 1.1 + position.x * 0.6 + position.z * 0.5) + 0.5 * sin(uTime * 2.3 + position.x * 1.7 + position.y);
@@ -291,33 +320,24 @@ export function createInari(canvas: HTMLCanvasElement, o: InariOptions): InariVi
   dust.frustumCulled = false;
   scene.add(dust);
 
-  // ── 人物：像素圖立在 3D 裡，永遠轉向鏡頭 ──
-  const spriteGeo = keep(new PlaneGeometry(SPRITE_W, SPRITE_H));
-  spriteGeo.translate(0, SPRITE_H / 2 - 0.02, 0);
-  {
-    // 法線朝上一點，受光跟地面差不多，人不會忽明忽暗
-    const n = spriteGeo.getAttribute('normal');
-    for (let i = 0; i < n.count; i += 1) n.setXYZ(i, 0, 0.8, 0.6);
-  }
-  const frames = new Map<HTMLCanvasElement, Texture>();
-  const frameTex = (c: HTMLCanvasElement) => {
-    let t = frames.get(c);
-    if (!t) { t = keep(cutout(c)); frames.set(c, t); }
-    return t;
-  };
-  const blobMat = keep(new MeshBasicMaterial({ map: beamTex, color: '#000000', transparent: true, opacity: 0.5, depthWrite: false }));
-  const makePerson = () => {
-    const mat = keep(new MeshLambertMaterial({ alphaTest: 0.04, transparent: true, emissive: '#ffffff', emissiveIntensity: 0.16 }));
-    const m = new Mesh(spriteGeo, mat);
-    m.receiveShadow = true;
+  // ── 人物（people.ts）：腳下一塊柔柔的影子（影子圖是固定的，會動的人不在裡面）──
+  const blobMat = keep(new MeshBasicMaterial({ map: beamTex, color: '#000000', transparent: true, opacity: 0.55, depthWrite: false }));
+  const cast = (colors: AvatarColors, seed: number) => {
+    const person = makePerson(colors, seed);
     const shadow = new Mesh(beamGeo, blobMat);
     shadow.rotation.x = -Math.PI / 2;
-    shadow.scale.set(1.0, 0.62, 1);
-    scene.add(m, shadow);
-    return { m, mat, shadow };
+    shadow.scale.set(0.95, 0.7, 1);
+    scene.add(person.group, shadow);
+    return { person, shadow };
   };
-  type Facing = 'up' | 'down' | 'left' | 'right';
-  const hero = makePerson();
+  const lookKey = (c: AvatarColors) => [c.hair, c.hairLight, c.shirt, c.body ?? 0, c.acc ?? 0].join('|');
+  let heroKey = lookKey(o.colors());
+  let hero = cast(o.colors(), 0);
+  // 高空、側面看的時候頭上有一個小箭頭，被鳥居擋住也找得到自己
+  const arrow = new Mesh(keep(new ConeGeometry(0.13, 0.24, 4)), keep(new MeshBasicMaterial({ color: '#ffc531', depthTest: false, transparent: true, fog: false })));
+  arrow.rotation.x = Math.PI;
+  arrow.renderOrder = 10;
+  scene.add(arrow);
   const me = { s: o.start ?? 1.6, x: 0, z: 0, y: 0, heading: 0, moving: false, clock: 0 };
   {
     const q = toWorld(me.s, 0);
@@ -327,25 +347,11 @@ export function createInari(canvas: HTMLCanvasElement, o: InariOptions): InariVi
   }
   const nr = seeded(909);
   const visitors = Array.from({ length: 4 }, (_, i) => ({
-    body: makePerson(), colors: lookColors(Math.floor(nr() * 5), Math.floor(nr() * 4), { body: i % 2 ? 1 : 0 }), lat: (i % 2 ? 1 : -1) * (0.45 + nr() * 0.2), v: 0.55 + nr() * 0.35, p: nr() * 2,
+    body: cast(lookColors(Math.floor(nr() * 5), [2, 3, 6, 5][i] ?? 1, { body: i % 2 ? 1 : 0, acc: [2, 4, 5, 3][i] ?? 0 }), 1 + i * 2.3), lat: (i % 2 ? 1 : -1) * (0.45 + nr() * 0.2), v: 0.55 + nr() * 0.35, p: nr() * 2,
   }));
   const stepY = (s: number) => heightAt(Math.floor(s / 0.42) * 0.42 + 0.21) + 0.02;
 
-  // 從鏡頭看過去是正面、背面還是側面；heading 0 = 往 -z 走、往右轉是正
   let camYaw = 0;
-  function facingOf(heading: number): Facing {
-    let d = heading - camYaw;
-    d = Math.atan2(Math.sin(d), Math.cos(d));
-    return Math.abs(d) < Math.PI * 0.27 ? 'up' : Math.abs(d) > Math.PI * 0.73 ? 'down' : d > 0 ? 'right' : 'left';
-  }
-  function pose(p: ReturnType<typeof makePerson>, colors: AvatarColors, x: number, y: number, z: number, heading: number, moving: boolean, clock: number): void {
-    const frame = moving ? (Math.floor(clock / 0.15) % 2 ? 'walkA' : 'walkB') : 'idle';
-    const t = frameTex(getAvatarFrame(colors, facingOf(heading), frame));
-    if (p.mat.map !== t) { const first = !p.mat.map; p.mat.map = t; p.mat.emissiveMap = t; if (first) p.mat.needsUpdate = true; }
-    p.m.position.set(x, y + (moving && Math.floor(clock / 0.15) % 2 ? 0.03 : 0), z);
-    p.m.rotation.y = Math.atan2(camera.position.x - x, camera.position.z - z);
-    p.shadow.position.set(x, y + 0.035, z);
-  }
 
   // ── 後製：縮小模糊（景深、光暈共用）→ 合成 ──
   const fsq = keep(new PlaneGeometry(2, 2));
@@ -365,12 +371,12 @@ export function createInari(canvas: HTMLCanvasElement, o: InariOptions): InariVi
   const blur = pass({ t: { value: null }, dir: { value: new Vector2() }, cut: { value: 0 } }, `uniform sampler2D t; uniform vec2 dir; uniform float cut; varying vec2 vUv;
     vec3 s(vec2 u){ vec3 c = texture2D(t, u).rgb; float l = max(c.r, max(c.g, c.b)); return cut > 0. ? c * smoothstep(cut, cut * 2.2, l) : c; }
     void main(){ vec3 c = s(vUv) * .2270; c += (s(vUv + dir*1.3846) + s(vUv - dir*1.3846)) * .3162; c += (s(vUv + dir*3.2308) + s(vUv - dir*3.2308)) * .0703; gl_FragColor = vec4(c, 1.); }`);
-  const final = pass({ t: { value: null }, soft: { value: null }, glow: { value: null }, depth: { value: null }, near: { value: camera.near }, far: { value: camera.far }, focus: { value: 5 }, bloom: { value: 1 }, warm: { value: 0 } }, `
-    uniform sampler2D t, soft, glow, depth; uniform float near, far, focus, bloom, warm; varying vec2 vUv;
+  const final = pass({ t: { value: null }, soft: { value: null }, glow: { value: null }, depth: { value: null }, near: { value: camera.near }, far: { value: camera.far }, focus: { value: 5 }, bloom: { value: 1 }, warm: { value: 0 }, tilt: { value: 0 }, close: { value: 1 } }, `
+    uniform sampler2D t, soft, glow, depth; uniform float near, far, focus, bloom, warm, tilt, close; varying vec2 vUv;
     void main(){
       float d = texture2D(depth, vUv).x;
       float z = near * far / (far - d * (far - near));
-      float coc = smoothstep(focus * 2.6, focus * 9.0, z) * 0.85 + smoothstep(focus * 0.5, focus * 0.16, z) * 0.95;
+      float coc = smoothstep(focus * mix(2.6, 1.3, tilt), focus * mix(9.0, 3.0, tilt), z) * 0.85 + smoothstep(focus * mix(0.5, 0.74, tilt), focus * mix(0.16, 0.3, tilt), z) * 0.95 * close;
       vec3 c = mix(texture2D(t, vUv).rgb, texture2D(soft, vUv).rgb, clamp(coc, 0., 1.));
       c += texture2D(glow, vUv).rgb * bloom;
       vec2 q = vUv - .5; c *= 1. - dot(q, q) * .62;
@@ -384,6 +390,13 @@ export function createInari(canvas: HTMLCanvasElement, o: InariOptions): InariVi
   final.m.toneMapped = true;
   const draw = (p: { sceneP: Scene }, to: WebGLRenderTarget | null) => { renderer.setRenderTarget(to); renderer.render(p.sceneP, fsCam); };
 
+  // 每種視角的視野：上下至少 v 度、左右至少 h 度（直的手機畫面靠 h 撐開）
+  const FOV: Record<CameraMode, { v: number; h: number; max: number }> = { back: { v: 44, h: 50, max: 66 }, first: { v: 60, h: 62, max: 78 }, side: { v: 38, h: 54, max: 66 }, high: { v: 36, h: 46, max: 60 } };
+  let mode: CameraMode = 'back';
+  const fovNow = () => {
+    const f = FOV[mode];
+    return Math.min(f.max, Math.max(f.v, (2 * Math.atan(Math.tan((f.h * Math.PI) / 360) / camera.aspect) * 180) / Math.PI));
+  };
   let ratio = Math.min(window.devicePixelRatio || 1, 2);
   let size = { w: 0, h: 0 };
   function resize(): void {
@@ -398,8 +411,7 @@ export function createInari(canvas: HTMLCanvasElement, o: InariOptions): InariVi
     half.setSize(pw >> 1, ph >> 1);
     for (const x of [softA, softB, glowA, glowB]) x.setSize(pw >> 2, ph >> 2);
     camera.aspect = w / h;
-    // 直的畫面：左右至少看得到這麼寬
-    camera.fov = Math.min(66, Math.max(44, (2 * Math.atan(Math.tan((50 * Math.PI) / 360) / camera.aspect) * 180) / Math.PI));
+    camera.fov = fovNow();
     camera.updateProjectionMatrix();
   }
 
@@ -436,6 +448,13 @@ export function createInari(canvas: HTMLCanvasElement, o: InariOptions): InariVi
   const camAt = new Vector3();
   const lookAt = new Vector3();
   let fresh = true;
+  // 第一人稱自己的方向、上下；最後一次拖曳的時間
+  let eyeYaw = me.heading;
+  let eyePitch = 0;
+  let lookedAt = -9;
+  let far = 1;
+  // 剛換視角的那一小段時間鏡頭飛慢一點
+  let settle = 0;
   function walk(dt: number): void {
     const { x, y } = o.input();
     me.moving = Math.hypot(x, y) > 0.15;
@@ -463,8 +482,20 @@ export function createInari(canvas: HTMLCanvasElement, o: InariOptions): InariVi
     me.s = s;
     me.heading = Math.atan2(dx, -dz);
     me.clock += dt;
-    yawOff *= Math.exp(-dt * 0.9);
-    pitch *= Math.exp(-dt * 0.9);
+    if (mode === 'back') {
+      yawOff *= Math.exp(-dt * 0.9);
+      pitch *= Math.exp(-dt * 0.9);
+    }
+    if (mode === 'first' && y < -0.3 && time.value - lookedAt > 0.5) {
+      // 沿著參道往前走時，視線自己跟著轉彎（往山上、往山下都可以）
+      const f = frameAt(s + 1.6);
+      const up = Math.atan2(f.tx, -f.tz);
+      for (const w of [up, up + Math.PI]) {
+        const d = Math.atan2(Math.sin(w - eyeYaw), Math.cos(w - eyeYaw));
+        if (Math.abs(d) < 1) eyeYaw += d * (1 - Math.exp(-dt * 1.6));
+      }
+      eyePitch *= Math.exp(-dt * 0.5);
+    }
     if (s < 0.1 && y > 0.2) o.onExit?.();
   }
   const inTunnel = (s: number) => Math.min(1, Math.max(0, (s - TUNNEL.from + 0.5) / 4)) * Math.min(1, Math.max(0, (TUNNEL.to + 9 - s) / 4));
@@ -473,29 +504,68 @@ export function createInari(canvas: HTMLCanvasElement, o: InariOptions): InariVi
     const want = Math.atan2(ahead.tx, -ahead.tz);
     const ease = fresh ? 1 : 1 - Math.exp(-dt * 3);
     baseYaw += Math.atan2(Math.sin(want - baseYaw), Math.cos(want - baseYaw)) * ease;
-    camYaw = baseYaw + yawOff;
     const k = inTunnel(me.s);
-    // 在隧道裡轉到側面：退到外面看整排鳥居
-    const side = Math.max(0, (Math.abs(Math.sin(yawOff)) - 0.5) * 2) * k;
-    const dist = 6.4 - k * 1.7 + side * 3.6;
-    const high = 2.35 - k * 0.55 + side * 1.2 + pitch * 1.6;
-    let cx = me.x - Math.sin(camYaw) * dist;
-    let cz = me.z + Math.cos(camYaw) * dist;
-    // 順著隧道看的時候鏡頭不要穿出柱子
-    const cn = nearest(cx, cz);
-    if (side < 0.05 && cn.s > TUNNEL.from - 1 && cn.s < TUNNEL.to + 1) {
-      const q = toWorld(cn.s, Math.min(0.62, Math.max(-0.62, cn.lat)));
-      cx = q.x;
-      cz = q.z;
+    settle = Math.max(0, settle - dt);
+    let rate = settle > 0 ? 5 : 7;
+    const at = new Vector3();
+    const to = new Vector3();
+    if (mode === 'first') {
+      camYaw = eyeYaw;
+      rate = settle > 0 ? 8 : 22;
+      at.set(me.x, me.y + 1.2, me.z);
+      const flat = Math.cos(eyePitch);
+      to.set(at.x + Math.sin(eyeYaw) * flat * 4, at.y - Math.sin(eyePitch) * 4, at.z - Math.cos(eyeYaw) * flat * 4);
+    } else if (mode === 'side' || mode === 'high') {
+      const high = mode === 'high';
+      camYaw = baseYaw + yawOff - (high ? 0.85 : Math.PI / 2);
+      const flat = (high ? 9.2 : 8.8) * far;
+      at.set(me.x - Math.sin(camYaw) * flat, 0, me.z + Math.cos(camYaw) * flat);
+      at.y = Math.max(groundAt(at.x, at.z) + 0.8, me.y + (high ? 9.4 : 2.5) * far + pitch * 3);
+      to.set(me.x, me.y + (high ? 0.7 : 1.25), me.z);
+    } else {
+      camYaw = baseYaw + yawOff;
+      // 在隧道裡轉到側面：退到外面看整排鳥居
+      const side = Math.max(0, (Math.abs(Math.sin(yawOff)) - 0.5) * 2) * k;
+      const dist = (6.4 - k * 1.7 + side * 3.6) * far;
+      const high = 2.35 - k * 0.55 + side * 1.2 + pitch * 1.6;
+      let cx = me.x - Math.sin(camYaw) * dist;
+      let cz = me.z + Math.cos(camYaw) * dist;
+      // 順著隧道看的時候鏡頭不要穿出柱子
+      const cn = nearest(cx, cz);
+      if (side < 0.05 && cn.s > TUNNEL.from - 1 && cn.s < TUNNEL.to + 1) {
+        const q = toWorld(cn.s, Math.min(0.62, Math.max(-0.62, cn.lat)));
+        cx = q.x;
+        cz = q.z;
+      }
+      const g = groundAt(cx, cz);
+      at.set(cx, Math.max(g + 0.55, g + (me.y - g) * 0.25 * (1 - k) + high), cz);
+      to.set(me.x + Math.sin(camYaw) * 1.4, me.y + 1.6 - k * 0.1 - pitch * 0.6, me.z - Math.cos(camYaw) * 1.4);
     }
-    const g = groundAt(cx, cz);
-    const cy = Math.max(g + 0.55, g + (me.y - g) * 0.25 * (1 - k) + high);
-    const move = fresh ? 1 : 1 - Math.exp(-dt * 7);
-    camAt.lerp(new Vector3(cx, cy, cz), move);
-    lookAt.lerp(new Vector3(me.x + Math.sin(camYaw) * 1.4, me.y + 1.72 - k * 0.12 - pitch * 0.6, me.z - Math.cos(camYaw) * 1.4), move);
+    const move = fresh ? 1 : 1 - Math.exp(-dt * rate);
+    camAt.lerp(at, move);
+    lookAt.lerp(to, move);
     camera.position.copy(camAt);
     camera.lookAt(lookAt);
+    const fov = fovNow();
+    if (Math.abs(camera.fov - fov) > 0.05) {
+      camera.fov += (fov - camera.fov) * (fresh ? 1 : 1 - Math.exp(-dt * 6));
+      camera.updateProjectionMatrix();
+    }
     fresh = false;
+  }
+  // 人在畫面上的哪裡：給「看穿」和景深用
+  function aimHole(): void {
+    const chest = new Vector3(me.x, me.y + 0.75, me.z);
+    const d = camera.position.distanceTo(chest);
+    const p = chest.project(camera);
+    const px = ((target.height / 2) * 1.25) / (d * Math.tan((camera.fov * Math.PI) / 360));
+    const open = mode === 'side' || mode === 'high';
+    holeTrees.value.set(((p.x + 1) / 2) * target.width, ((p.y + 1) / 2) * target.height, open ? px * 1.9 : 0, d - 1.2);
+    holeWood.value.set(holeTrees.value.x, holeTrees.value.y, mode === 'high' ? px : 0, d - 0.5);
+    final.uniforms.focus!.value = mode === 'first' ? 6 : d;
+    final.uniforms.close!.value = mode === 'first' ? 0 : 1;
+    nearCut.value = mode === 'high' ? 1 : 0;
+    final.uniforms.tilt!.value = mode === 'high' ? 1 : mode === 'side' ? 0.35 : 0;
   }
 
   const dummy = new Object3D();
@@ -573,7 +643,22 @@ export function createInari(canvas: HTMLCanvasElement, o: InariOptions): InariVi
     walk(dt);
     me.y += (stepY(me.s) - me.y) * (dt ? 1 - Math.exp(-dt * 16) : 1);
     follow(dt);
-    pose(hero, o.colors(), me.x, me.y, me.z, me.heading, me.moving, me.clock);
+    const look = lookKey(o.colors());
+    if (look !== heroKey) {
+      // 開著的時候去設定換了造型
+      heroKey = look;
+      scene.remove(hero.person.group, hero.shadow);
+      hero.person.dispose();
+      hero = cast(o.colors(), 0);
+    }
+    hero.person.update(me.x, me.y, me.z, me.heading, me.moving, me.clock, t, dt);
+    hero.shadow.position.set(me.x, me.y + 0.035, me.z);
+    // 第一人稱（和鏡頭飛進飛出的那一下）不畫自己
+    const seeMe = camera.position.distanceTo(new Vector3(me.x, me.y + 1.1, me.z)) > 1.1;
+    hero.person.group.visible = seeMe;
+    arrow.visible = seeMe && (mode === 'side' || mode === 'high');
+    arrow.position.set(me.x, me.y + 1.72 + Math.sin(t * 3) * 0.05, me.z);
+    arrow.rotation.y = t * 1.5;
     for (const v of visitors) {
       const span = 62;
       const u = ((t * v.v) / span + v.p) % 2;
@@ -581,13 +666,16 @@ export function createInari(canvas: HTMLCanvasElement, o: InariOptions): InariVi
       const q = toWorld(s, v.lat);
       const f = frameAt(s);
       const dir = u < 1 ? 1 : -1;
-      pose(v.body, v.colors, q.x, stepY(s), q.z, Math.atan2(f.tx * dir, -f.tz * dir), true, t);
+      const vy = heightAt(s) + 0.03;
+      v.body.person.update(q.x, vy, q.z, Math.atan2(f.tx * dir, -f.tz * dir), true, t * (0.75 + v.v * 0.3), t, dt);
+      v.body.shadow.position.set(q.x, vy + 0.035, q.z);
       // 擋在鏡頭和自己中間的人慢慢變透明
-      const gap = Math.hypot(q.x - camera.position.x, q.z - camera.position.z) - Math.hypot(me.x - camera.position.x, me.z - camera.position.z);
-      v.body.mat.opacity = Math.min(1, Math.max(0, (gap - 0.1) / 1.2));
-      v.body.m.visible = v.body.mat.opacity > 0.02;
+      const away = Math.hypot(q.x - camera.position.x, q.z - camera.position.z);
+      const gap = mode === 'back' ? away - Math.hypot(me.x - camera.position.x, me.z - camera.position.z) : mode === 'first' ? away - 0.3 : 9;
+      v.body.person.setOpacity(Math.min(1, Math.max(0, (gap - 0.1) / 1.2)));
     }
     ambient(t);
+    aimHole();
     sky.position.copy(camera.position);
 
     renderer.toneMapping = NoToneMapping;
@@ -609,7 +697,6 @@ export function createInari(canvas: HTMLCanvasElement, o: InariOptions): InariVi
     final.uniforms.soft!.value = softB.texture;
     final.uniforms.glow!.value = glowB.texture;
     final.uniforms.depth!.value = target.depthTexture;
-    final.uniforms.focus!.value = camAt.distanceTo(hero.m.position);
     renderer.toneMapping = NeutralToneMapping;
     draw(final, null);
   }
@@ -617,7 +704,27 @@ export function createInari(canvas: HTMLCanvasElement, o: InariOptions): InariVi
 
   return {
     setNight,
+    setCamera(next) {
+      if (next === mode) return;
+      if (next === 'first') {
+        eyeYaw = mode === 'back' ? camYaw : me.heading;
+        eyePitch = 0;
+      }
+      mode = next;
+      yawOff = 0;
+      pitch = 0;
+      settle = 0.9;
+    },
+    zoom(factor) {
+      far = Math.min(1.7, Math.max(0.62, far * factor));
+    },
     look(dYaw, dPitch) {
+      if (mode === 'first') {
+        eyeYaw += dYaw;
+        eyePitch = Math.min(1.1, Math.max(-1.1, eyePitch + dPitch));
+        lookedAt = time.value;
+        return;
+      }
       yawOff = Math.atan2(Math.sin(yawOff + dYaw), Math.cos(yawOff + dYaw));
       pitch = Math.min(1.1, Math.max(-0.55, pitch + dPitch));
     },
@@ -628,12 +735,16 @@ export function createInari(canvas: HTMLCanvasElement, o: InariOptions): InariVi
       me.heading = Math.atan2(f.tx, -f.tz);
       yawOff = yaw;
       pitch = p;
+      eyeYaw = me.heading + yaw;
+      eyePitch = p;
       fresh = true;
     },
     dispose() {
       cancelAnimationFrame(raf);
       target.depthTexture?.dispose();
       junk.forEach((x) => x.dispose());
+      hero.person.dispose();
+      visitors.forEach((v) => v.body.person.dispose());
       leaves.dispose();
       renderer.dispose();
       renderer.forceContextLoss();

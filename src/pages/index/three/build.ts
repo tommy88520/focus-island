@@ -446,7 +446,8 @@ export function forest(p: Plants, solid: { x: number; z: number; r: number }[]):
     const near = nearest(x, z);
     const d = near.dist - halfWidth(near.s);
     if (d < 2.6 || near.dist > 27 || !free(x, z, 1.25)) continue;
-    // 正前面（廣場往回看的地方）留空一點
+    // 右邊是側面、高空視角站的地方：留空，只零星幾棵
+    if (near.lat > 0 && near.s > 6 && near.s < LENGTH - 2 && near.dist < 12 && r() < 0.86) continue;
     const y = groundAt(x, z, near) - 0.3;
     const H = 12 + r() * 6;
     const rad = 0.24 + r() * 0.26;
