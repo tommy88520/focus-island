@@ -1600,6 +1600,15 @@ export const MATSU: CityDef = {
   seats: MATSU_SEATS,
   drawSeat: (c, i) => drawSeat(c, i),
   shops: MATSU_SHOPS,
+  view3d: [
+    {
+      id: 'beihai',
+      emoji: '🛶',
+      at: { x: 25.3, y: 18.6 },
+      title: { 'zh-TW': '馬祖北海坑道 · 立體實景', 'en-US': 'Beihai Tunnel in 3D' },
+      text: { 'zh-TW': '走過花崗岩坑道，出來是整片海；晚上浪花會發出藍眼淚的光，坐在海堤上靜靜看。', 'en-US': 'Walk through a granite sea tunnel to the open bay, then sit on the seawall where the waves glow with blue tears at night.' },
+    },
+  ],
   infos: [
     {
       at: r(MZ.statue.x - 3, 0, MZ.statue.x + 3, MZ.statue.line + 0.4),
