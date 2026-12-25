@@ -111,6 +111,8 @@ const WORLDS: Record<CityView3d['id'], () => Promise<{ world: World }>> = {
   giantwood: () => import('src/pages/index/three/worlds/giantwood'),
   shuri: () => import('src/pages/index/three/worlds/shuri'),
   beihai: () => import('src/pages/index/three/worlds/beihai'),
+  yokohama: () => import('src/pages/index/three/worlds/yokohama'),
+  osaka: () => import('src/pages/index/three/worlds/osaka'),
 };
 
 export interface Seat3d {

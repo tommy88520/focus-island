@@ -52,7 +52,7 @@ function yhMonth(): number {
 // ── Cosmo Clock 21 中間的時鐘：日本時間 ──
 let clockAt = -Infinity;
 let clockText = '12:00';
-function jstClock(): string {
+export function jstClock(): string {
   const now = Date.now();
   if (now - clockAt > 5000) {
     clockAt = now;
@@ -1593,6 +1593,15 @@ export const YOKOHAMA: CityDef = {
   seats: YOKOHAMA_SEATS,
   drawSeat: (c, i) => drawSeat(c, i),
   shops: YOKOHAMA_SHOPS,
+  view3d: [
+    {
+      id: 'yokohama',
+      emoji: '🎡',
+      at: { x: 13, y: 24 },
+      title: { 'zh-TW': '橫濱港未來 · 立體實景', 'en-US': 'Yokohama Minato Mirai in 3D' },
+      text: { 'zh-TW': '從兩棟紅磚倉庫中間走向海邊，坐在石椅上看對岸的摩天輪倒映在水裡；過小橋搭上摩天輪，到最高點看整個港的燈。', 'en-US': 'Walk out between the red brick warehouses to the waterfront, sit on a stone bench and watch the Ferris wheel shimmer in the harbor, then cross the bridge and ride the wheel for a view of every light in the port.' },
+    },
+  ],
   infos: [
     {
       at: r(0.5, 0.4, 20.6, YH.shore),

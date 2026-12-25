@@ -544,6 +544,15 @@ export const OSAKA: CityDef = {
   seats: OSAKA_SEATS,
   drawSeat: (c, i) => drawSeat(c, i),
   shops: OSAKA_SHOPS,
+  view3d: [
+    {
+      id: 'osaka',
+      emoji: '🦀',
+      at: { x: 24.5, y: 23.4 },
+      title: { 'zh-TW': '大阪道頓堀 · 立體實景', 'en-US': 'Dotonbori in 3D' },
+      text: { 'zh-TW': '走過戎橋，抬頭都是會動的螃蟹、章魚和龍；搭觀光船穿過橋下，坐在河岸看霓虹倒影。', 'en-US': 'Cross Ebisu Bridge under giant moving crabs, octopuses and dragons, ride a canal boat under the bridge, then sit by the water and watch the neon ripple.' },
+    },
+  ],
   fortune: {
     at: r(OS.shinsekai.billiken.x - 1.6, OS.shinsekai.billiken.y, OS.shinsekai.billiken.x + 1.2, OS.shinsekai.billiken.y + 1.4),
     label: { x: OS.shinsekai.billiken.x - 0.6, y: OS.shinsekai.billiken.y - 3 },
