@@ -1,4 +1,5 @@
-// 千本鳥居的立體實景：three.js 畫的真 3D，貼圖和人物維持像素風。只在自己的瀏覽器裡跑，不送任何訊息給伺服器。
+// 立體實景的共用引擎：three.js 畫的真 3D，貼圖維持像素風。只在自己的瀏覽器裡跑，不送任何訊息給伺服器。
+// 每張地圖是 worlds/<id>.ts 的一個 World（路、造景、日夜顏色）；走路、鏡頭、坐下、後製都在這裡。
 // 走路用跟 2D 地圖一樣的輸入（x 右、y 下），鏡頭跟著走的方向轉（往回走就繞到背後），拖曳可以轉頭看。
 import {
   AdditiveBlending, BackSide, BufferGeometry, Color, ConeGeometry, DepthTexture, DirectionalLight, DoubleSide, Float32BufferAttribute, FogExp2, HalfFloatType, HemisphereLight,
@@ -7,57 +8,104 @@ import {
 } from 'three';
 import { lookColors, type AvatarColors } from 'src/pages/index/pixel/pixelArt';
 import { seeded } from 'src/pages/index/pixel/pixelUtil';
-import { Geo } from './geo';
-import { GATE_S, LENGTH, SHRINE_S, TUNNEL, frameAt, groundAt, halfWidth, heightAt, nearest, toWorld } from './path';
-import { PEDESTAL_H, bench, forest, fox, lantern, paving, pedestal, place, shrine, terrain, torii, toriiRow, type Lamp, type Plants } from './build';
+import type { Geo } from './geo';
+import type { Path } from './path';
+import type { Lamp, Plants } from './build';
 import { makePerson } from './people';
-import { barkTexture, cedarTexture, fernTexture, forestTexture, grassTexture, gravelTexture, greenTexture, leafTexture, mapleTexture, pillarTextTexture, signTexture, stoneTexture, woodTexture } from './textures';
+import { barkTexture, cedarTexture, fernTexture, grassTexture, greenTexture, leafTexture, mapleTexture } from './textures';
 
-export interface InariOptions {
+export interface ViewOptions {
   input: () => { x: number; y: number };
   colors: () => AvatarColors;
   night: boolean;
   mobile: boolean;
-  // 從哪裡開始（沿著參道幾公尺）
-  start?: number;
-  // 走回廣場外面：回 2D 地圖
+  // 走回起點外面：回 2D 地圖
   onExit?: () => void;
+  // 那個座位上坐著的別人（空的、自己的回 null）
+  seatAt?: (index: number) => AvatarColors | null;
+  onNearSeat?: (index: number | null) => void;
+  // 專注中：推方向不會站起來，先問一聲
+  locked?: () => boolean;
+  onAskLeave?: () => void;
+  onStand?: () => void;
 }
-// 視角：背後跟著、第一人稱、側面（看整排鳥居）、高空
+// 視角：背後跟著、第一人稱、側面、高空
 export const CAMERA_MODES = ['back', 'first', 'side', 'high'] as const;
 export type CameraMode = (typeof CAMERA_MODES)[number];
 
-export interface InariView {
+export interface View {
   setCamera: (mode: CameraMode) => void;
   // 放大縮小：大於 1 拉遠
   zoom: (factor: number) => void;
   setNight: (night: boolean) => void;
   look: (dYaw: number, dPitch: number) => void;
+  // 坐到某個座位（null＝站起來）
+  sit: (index: number | null) => void;
+  nearSeat: () => number | null;
+  freeSeat: () => number | null;
   dispose: () => void;
   // 截圖、除錯用：直接站到某一點
   jump: (s: number, lat?: number, yaw?: number, pitch?: number) => void;
 }
 
-const DAY = { sun: '#ffdca6', sunI: 5.2, sky: '#d6e6ff', ground: '#a8805a', hemi: 2.1, fog: '#cfdabb', fogD: 0.0145, top: '#86bdf0', horizon: '#f4f1d6', exposure: 0.98, bloom: 0.55, fill: 1.15 };
-const NIGHT = { sun: '#9dbaff', sunI: 1.15, sky: '#4a68a8', ground: '#3a3050', hemi: 1.15, fog: '#16244a', fogD: 0.024, top: '#0a1230', horizon: '#263a6e', exposure: 1.1, bloom: 0.8, fill: 0.25 };
+export interface Mood {
+  sun: string; sunI: number;
+  sky: string; ground: string; hemi: number;
+  fog: string; fogD: number;
+  top: string; horizon: string;
+  exposure: number; bloom: number;
+  // 從鏡頭這邊補的光
+  fill: number;
+}
+export interface SeatSpot {
+  // 這張地圖 seats 的第幾個（跟 2D 同一個座位）
+  index: number;
+  // 椅面上人站的高度（people.ts 坐姿的腳底基準）
+  x: number; y: number; z: number;
+  // 臉朝哪邊（rotation.y）
+  face: number;
+  // 坐著的鏡頭：朝哪邊看、多遠、比人高多少、看人的哪個高度
+  view: { yaw: number; dist: number; up: number; aim: number };
+}
+export interface Built {
+  seats: SeatSpot[];
+  update?: (t: number, me: { x: number; y: number; z: number; s: number }, camera: PerspectiveCamera, night: boolean) => void;
+  setNight?: (night: boolean) => void;
+}
+// 一張地圖要給的東西
+export interface World {
+  path: Path;
+  day: Mood;
+  night: Mood;
+  sunDir: readonly [number, number, number];
+  // 影子要蓋住的範圍：中心、半寬、半高（從太陽看過去）
+  center: readonly [number, number, number];
+  shadow: readonly [number, number];
+  // 看得到多遠（有海、有遠山的要拉大）
+  far?: number;
+  // 從 s 幾公尺開始、最遠能走到哪
+  start: number;
+  end: number;
+  // 離路邊多遠就不能再過去
+  margin: (s: number) => number;
+  // 頭頂有東西的一段（鳥居隧道）：鏡頭貼近、不穿出去
+  tunnel?: { from: number; to: number };
+  stepY?: (s: number) => number;
+  visitors: { shirts: readonly number[]; from: number; span: number; lat: number };
+  // 飄落的葉子的顏色、陽光的光束幾道
+  leaves?: readonly string[];
+  beams: number;
+  build: (kit: Kit) => Built;
+}
+const STEP = 0.42;
 
-export function createInari(canvas: HTMLCanvasElement, o: InariOptions): InariView {
-  const renderer = new WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
-  renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = PCFShadowMap;
-  // 東西都不會動：影子只在換日夜時算一次
-  renderer.shadowMap.autoUpdate = false;
-  const scene = new Scene();
-  const camera = new PerspectiveCamera(46, 1, 0.12, 170);
-  const junk: { dispose: () => void }[] = [];
+// 造景用的工具箱：材質（含「看穿」的洞、被風吹的葉子）、把網格放進場景
+function makeKit(scene: Scene, junk: { dispose: () => void }[], mobile: boolean) {
   const keep = <T extends { dispose: () => void }>(x: T): T => { junk.push(x); return x; };
   const time = { value: 0 };
 
   // ── 材質 ──
   const lambert = (map: Texture, extra: ConstructorParameters<typeof MeshLambertMaterial>[0] = {}) => keep(new MeshLambertMaterial({ map: keep(map), vertexColors: true, ...extra }));
-  const wood = lambert(woodTexture());
-  const stone = lambert(stoneTexture());
-  const bark = lambert(barkTexture());
   // 從側面、高空看：擋在鏡頭和自己中間的東西，在人的周圍開一個洞（一點一點淡掉）。xy 是人在畫面上的位置、z 半徑、w 深度
   const holeTrees = { value: new Vector4() };
   const holeWood = { value: new Vector4() };
@@ -76,10 +124,19 @@ export function createInari(canvas: HTMLCanvasElement, o: InariOptions): InariVi
         if (uNearCut > 0.5 && hn > smoothstep(uHole.w * ${from.toFixed(2)}, uHole.w * ${to.toFixed(2)}, vHoleZ)) discard;
       }`);
   };
-  wood.onBeforeCompile = (sh) => seeThrough(sh, holeWood, nearCut, 0.22, 0.32);
-  wood.customProgramCacheKey = () => 'wood-hole';
-  bark.onBeforeCompile = (sh) => seeThrough(sh, holeTrees, nearTrunk, 0.6, 0.78);
-  bark.customProgramCacheKey = () => 'bark-hole';
+  // 建築（木頭、牆、屋頂）：高空視角在人的周圍開洞；樹幹：側面視角也開
+  const building = (map: Texture | null, extra: ConstructorParameters<typeof MeshLambertMaterial>[0] = {}) => {
+    const m = map ? lambert(map, extra) : keep(new MeshLambertMaterial({ vertexColors: true, ...extra }));
+    m.onBeforeCompile = (sh) => seeThrough(sh, holeWood, nearCut, 0.22, 0.32);
+    m.customProgramCacheKey = () => 'wood-hole';
+    return m;
+  };
+  const trunk = (map: Texture) => {
+    const m = lambert(map);
+    m.onBeforeCompile = (sh) => seeThrough(sh, holeTrees, nearTrunk, 0.6, 0.78);
+    m.customProgramCacheKey = () => 'bark-hole';
+    return m;
+  };
   // 葉子：去背、兩面都用同一個法線（整團才會圓圓的）、被風吹動
   const leafy = (map: Texture, sway: number) => {
     const m = lambert(map, { alphaTest: 0.5, side: DoubleSide });
@@ -96,14 +153,10 @@ export function createInari(canvas: HTMLCanvasElement, o: InariOptions): InariVi
     };
     return m;
   };
-  const mapleMat = leafy(mapleTexture(), 0.035);
-  const greenMat = leafy(greenTexture(), 0.031);
-  const cedarMat = leafy(cedarTexture(), 0.05);
-  const fernMat = leafy(fernTexture(), 0.024);
-  const grassMat = leafy(grassTexture(), 0.028);
   // 地面：碎石和林地用一格一格的邊界混在一起
-  const ground = lambert(forestTexture());
-  const gravel = keep(gravelTexture());
+  const groundMat = (wild: Texture, paved: Texture) => {
+  const ground = lambert(wild);
+  const gravel = keep(paved);
   ground.onBeforeCompile = (sh) => {
     sh.uniforms.uGravel = { value: gravel };
     sh.vertexShader = `attribute float aPath;\nvarying float vPath;\nvarying vec2 vGround;\n${sh.vertexShader}`.replace('#include <begin_vertex>', '#include <begin_vertex>\n vPath = aPath; vGround = position.xz;');
@@ -113,6 +166,8 @@ export function createInari(canvas: HTMLCanvasElement, o: InariOptions): InariVi
       vec4 forestC = texture2D(map, vGround * 0.2);
       vec4 gravelC = texture2D(uGravel, vGround * 0.22);
       diffuseColor *= mix(forestC, gravelC, step(dith * 0.86 + 0.07, vPath));`);
+  };
+  return ground;
   };
 
   const add = (g: BufferGeometry, m: Material, cast = true, receive = true) => {
@@ -124,117 +179,47 @@ export function createInari(canvas: HTMLCanvasElement, o: InariOptions): InariVi
     return mesh;
   };
 
-  // ── 造景 ──
-  const terra = terrain();
-  // 地形沒有 uv：補一份空的，map 才會啟用
-  terra.setAttribute('uv', new Float32BufferAttribute(new Float32Array((terra.getAttribute('position').count) * 2), 2));
-  add(terra, ground, false);
-  const lampsAt: Lamp[] = [];
-  const woodG = new Geo(1.5);
-  const stoneG = new Geo(0.62);
-  const lampG = new Geo(1);
-  const textG = new Geo(1);
-  const paperG = new Geo(1);
-  paving(stoneG);
-  toriiRow(woodG, textG, lampG, lampsAt);
-  place(woodG, GATE_S, 0, heightAt(GATE_S) - 0.05);
-  torii(woodG, 2.65, 5.3, 0.25, '#e4492c', '#2a2220');
-  const solid: { x: number; z: number; r: number }[] = [];
-  for (const s of [-1, 1]) solid.push({ ...toWorld(GATE_S, s * 2.65), r: 0.5 });
-
-  // 狐狸：廣場兩隻、奧社前兩隻
-  const foxStone = lambert(woodTexture(), { map: null });
-  const foxes = [keep(fox(true)), keep(fox(false))];
-  const foxSpots: [number, number, number][] = [[7.4, -3.5, 0.42], [7.4, 3.5, -0.42], [SHRINE_S - 5.6, -2.7, 0.35], [SHRINE_S - 5.6, 2.7, -0.35]];
-  foxSpots.forEach(([s, lat, turn], i) => {
-    const at = place(stoneG, s, lat, undefined, turn);
-    pedestal(stoneG);
-    const m = new Mesh(foxes[i % 2], foxStone);
-    m.position.set(at.x, at.y + PEDESTAL_H, at.z);
-    m.rotation.y = at.ry;
-    m.scale.setScalar(i < 2 ? 1.12 : 0.92);
-    m.castShadow = true;
-    m.receiveShadow = true;
-    scene.add(m);
-    solid.push({ x: at.x, z: at.z, r: 0.85 });
-  });
-  // 石燈籠
-  const lanternSpots: [number, number, number][] = [[3.2, -2.5, 1.12], [3.2, 2.5, 1.12], [11.6, -2.7, 1], [11.6, 2.7, 1], [19.5, 2.35, 0.86], [26, -2.35, 0.86], [32.5, 2.35, 0.86], [39.5, -2.35, 0.86], [46.5, 2.35, 0.86], [53.5, -2.35, 0.86], [SHRINE_S - 8, -2.9, 1], [SHRINE_S - 8, 2.9, 1], [SHRINE_S - 2.4, -3.9, 1.1], [SHRINE_S - 2.4, 3.9, 1.1]];
-  for (const [s, lat, k] of lanternSpots) {
-    const at = place(stoneG, s, lat);
-    lantern(stoneG, lampG, at, lampsAt, k);
-    solid.push({ x: at.x, z: at.z, r: 0.5 });
-  }
-  // 奧社
-  const okusha = place(woodG, SHRINE_S, 0, heightAt(SHRINE_S) - 0.1);
-  shrine(woodG, stoneG, lampG, paperG, okusha, lampsAt);
-  // 旁邊堆著信眾奉納的小鳥居
-  const r = seeded(404);
-  for (let i = 0; i < 26; i += 1) {
-    const side = i % 2 ? 1 : -1;
-    const row = Math.floor(i / 2) % 3;
-    const at = toWorld(SHRINE_S + 0.9 - row * 0.55 + r() * 0.2, side * (3.7 + ((i * 0.37) % 1.8)));
-    const step = 0.36 - row * 0.16;
-    woodG.at(at.x, groundAt(at.x, at.z) + step + 0.04, at.z, okusha.ry + (r() - 0.5) * 0.5, -0.06 - r() * 0.14);
-    torii(woodG, 0.16 + r() * 0.1, 0.5 + r() * 0.35, 0.024, ['#e4492c', '#dc4327', '#c9583c'][i % 3]!, '#2a2220');
-  }
-  for (const side of [-1, 1]) for (let row = 0; row < 3; row += 1) {
-    const at = toWorld(SHRINE_S + 0.9 - row * 0.55, side * 4.6);
-    stoneG.at(at.x, groundAt(at.x, at.z), at.z, okusha.ry);
-    stoneG.box(0, 0.36 - row * 0.16 - 0.2, 0, 2.3, 0.5, 0.62, { color: '#aaa498', ao: 0.6, noBottom: true });
-  }
-  // 長椅、旗子
-  const seat = place(woodG, SHRINE_S - 6.2, 4.7, undefined, -0.9);
-  bench(woodG);
-  solid.push({ x: seat.x, z: seat.z, r: 0.9 });
-  const flags: { mesh: Mesh; phase: number }[] = [];
-  const sign = keep(signTexture());
-  const signMat = keep(new MeshLambertMaterial({ map: sign, alphaTest: 0.5, side: DoubleSide }));
-  const flagSpots: [number, number][] = [[1.2, -4.1], [1.2, 4.1], [5.3, -5.1], [5.3, 5.1], [SHRINE_S - 9.2, -3.9], [SHRINE_S - 9.2, 3.9], [SHRINE_S - 3.6, -5.6], [SHRINE_S - 3.6, 5.9]];
-  flagSpots.forEach(([s, lat], i) => {
-    const at = place(woodG, s, lat);
-    woodG.cyl(0, 0, 0, 0.035, 0.03, 3.1, 6, '#5a473a');
-    woodG.box(0.3, 2.98, 0, 0.72, 0.035, 0.035, { color: '#5a473a' });
-    const g = keep(new PlaneGeometry(0.62, 2.2, 3, 8));
-    const uv = g.getAttribute('uv');
-    for (let k = 0; k < uv.count; k += 1) uv.setX(k, (34 + uv.getX(k) * 26) / 64);
-    const m = new Mesh(g, signMat);
-    m.position.set(at.x, at.y + 1.86, at.z);
-    m.rotation.y = at.ry;
-    m.translateX(0.35);
-    m.castShadow = true;
-    m.receiveShadow = true;
-    scene.add(m);
-    flags.push({ mesh: m, phase: i * 1.7 });
-    solid.push({ x: at.x, z: at.z, r: 0.35 });
-  });
-  // 大鳥居的匾額
-  {
-    const f = frameAt(GATE_S);
-    const g = keep(new PlaneGeometry(0.72, 1.06));
-    const uv = g.getAttribute('uv');
-    for (let k = 0; k < uv.count; k += 1) { uv.setX(k, (uv.getX(k) * 30) / 64); uv.setY(k, 1 - ((1 - uv.getY(k)) * 44) / 96); }
-    const m = new Mesh(g, signMat);
-    m.position.set(f.x, heightAt(GATE_S) + 4.42, f.z + 0.42);
-    m.rotation.x = 0.14;
-    scene.add(m);
-  }
-
-  const plants: Plants = { bark: new Geo(0.5), maple: new Geo(), green: new Geo(), cedar: new Geo(), fern: new Geo(), grass: new Geo() };
-  forest(plants, [...solid, { x: okusha.x, z: okusha.z, r: 4.2 }]);
-  add(woodG.build(), wood);
-  add(stoneG.build(), stone);
-  add(plants.bark.build(), bark);
-  add(plants.maple.build(), mapleMat);
-  add(plants.green.build(), greenMat);
-  // 杉樹的葉子不擋陽光：太密了，隧道裡會整條都是陰的（樹幹和楓葉照樣有影子）
-  add(plants.cedar.build(), cedarMat, false);
-  add(plants.fern.build(), fernMat, false);
-  add(plants.grass.build(), grassMat, false);
-  add(textG.build(), lambert(pillarTextTexture(), { alphaTest: 0.5 }), false);
-  add(paperG.build(), keep(new MeshLambertMaterial({ color: '#ffffff', side: DoubleSide })), false);
+  const leaves3 = {
+    maple: () => leafy(mapleTexture(), 0.035),
+    green: () => leafy(greenTexture(), 0.031),
+    cedar: () => leafy(cedarTexture(), 0.05),
+    fern: () => leafy(fernTexture(), 0.024),
+    grass: () => leafy(grassTexture(), 0.028),
+  };
+  // 一整批樹和草；杉樹的葉子不擋陽光：太密了，路上會整條都是陰的（樹幹和楓葉照樣有影子）
+  const addPlants = (p: Plants) => {
+    const put = (g: Geo, m: () => Material, cast: boolean) => { if (!g.empty) add(g.build(), m(), cast); };
+    put(p.bark, () => trunk(barkTexture()), true);
+    put(p.maple, leaves3.maple, true);
+    put(p.green, leaves3.green, true);
+    put(p.cedar, leaves3.cedar, false);
+    put(p.fern, leaves3.fern, false);
+    put(p.grass, leaves3.grass, false);
+  };
+  // 發光的東西（燈籠、窗戶）：白天晚上由引擎換亮度
   const lampMat = keep(new MeshBasicMaterial({ color: '#ffffff' }));
-  add(lampG.build(), lampMat, false, false);
+  const lampsAt: Lamp[] = [];
+  const solid: { x: number; z: number; r: number }[] = [];
+  return { kit: { scene, keep, add, addPlants, lambert, building, leafy, groundMat, lampMat, time, mobile, lampsAt, solid }, holeTrees, holeWood, nearCut, nearTrunk };
+}
+export type Kit = ReturnType<typeof makeKit>['kit'];
+
+export function createView(canvas: HTMLCanvasElement, o: ViewOptions, world: World): View {
+  const { heightAt, frameAt, toWorld, nearest, halfWidth, groundAt, LENGTH } = world.path;
+  const { margin, tunnel: TUNNEL } = world;
+  const renderer = new WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = PCFShadowMap;
+  // 東西都不會動：影子只在換日夜時算一次
+  renderer.shadowMap.autoUpdate = false;
+  const scene = new Scene();
+  const camera = new PerspectiveCamera(46, 1, 0.12, world.far ?? 170);
+  const junk: { dispose: () => void }[] = [];
+  const { kit, holeTrees, holeWood, nearCut, nearTrunk } = makeKit(scene, junk, o.mobile);
+  const { keep, time, solid, lampsAt } = kit;
+  const built = world.build(kit);
+  // 燈（一整塊發光的網格）：顏色跟著日夜
+  const lampMat = kit.lampMat;
 
   // ── 天空、光 ──
   const skyMat = keep(new ShaderMaterial({
@@ -246,21 +231,21 @@ export function createInari(canvas: HTMLCanvasElement, o: InariOptions): InariVi
       vec2 cell = floor(vec2(atan(d.z, d.x) * 90.0, d.y * 110.0)); float s = fract(sin(dot(cell, vec2(12.9898,78.233))) * 43758.5453);
       c += stars * step(0.9965, s) * smoothstep(0.05, 0.4, d.y) * vec3(0.9,0.95,1.1); gl_FragColor = vec4(c, 1.0); }`,
   }));
-  const sky = new Mesh(keep(new SphereGeometry(120, 24, 16)), skyMat);
+  const sky = new Mesh(keep(new SphereGeometry(camera.far * 0.7, 24, 16)), skyMat);
   scene.add(sky);
   const fog = new FogExp2('#ffffff', 0.02);
   scene.fog = fog;
   const hemi = new HemisphereLight('#ffffff', '#ffffff', 1);
   scene.add(hemi);
   const sun = new DirectionalLight('#ffffff', 1);
-  const SUN_DIR = new Vector3(0.86, 0.5, 0.2).normalize();
-  const center = new Vector3(-0.5, 5, -21);
+  const SUN_DIR = new Vector3(...world.sunDir).normalize();
+  const center = new Vector3(...world.center);
   sun.position.copy(center).addScaledVector(SUN_DIR, 60);
   sun.target.position.copy(center);
   sun.castShadow = true;
   sun.shadow.mapSize.setScalar(o.mobile ? 2048 : 4096);
   const sc = sun.shadow.camera;
-  sc.left = -46; sc.right = 46; sc.top = 34; sc.bottom = -34; sc.near = 5; sc.far = 120;
+  sc.left = -world.shadow[0]; sc.right = world.shadow[0]; sc.top = world.shadow[1]; sc.bottom = -world.shadow[1]; sc.near = 5; sc.far = 120;
   sun.shadow.bias = -0.0006;
   sun.shadow.normalBias = 0.03;
   scene.add(sun, sun.target);
@@ -291,8 +276,8 @@ export function createInari(canvas: HTMLCanvasElement, o: InariOptions): InariVi
   beamTex.needsUpdate = true;
   const beamGeo = keep(new PlaneGeometry(1, 1));
   const br = seeded(88);
-  const beams = Array.from({ length: 22 }, (_, i) => {
-    const s = 5 + (i / 22) * (LENGTH - 8) + br() * 2;
+  const beams = Array.from({ length: world.beams }, (_, i) => {
+    const s = 5 + (i / world.beams) * (LENGTH - 8) + br() * 2;
     const q = toWorld(s, (br() - 0.5) * 7);
     const m = new Mesh(beamGeo, keep(new MeshBasicMaterial({ map: beamTex, color: '#ffe2a6', transparent: true, blending: AdditiveBlending, depthWrite: false, fog: false, side: DoubleSide, opacity: 0 })));
     m.position.set(q.x, groundAt(q.x, q.z), q.z).addScaledVector(SUN_DIR, 5);
@@ -302,13 +287,13 @@ export function createInari(canvas: HTMLCanvasElement, o: InariOptions): InariVi
   });
 
   // ── 飄落的葉子、光塵（晚上是螢火蟲）──
-  const LEAVES = o.mobile ? 60 : 110;
+  const LEAVES = world.leaves ? (o.mobile ? 60 : 110) : 0;
   const leafMat = keep(new MeshLambertMaterial({ map: keep(leafTexture()), alphaTest: 0.5, side: DoubleSide }));
   const leaves = new InstancedMesh(keep(new PlaneGeometry(0.13, 0.13)), leafMat, LEAVES);
   leaves.frustumCulled = false;
   const lr = seeded(55);
   const leafSeeds = Array.from({ length: LEAVES }, (_, i) => {
-    leaves.setColorAt(i, new Color(['#e2582f', '#f0943a', '#c8402a', '#f2bb4c'][Math.floor(lr() * 4)]));
+    leaves.setColorAt(i, new Color(world.leaves![Math.floor(lr() * world.leaves!.length)]));
     return { x: lr() * 18, z: lr() * 18, v: 0.35 + lr() * 0.4, p: lr() * 20, sway: 0.4 + lr() * 0.7 };
   });
   scene.add(leaves);
@@ -339,7 +324,7 @@ export function createInari(canvas: HTMLCanvasElement, o: InariOptions): InariVi
   arrow.rotation.x = Math.PI;
   arrow.renderOrder = 10;
   scene.add(arrow);
-  const me = { s: o.start ?? 1.6, x: 0, z: 0, y: 0, heading: 0, moving: false, clock: 0 };
+  const me = { s: world.start, x: 0, z: 0, y: 0, heading: 0, moving: false, clock: 0 };
   {
     const q = toWorld(me.s, 0);
     me.x = q.x; me.z = q.z; me.y = heightAt(me.s);
@@ -347,10 +332,10 @@ export function createInari(canvas: HTMLCanvasElement, o: InariOptions): InariVi
     me.heading = Math.atan2(f.tx, -f.tz);
   }
   const nr = seeded(909);
-  const visitors = Array.from({ length: 4 }, (_, i) => ({
-    body: cast(lookColors(Math.floor(nr() * 5), [2, 3, 6, 5][i] ?? 1, { body: i % 2 ? 1 : 0, acc: [2, 4, 5, 3][i] ?? 0 }), 1 + i * 2.3), lat: (i % 2 ? 1 : -1) * (0.45 + nr() * 0.2), v: 0.55 + nr() * 0.35, p: nr() * 2,
+  const visitors = Array.from({ length: world.visitors.shirts.length }, (_, i) => ({
+    body: cast(lookColors(Math.floor(nr() * 5), world.visitors.shirts[i] ?? 1, { body: i % 2 ? 1 : 0, acc: [2, 4, 5, 3][i] ?? 0 }), 1 + i * 2.3), lat: (i % 2 ? 1 : -1) * (world.visitors.lat + nr() * 0.2), v: 0.55 + nr() * 0.35, p: nr() * 2,
   }));
-  const stepY = (s: number) => heightAt(Math.floor(s / 0.42) * 0.42 + 0.21) + 0.02;
+  const stepY = world.stepY ?? ((s: number) => heightAt(Math.floor(s / STEP) * STEP + STEP / 2) + 0.02);
 
   // ── 後製：縮小模糊（景深、光暈共用）→ 合成 ──
   const fsq = keep(new PlaneGeometry(2, 2));
@@ -418,7 +403,7 @@ export function createInari(canvas: HTMLCanvasElement, o: InariOptions): InariVi
   let night = o.night;
   function setNight(v: boolean): void {
     night = v;
-    const m = v ? NIGHT : DAY;
+    const m = v ? world.night : world.day;
     sun.color.set(m.sun);
     sun.intensity = m.sunI;
     hemi.color.set(m.sky);
@@ -436,6 +421,7 @@ export function createInari(canvas: HTMLCanvasElement, o: InariOptions): InariVi
     if (v) lampMat.color.setRGB(3.6, 2.0, 0.85); else lampMat.color.set('#fff3dc');
     dustMat.size = v ? 0.075 : 0.035;
     dustMat.color.set(v ? '#d8ff8a' : '#ffe9b8');
+    built.setNight?.(v);
     renderer.shadowMap.needsUpdate = true;
   }
   setNight(night);
@@ -474,6 +460,76 @@ export function createInari(canvas: HTMLCanvasElement, o: InariOptions): InariVi
   // 剛換視角的那一小段時間鏡頭飛慢一點
   let settle = 0;
 
+  // ── 坐下：座位是 2D 地圖那個座位，畫在這裡的長椅上 ──
+  let sitting: SeatSpot | null = null;
+  let satAt = 0;
+  let asked = false;
+  let nearSeat: number | null = null;
+  const seatFree = (i: number) => (o.seatAt?.(i) ?? null) === null;
+  // 坐著推方向：專注中先問一聲（放開再推才會再問），不然就站起來
+  function sitWalk(push: boolean): void {
+    me.moving = false;
+    if (!push) { asked = false; return; }
+    if (asked) return;
+    asked = true;
+    if (o.locked?.()) o.onAskLeave?.();
+    else { sit(null); o.onStand?.(); }
+  }
+  function sit(index: number | null): void {
+    if (index === null) {
+      if (!sitting) return;
+      // 站到椅子前面
+      const q = nearest(sitting.x + Math.sin(sitting.face) * 0.9, sitting.z + Math.cos(sitting.face) * 0.9);
+      sitting = null;
+      me.s = Math.min(world.end, q.s);
+      const room = halfWidth(me.s) - margin(me.s);
+      const at = toWorld(me.s, Math.min(room, Math.max(-room, q.lat)));
+      me.x = at.x; me.z = at.z;
+      latched = false;
+      cy = norm(cy + glance);
+      goal = cy;
+      glance = 0;
+      settle = 0.9;
+      return;
+    }
+    const spot = built.seats.find((x) => x.index === index);
+    if (!spot || sitting === spot) return;
+    sitting = spot;
+    satAt = time.value;
+    lookedAt = -9;
+    // 坐下那一下還按著方向鍵：放開之前不算要站起來
+    asked = true;
+    Object.assign(me, { x: spot.x, z: spot.z, s: nearest(spot.x, spot.z).s, heading: Math.PI - spot.face, moving: false });
+    goal = spot.view.yaw;
+    glance = 0;
+    pitch = 0;
+    settle = 1.2;
+  }
+  // 離空位夠近就告訴外面（跳「坐下」的按鈕）
+  function checkSeats(): void {
+    let best: number | null = null;
+    let bd = 1.9;
+    if (!sitting) for (const x of built.seats) {
+      const d = Math.hypot(me.x - x.x, me.z - x.z);
+      if (d < bd && seatFree(x.index)) { bd = d; best = x.index; }
+    }
+    if (best !== nearSeat) { nearSeat = best; o.onNearSeat?.(best); }
+  }
+  // 別人坐在這裡的座位上
+  const sitters = new Map<number, { key: string; person: ReturnType<typeof makePerson> }>();
+  function updateSitters(t: number, dt: number): void {
+    for (const x of built.seats) {
+      const c = o.seatAt?.(x.index) ?? null;
+      const had = sitters.get(x.index);
+      const key = c ? lookKey(c) : '';
+      if (had && had.key !== key) { scene.remove(had.person.group); had.person.dispose(); sitters.delete(x.index); }
+      if (!c) continue;
+      let now = sitters.get(x.index);
+      if (!now) { now = { key, person: makePerson(c, 3 + x.index) }; scene.add(now.person.group); sitters.set(x.index, now); }
+      now.person.update(x.x, x.y, x.z, Math.PI - x.face, false, 0, t, dt, true);
+    }
+  }
+
   // 往 dir（相對參道）走的時候，這個視角該朝哪邊看
   function viewYaw(dir: number, s: number): number {
     const k = narrow(s);
@@ -492,6 +548,7 @@ export function createInari(canvas: HTMLCanvasElement, o: InariOptions): InariVi
   }
   function walk(dt: number): void {
     const { x, y } = o.input();
+    if (sitting) { sitWalk(Math.hypot(x, y) > 0.15); return; }
     const was = me.moving;
     me.moving = Math.hypot(x, y) > 0.15;
     if (!me.moving) {
@@ -523,7 +580,7 @@ export function createInari(canvas: HTMLCanvasElement, o: InariOptions): InariVi
     if (Math.abs(Math.cos(rel)) > 0.25) along = Math.cos(rel) > 0 ? 1 : -1;
 
     // 貼到路邊就順著路走，不會卡在柱子上
-    const lim = halfWidth(me.s) - (me.s > 12.5 && me.s < 62.5 ? 0.7 : 0.5);
+    const lim = halfWidth(me.s) - margin(me.s);
     const now = nearest(me.x, me.z);
     const edge = Math.abs(now.lat) > lim - 0.06 && Math.sign(now.lat) === Math.sign(Math.sin(rel)) && narrow(me.s) > 0.5;
     stuck = edge ? stuck + dt : 0;
@@ -531,8 +588,8 @@ export function createInari(canvas: HTMLCanvasElement, o: InariOptions): InariVi
     const dir = base + go;
     const v = 3.1 * Math.min(1, Math.hypot(x, y));
     const n = nearest(me.x + Math.sin(dir) * v * dt, me.z - Math.cos(dir) * v * dt);
-    const s = Math.min(SHRINE_S - 3.35, n.s);
-    const room = halfWidth(s) - (s > 12.5 && s < 62.5 ? 0.7 : 0.5);
+    const s = Math.min(world.end, n.s);
+    const room = halfWidth(s) - margin(s);
     // 直直走的時候慢慢回到路中間，不會一路貼著柱子、最後撞上狐狸
     const lean = norm(go - (along > 0 ? 0 : Math.PI));
     const straight = !edge && Math.abs(lean) < 0.35 && (latched || Math.abs(ang) < 0.25);
@@ -578,7 +635,7 @@ export function createInari(canvas: HTMLCanvasElement, o: InariOptions): InariVi
     turnV = (turnV - om * temp) * e;
     cy = norm(cy - c + (c + temp) * e);
   }
-  const inTunnel = (s: number) => Math.min(1, Math.max(0, (s - TUNNEL.from + 0.5) / 4)) * Math.min(1, Math.max(0, (TUNNEL.to + 9 - s) / 4));
+  const inTunnel = (s: number) => (TUNNEL ? Math.min(1, Math.max(0, (s - TUNNEL.from + 0.5) / 4)) * Math.min(1, Math.max(0, (TUNNEL.to + 9 - s) / 4)) : 0);
   function follow(dt: number): void {
     turn(dt);
     free += (freeTo - free) * (fresh ? 1 : 1 - Math.exp(-dt * 5));
@@ -588,7 +645,16 @@ export function createInari(canvas: HTMLCanvasElement, o: InariOptions): InariVi
     let rate = settle > 0 ? 5 : 9;
     const at = new Vector3();
     const to = new Vector3();
-    if (mode === 'first') {
+    if (sitting && mode !== 'first') {
+      // 坐著：鏡頭慢慢左右晃，看得到自己和風景
+      const drift = time.value - lookedAt > 5 ? Math.sin((time.value - satAt) * 0.09) * 0.22 : 0;
+      const a = yaw + drift;
+      const dist = (mode === 'back' ? sitting.view.dist : mode === 'side' ? sitting.view.dist * 1.35 : sitting.view.dist * 1.7) * far;
+      rate = 2.6;
+      at.set(me.x - Math.sin(a) * dist, 0, me.z + Math.cos(a) * dist);
+      at.y = Math.max(groundAt(at.x, at.z) + 0.5, me.y + (sitting.view.up + (mode === 'high' ? 4.2 : mode === 'side' ? 0.7 : 0) + pitch * 2) * far);
+      to.set(me.x + Math.sin(a) * 1.2, me.y + sitting.view.aim, me.z - Math.cos(a) * 1.2);
+    } else if (mode === 'first') {
       rate = settle > 0 ? 8 : 22;
       at.set(me.x, me.y + 1.2, me.z);
       const flat = Math.cos(pitch);
@@ -611,7 +677,7 @@ export function createInari(canvas: HTMLCanvasElement, o: InariOptions): InariVi
       let cz = me.z + Math.cos(yaw) * dist;
       // 在隧道裡鏡頭不穿出柱子；轉彎的時候貼近一點繞過去
       const cn = nearest(cx, cz);
-      if (out < 0.05 && cn.s > TUNNEL.from - 1 && cn.s < TUNNEL.to + 1) {
+      if (TUNNEL && out < 0.05 && cn.s > TUNNEL.from - 1 && cn.s < TUNNEL.to + 1) {
         const w = 0.62 + across * 0.5;
         const q = toWorld(cn.s, Math.min(w, Math.max(-w, cn.lat)));
         cx = q.x;
@@ -662,7 +728,7 @@ export function createInari(canvas: HTMLCanvasElement, o: InariOptions): InariVi
       dummy.updateMatrix();
       leaves.setMatrixAt(i, dummy.matrix);
     });
-    leaves.instanceMatrix.needsUpdate = true;
+    if (LEAVES) leaves.instanceMatrix.needsUpdate = true;
     const dp = dustG.getAttribute('position');
     dustSeeds.forEach((d, i) => {
       dummy.position.set(me.x - 8 + wrap(d.x + Math.sin(t * 0.3 + d.p) * 0.7 - me.x, 16), me.y + 0.2 + d.y + Math.sin(t * 0.5 + d.p) * 0.35, me.z - 12 + wrap(d.z + Math.cos(t * 0.25 + d.p) * 0.7 - me.z, 16));
@@ -672,11 +738,6 @@ export function createInari(canvas: HTMLCanvasElement, o: InariOptions): InariVi
     });
     dp.needsUpdate = true;
     dustMat.opacity = night ? 0.55 + Math.sin(t * 1.7) * 0.25 : 0.42;
-    for (const f of flags) {
-      const p = f.mesh.geometry.getAttribute('position');
-      for (let i = 0; i < p.count; i += 1) p.setZ(i, Math.sin(t * 2 + f.phase + p.getX(i) * 4 - p.getY(i) * 1.6) * 0.07 * (p.getX(i) + 0.31));
-      p.needsUpdate = true;
-    }
     for (const b of beams) {
       const mat = b.m.material;
       mat.opacity = night ? 0 : b.k * (0.65 + 0.35 * Math.sin(t * 0.35 + b.phase));
@@ -709,9 +770,12 @@ export function createInari(canvas: HTMLCanvasElement, o: InariOptions): InariVi
   let frameNo = 0;
   function frame(ms: number): void {
     raf = requestAnimationFrame(frame);
+    // 坐著專注要開很久：一秒 30 張就夠，省電、手機不燙
+    const calm = !!sitting && !!o.locked?.();
+    if (calm && last && ms - last < 30) return;
     const dt = last ? Math.min(0.05, (ms - last) / 1000) : 0;
     // 跑不動就降解析度（最低 1 倍），畫面順比較重要
-    if (last && frameNo > 40) {
+    if (last && frameNo > 40 && !calm) {
       slow = slow * 0.95 + (ms - last) * 0.05;
       if (slow > 27 && ratio > 1) { ratio = Math.max(1, ratio - 0.25); size = { w: 0, h: 0 }; slow = 16; frameNo = 0; }
     }
@@ -722,7 +786,8 @@ export function createInari(canvas: HTMLCanvasElement, o: InariOptions): InariVi
     const t = ms / 1000;
     time.value = t;
     walk(dt);
-    me.y += (stepY(me.s) - me.y) * (dt ? 1 - Math.exp(-dt * 16) : 1);
+    me.y += ((sitting ? sitting.y : stepY(me.s)) - me.y) * (dt ? 1 - Math.exp(-dt * 16) : 1);
+    checkSeats();
     follow(dt);
     const look = lookKey(o.colors());
     if (look !== heroKey) {
@@ -732,7 +797,9 @@ export function createInari(canvas: HTMLCanvasElement, o: InariOptions): InariVi
       hero.person.dispose();
       hero = cast(o.colors(), 0);
     }
-    hero.person.update(me.x, me.y, me.z, me.heading, me.moving, me.clock, t, dt);
+    hero.person.update(me.x, me.y, me.z, me.heading, me.moving, me.clock, t, dt, !!sitting);
+    updateSitters(t, dt);
+    hero.shadow.visible = !sitting;
     hero.shadow.position.set(me.x, me.y + 0.035, me.z);
     // 第一人稱（和鏡頭飛進飛出的那一下）不畫自己
     const gapMe = camera.position.distanceTo(new Vector3(me.x, me.y + 1.1, me.z));
@@ -740,13 +807,13 @@ export function createInari(canvas: HTMLCanvasElement, o: InariOptions): InariVi
     hero.person.group.visible = seeMe;
     // 鏡頭貼著繞過去的時候淡一點，不會整個畫面都是頭
     hero.person.setOpacity(mode === 'first' ? 1 : Math.min(1, Math.max(0, (gapMe - 1) / 0.9)));
-    arrow.visible = seeMe && (mode === 'side' || mode === 'high');
+    arrow.visible = seeMe && !sitting && (mode === 'side' || mode === 'high');
     arrow.position.set(me.x, me.y + 1.72 + Math.sin(t * 3) * 0.05, me.z);
     arrow.rotation.y = t * 1.5;
     for (const v of visitors) {
-      const span = 62;
+      const span = world.visitors.span;
       const u = ((t * v.v) / span + v.p) % 2;
-      const s = 4 + (u < 1 ? u : 2 - u) * span;
+      const s = world.visitors.from + (u < 1 ? u : 2 - u) * span;
       const q = toWorld(s, v.lat);
       const f = frameAt(s);
       const dir = u < 1 ? 1 : -1;
@@ -759,6 +826,7 @@ export function createInari(canvas: HTMLCanvasElement, o: InariOptions): InariVi
       v.body.person.setOpacity(Math.min(1, Math.max(0, (gap - 0.1) / 1.2)));
     }
     ambient(t);
+    built.update?.(t, { x: me.x, y: me.y, z: me.z, s: me.s }, camera, night);
     aimHole();
     sky.position.copy(camera.position);
 
@@ -788,9 +856,13 @@ export function createInari(canvas: HTMLCanvasElement, o: InariOptions): InariVi
 
   return {
     setNight,
+    sit,
+    nearSeat: () => nearSeat,
+    freeSeat: () => built.seats.find((x) => seatFree(x.index))?.index ?? null,
     setCamera(next) {
       if (next === mode) return;
       mode = next;
+      if (sitting) { settle = 0.9; pitch = 0; return; }
       goal = viewYaw(norm(me.heading - pathYaw(me.s)), me.s);
       cy = goal;
       glance = 0;
@@ -806,6 +878,7 @@ export function createInari(canvas: HTMLCanvasElement, o: InariOptions): InariVi
       lookedAt = time.value;
       pitch = Math.min(1.1, Math.max(mode === 'first' ? -1.1 : -0.55, pitch + dPitch));
       const chase = mode === 'back' || mode === 'first';
+      if (sitting) { goal = cy = norm(cy + dYaw); turnV = 0; return; }
       if (me.moving && (!chase || narrow(me.s) > 0.5)) {
         glance = norm(glance + dYaw);
         return;
@@ -837,6 +910,7 @@ export function createInari(canvas: HTMLCanvasElement, o: InariOptions): InariVi
       junk.forEach((x) => x.dispose());
       hero.person.dispose();
       visitors.forEach((v) => v.body.person.dispose());
+      sitters.forEach((v) => v.person.dispose());
       leaves.dispose();
       renderer.dispose();
       renderer.forceContextLoss();

@@ -45,7 +45,7 @@
 
       <!-- 立體實景：走到入口跳出按鈕 -->
       <div v-else-if="view3dNear && city.view3d" class="pixel-panel absolute bottom-3 left-1/2 z-10 w-[min(20rem,calc(100%-1.5rem))] -translate-x-1/2 px-4 py-3 text-center" @click.stop>
-        <p class="!mb-1 text-sm font-black">⛩️ {{ city.view3d.title[locale] }}</p>
+        <p class="!mb-1 text-sm font-black">{{ city.view3d.emoji }} {{ city.view3d.title[locale] }}</p>
         <p class="!mb-2 text-[11px] leading-relaxed text-[color:var(--px-muted)]">{{ city.view3d.text[locale] }}</p>
         <button type="button" class="pixel-btn pixel-btn--primary h-11 px-6 text-sm" :disabled="view3dLoading" @click="openView3d">{{ view3dLoading ? (locale === 'zh-TW' ? '載入中…' : 'Loading…') : (locale === 'zh-TW' ? '走進去' : 'Step inside') }}</button>
       </div>
@@ -115,7 +115,21 @@
         <p class="!mb-0 !text-[11px] font-black leading-snug">{{ floorNow.no }}F {{ TRIAL_TEXT[floorNow.trial].name[locale] }} {{ prefs.tower.passed.includes(floorNow.trial) ? '✅' : '' }}</p>
         <p v-if="!prefs.tower.passed.includes(floorNow.trial)" class="!mb-0 !text-[10px] font-bold leading-snug text-[color:var(--px-muted)]">{{ TRIAL_TEXT[floorNow.trial].todo[locale] }}{{ trialProgress }}</p>
       </div>
-      <component :is="view3dComp" v-if="view3dComp" :night="isNight()" :title="city.view3d?.title[locale] ?? ''" @close="closeView3d" />
+      <component
+        :is="view3dComp"
+        v-if="view3dComp && city.view3d"
+        ref="view3dRef"
+        :world="city.view3d.id"
+        :night="isNight()"
+        :title="city.view3d.title[locale]"
+        :emoji="city.view3d.emoji"
+        :seats="view3dSeats"
+        :locked="disabled"
+        @close="closeView3d"
+        @sit="sitAt"
+        @stand="standIn3d"
+        @ask-leave="askToLeave(null)"
+      />
       <!-- 電梯過場 -->
       <Transition name="lift">
         <div v-if="lifting" class="absolute inset-0 z-20 !flex items-center justify-center bg-[#1c1830] text-center">
@@ -364,12 +378,29 @@ async function openView3d(): Promise<void> {
   view3dLoading.value = true;
   keys.clear();
   try {
-    const mod = await import('src/pages/index/components/InariView3D.vue');
+    const mod = await import('src/pages/index/components/View3D.vue');
     if (!gone && !props.disabled) view3dComp.value = mod.default;
   } catch {
     Notify.create({ message: locale.value === 'zh-TW' ? '立體實景載入失敗，重新整理再試一次' : 'Could not load the 3D view. Refresh and try again.', color: 'negative', position: 'top' });
   }
   view3dLoading.value = false;
+}
+// 3D 裡的長椅就是 2D 的座位：坐下、站起來、別人坐著都照這邊的
+const view3dRef = ref<{ seatForFocus: () => number | null } | null>(null);
+const view3dSeats = computed(() =>
+  SEATS.map((_, i) => {
+    const state = seatState(i);
+    const mate = props.seats[i] ? props.getMateAtSeat(props.seats[i]?.id ?? '') : null;
+    return { mine: state === 'me', other: mate && state !== 'me' ? readerColors(mate) : state === 'taken' ? TAKEN_COLORS : null };
+  }),
+);
+// 在 3D 裡站起來：2D 的人回到入口
+function standIn3d(): void {
+  seatedIndex = null;
+  if (!city.view3d) return;
+  me.x = city.view3d.at.x;
+  me.y = city.view3d.at.y;
+  me.facing = 'up';
 }
 function closeView3d(): void {
   view3dComp.value = undefined;
@@ -388,6 +419,7 @@ function input(): { x: number; y: number } {
   return { x, y };
 }
 
+const TAKEN_COLORS = { hair: '#6b7280', hairLight: '#8b93a1', shirt: '#94a3b8', shirtShade: '#6f7d91' };
 function seatState(i: number): 'empty' | 'me' | 'mate' | 'taken' {
   const seat = props.seats[i];
   if (!seat) return 'taken';
@@ -411,6 +443,10 @@ function sitAt(i: number): void {
 }
 
 function seatForFocus(): string | null {
+  if (view3dComp.value) {
+    const at = view3dRef.value?.seatForFocus() ?? null;
+    return at === null ? null : (props.seats[at]?.id ?? null);
+  }
   const i = seatedIndex ?? walkTarget ?? nearestSeat();
   const seat = i === null ? undefined : props.seats[i];
   const spot = i === null ? undefined : SEATS[i];
@@ -764,7 +800,7 @@ function drawSeated(c: CanvasRenderingContext2D, i: number, d: DrawCtx): void {
   const occupied = state === 'mate' || state === 'taken' || (state === 'me' && seatedIndex === i);
   if (occupied) {
     const mate = props.seats[i] ? props.getMateAtSeat(props.seats[i]?.id ?? '') : null;
-    const colors = state === 'me' ? lookColors(prefs.value.hair, prefs.value.shirt, prefs.value) : mate ? readerColors(mate) : { hair: '#6b7280', hairLight: '#8b93a1', shirt: '#94a3b8', shirtShade: '#6f7d91' };
+    const colors = state === 'me' ? lookColors(prefs.value.hair, prefs.value.shirt, prefs.value) : mate ? readerColors(mate) : TAKEN_COLORS;
     const sprite = getAvatarFrame(colors, spot.facing, 'idle');
     c.drawImage(sprite, 0, 0, AVATAR_SIZE.w, SEATED_ROWS, x - AVATAR_SIZE.w / 2, y - 2 - SEATED_ROWS, AVATAR_SIZE.w, SEATED_ROWS);
   }
@@ -1171,8 +1207,8 @@ function confirmLeave(): void {
 watch(
   () => props.disabled,
   (disabled) => {
-    // 開始專注：人要坐在 2D 地圖的座位上
-    if (disabled && view3dComp.value) closeView3d();
+    // 開始專注：在 3D 裡坐好了就留在 3D，不然回 2D 坐到自己的座位
+    if (disabled && view3dComp.value && seatedIndex === null) closeView3d();
     if (disabled) return;
     leaveConfirmOpen.value = false;
     const action = leaveAction;

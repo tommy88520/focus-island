@@ -56,8 +56,8 @@ function hairGeometry(colors: AvatarColors): BufferGeometry {
 
 export interface Person {
   group: Group;
-  // heading：0 = 往 -z 走、往右轉是正；phase 是走路的節奏（秒）
-  update: (x: number, y: number, z: number, heading: number, moving: boolean, phase: number, t: number, dt: number) => void;
+  // sit：坐著，y 是椅面的高度。heading：0 = 往 -z 走、往右轉是正；phase 是走路的節奏（秒）
+  update: (x: number, y: number, z: number, heading: number, moving: boolean, phase: number, t: number, dt: number, sit?: boolean) => void;
   setOpacity: (o: number) => void;
   dispose: () => void;
 }
@@ -228,16 +228,17 @@ export function makePerson(colors: AvatarColors, seed = 0): Person {
   let opacity = 1;
   return {
     group,
-    update(x, y, z, heading, moving, phase, t, dt) {
-      group.position.set(x, y, z);
+    update(x, y, z, heading, moving, phase, t, dt, sit = false) {
+      // 坐著：大腿根（0.36）放到椅面上
+      group.position.set(x, sit ? y - 0.3 : y, z);
       const want = Math.PI - heading;
       turn = turn === null ? want : turn + Math.atan2(Math.sin(want - turn), Math.cos(want - turn)) * (1 - Math.exp(-dt * 12));
       group.rotation.y = turn;
       stride += ((moving ? 1 : 0) - stride) * (1 - Math.exp(-dt * 11));
       const w = phase * 9.6 + seed;
       const swing = Math.sin(w) * stride;
-      legs.forEach((g, i) => { g.rotation.x = swing * (i ? 0.72 : -0.72); });
-      arms.forEach((g, i) => { g.rotation.x = swing * (i ? -0.6 : 0.6); });
+      legs.forEach((g, i) => { g.rotation.x = sit ? -1.22 + Math.sin(t * 1.3 + seed + i * 2.4) * 0.07 : swing * (i ? 0.72 : -0.72); });
+      arms.forEach((g, i) => { g.rotation.x = sit ? -0.62 : swing * (i ? -0.6 : 0.6); });
       const breathe = Math.sin(t * 2.1 + seed);
       body.position.y = Math.abs(Math.cos(w)) * 0.028 * stride + breathe * 0.004 * (1 - stride);
       body.rotation.x = 0.06 * stride;

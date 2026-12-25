@@ -1,6 +1,6 @@
 <template>
-  <!-- 千本鳥居的立體實景：蓋在 2D 地圖上面，走路方式一樣，拖曳可以轉頭看。場景在 three/inari.ts -->
-  <div ref="rootRef" class="absolute inset-0 z-20 overflow-hidden bg-[#1b2a1e]" @click.stop>
+  <!-- 立體實景：蓋在 2D 地圖上面，走路方式一樣，拖曳可以轉頭看。引擎在 three/engine.ts、每張地圖在 three/worlds/ -->
+  <div ref="rootRef" class="absolute inset-0 z-20 overflow-hidden bg-[#1a2030]" @click.stop>
     <canvas ref="canvasRef" class="block h-full w-full" style="touch-action: none" @pointerdown="dragStart" @pointermove="dragMove" @pointerup="dragEnd" @pointercancel="dragEnd" @wheel.prevent="onWheel" />
 
     <div class="pointer-events-none absolute inset-x-2 top-2 z-10 !flex !flex-nowrap items-start justify-between gap-2">
@@ -11,7 +11,13 @@
       </div>
     </div>
 
-    <p v-if="view && hint" class="pixel-panel pointer-events-none absolute left-1/2 top-16 z-10 !mb-0 w-max max-w-[calc(100%-1.5rem)] -translate-x-1/2 px-3 py-1.5 text-center !text-[11px] font-bold leading-snug">
+    <!-- 坐下、站起來 -->
+    <div v-if="view && (near !== null || sitting !== null)" class="pointer-events-none absolute inset-x-0 bottom-3 z-10 !flex justify-center px-3" :class="isTouch ? 'pl-36' : ''">
+      <button v-if="sitting === null" type="button" class="pixel-btn pixel-btn--primary pointer-events-auto h-11 whitespace-nowrap px-5 text-sm" @click="sitDown(near)">🪑 {{ zh ? '坐下' : 'Sit down' }}{{ isTouch ? '' : '（E）' }}</button>
+      <p v-else-if="!locked" class="pixel-panel !mb-0 px-3 py-2 text-center !text-[11px] font-bold leading-snug">{{ zh ? '坐好了，按下面的「入座」開始專注；走路就站起來' : 'Seated. Press start below to focus, or walk to stand up' }}</p>
+    </div>
+
+    <p v-if="view && hint && sitting === null" class="pixel-panel pointer-events-none absolute left-1/2 top-16 z-10 !mb-0 w-max max-w-[calc(100%-1.5rem)] -translate-x-1/2 px-3 py-1.5 text-center !text-[11px] font-bold leading-snug">
       {{ isTouch ? (zh ? '搖桿走路，鏡頭跟著轉；滑動看旁邊，兩指放大縮小，🎥 換視角' : 'Stick to walk, the camera turns with you; swipe to look, pinch to zoom, 🎥 to change view') : zh ? '方向鍵／WASD 走路，鏡頭跟著轉；拖曳看旁邊，滾輪放大縮小，V 換視角' : 'Arrows or WASD to walk, the camera turns with you; drag to look, scroll to zoom, V to change view' }}
     </p>
 
@@ -34,24 +40,35 @@
     </div>
 
     <Transition name="veil">
-      <div v-if="!view" class="absolute inset-0 !flex flex-col items-center justify-center gap-2 bg-[#1b2a1e] px-6 text-center text-amber-100">
-        <p class="!mb-0 text-lg font-black">⛩️ {{ title }}</p>
-        <p class="!mb-0 text-xs font-bold opacity-80">{{ failed ? (zh ? '這台裝置的瀏覽器開不了 3D 畫面' : 'This browser cannot show 3D graphics') : zh ? '正在走上參道…' : 'Walking up the path…' }}</p>
+      <div v-if="!view" class="absolute inset-0 !flex flex-col items-center justify-center gap-2 bg-[#1a2030] px-6 text-center text-amber-100">
+        <p class="!mb-0 text-lg font-black">{{ emoji }} {{ title }}</p>
+        <p class="!mb-0 text-xs font-bold opacity-80">{{ failed ? (zh ? '這台裝置的瀏覽器開不了 3D 畫面' : 'This browser cannot show 3D graphics') : zh ? '正在走進去…' : 'Stepping inside…' }}</p>
       </div>
     </Transition>
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
 import { useLocale } from 'src/composables/useLocale';
 import { usePlayerPrefs } from 'src/composables/usePlayerPrefs';
 import { localPoint } from 'src/pages/index/composables/sceneFullscreen';
-import { lookColors } from 'src/pages/index/pixel/pixelArt';
-import { CAMERA_MODES, createInari, type CameraMode, type InariView } from 'src/pages/index/three/inari';
+import { lookColors, type AvatarColors } from 'src/pages/index/pixel/pixelArt';
+import type { CityView3d } from 'src/pages/index/pixel/city';
+import { CAMERA_MODES, createView, type CameraMode, type View, type World } from 'src/pages/index/three/engine';
 
-const props = defineProps<{ night: boolean; title: string }>();
-const emit = defineEmits<{ close: [] }>();
+// 每張地圖另外一包，進去那張才下載
+const WORLDS: Record<CityView3d['id'], () => Promise<{ world: World }>> = {
+  inari: () => import('src/pages/index/three/worlds/inari'),
+};
+
+export interface Seat3d {
+  mine: boolean;
+  // 別人坐著：他的樣子；空的 null
+  other: AvatarColors | null;
+}
+const props = defineProps<{ world: CityView3d['id']; night: boolean; title: string; emoji: string; seats: Seat3d[]; locked: boolean }>();
+const emit = defineEmits<{ close: []; sit: [index: number]; stand: []; askLeave: [] }>();
 
 const { locale } = useLocale();
 const zh = locale.value === 'zh-TW';
@@ -63,7 +80,8 @@ const isTouch = window.matchMedia('(pointer: coarse)').matches;
 const night = ref(props.night);
 const failed = ref(false);
 const hint = ref(true);
-const view = shallowRef<InariView | null>(null);
+const view = shallowRef<View | null>(null);
+let gone = false;
 let timers: number[] = [];
 
 function toggleNight(): void {
@@ -79,6 +97,35 @@ function nextCamera(): void {
   cameraMode.value = CAMERA_MODES[(CAMERA_MODES.indexOf(cameraMode.value) + 1) % CAMERA_MODES.length] ?? 'back';
   view.value?.setCamera(cameraMode.value);
 }
+
+// ── 坐下：坐的是 2D 地圖同一個座位 ──
+const near = ref<number | null>(null);
+const sitting = ref<number | null>(null);
+function sitDown(index: number | null): void {
+  if (index === null || !view.value) return;
+  sitting.value = index;
+  view.value.sit(index);
+  emit('sit', index);
+}
+// 座位被別人坐走、或伺服器換掉我的座位：站起來
+watch(
+  () => (sitting.value === null ? true : !!props.seats[sitting.value]?.mine),
+  (mine) => {
+    if (mine) return;
+    void nextTick(() => {
+      if (sitting.value === null || props.seats[sitting.value]?.mine) return;
+      sitting.value = null;
+      view.value?.sit(null);
+      emit('stand');
+    });
+  },
+);
+// 按「入座」：已經坐著，或就在空位旁邊
+function seatForFocus(): number | null {
+  if (sitting.value === null) sitDown(view.value?.nearSeat() ?? null);
+  return sitting.value;
+}
+defineExpose({ seatForFocus });
 
 // ── 走路：鍵盤、搖桿 ──
 const KEYS: Record<string, readonly [number, number]> = { KeyW: [0, -1], ArrowUp: [0, -1], KeyS: [0, 1], ArrowDown: [0, 1], KeyA: [-1, 0], ArrowLeft: [-1, 0], KeyD: [1, 0], ArrowRight: [1, 0] };
@@ -105,6 +152,13 @@ function onKeyDown(event: KeyboardEvent): void {
   }
   if (event.code === 'KeyV') {
     if (!event.repeat) nextCamera();
+    return;
+  }
+  if (event.code === 'KeyE' || event.code === 'Space') {
+    // 焦點在按鈕上：空白鍵是按那顆按鈕
+    if (target?.closest('button')) return;
+    event.preventDefault();
+    if (!event.repeat && sitting.value === null) sitDown(near.value);
     return;
   }
   if (!KEYS[event.code]) return;
@@ -172,6 +226,40 @@ function onWheel(event: WheelEvent): void {
   view.value?.zoom(Math.exp(Math.max(-60, Math.min(60, event.deltaY)) * 0.003));
 }
 
+async function start(): Promise<void> {
+  try {
+    const { world } = await WORLDS[props.world]();
+    if (gone || !canvasRef.value) return;
+    view.value = createView(
+      canvasRef.value,
+      {
+        input,
+        colors: () => lookColors(prefs.value.hair, prefs.value.shirt, prefs.value),
+        night: night.value,
+        mobile: isTouch,
+        onExit: () => emit('close'),
+        seatAt: (i) => props.seats[i]?.other ?? null,
+        onNearSeat: (i) => {
+          near.value = i;
+        },
+        locked: () => props.locked,
+        onAskLeave: () => {
+          release();
+          stickUp();
+          emit('askLeave');
+        },
+        onStand: () => {
+          sitting.value = null;
+          emit('stand');
+        },
+      },
+      world,
+    );
+  } catch {
+    failed.value = true;
+  }
+}
+
 onMounted(() => {
   window.addEventListener('keydown', onKeyDown);
   window.addEventListener('keyup', onKeyUp);
@@ -179,12 +267,7 @@ onMounted(() => {
   // 先讓「正在走上參道」畫出來，再開始蓋場景（手機要一兩秒）
   timers = [
     window.setTimeout(() => {
-      if (!canvasRef.value) return;
-      try {
-        view.value = createInari(canvasRef.value, { input, colors: () => lookColors(prefs.value.hair, prefs.value.shirt, prefs.value), night: night.value, mobile: isTouch, onExit: () => emit('close') });
-      } catch {
-        failed.value = true;
-      }
+      void start();
     }, 80),
     window.setTimeout(() => {
       hint.value = false;
@@ -192,6 +275,7 @@ onMounted(() => {
   ];
 });
 onBeforeUnmount(() => {
+  gone = true;
   timers.forEach((id) => window.clearTimeout(id));
   window.removeEventListener('keydown', onKeyDown);
   window.removeEventListener('keyup', onKeyUp);

@@ -151,6 +151,7 @@ export interface CitySecret {
 // 立體實景（three.js 的 3D 場景，另外下載）：走到 at 旁邊跳出一顆按鈕，按了才進去；只在自己的瀏覽器裡跑
 export interface CityView3d {
   id: 'inari';
+  emoji: string;
   at: { x: number; y: number };
   title: Text2;
   text: Text2;

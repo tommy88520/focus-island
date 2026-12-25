@@ -24,6 +24,10 @@ export class Geo {
   private rand = 1;
   m = new Matrix4();
 
+  get empty(): boolean {
+    return !this.idx.length;
+  }
+
   // perMeter：貼圖一公尺重複幾次
   constructor(private perMeter = 1) {}
 
