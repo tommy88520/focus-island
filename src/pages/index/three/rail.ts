@@ -87,7 +87,9 @@ export function layTrack(g: TrackParts, line: Line, o: TrackOptions = {}): void 
   }
   for (let d = from; d < to; d += gap) {
     const p = line.at(d);
-    g.wood.at(p.x, p.y, p.z, Math.atan2(p.tx, p.tz) + (r() - 0.5) * 0.05, -Math.asin(p.ty));
+    const turn = [Math.atan2(p.tx, p.tz) + (r() - 0.5) * 0.05, -Math.asin(p.ty)] as const;
+    g.wood.at(p.x, p.y, p.z, ...turn);
+    g.steel.at(p.x, p.y, p.z, ...turn);
     g.wood.box((r() - 0.5) * 0.06, 0.06, 0, tie + (r() - 0.5) * 0.12, 0.13, 0.2, { color: tones.tie[Math.floor(r() * tones.tie.length)]!, along: true, ao: 0.7, noBottom: true });
     // 道釘
     for (const s of [-1, 1]) g.steel.box((s * gauge) / 2, 0.14, 0, 0.2, 0.03, 0.12, { color: '#5c4a42', noBottom: true });

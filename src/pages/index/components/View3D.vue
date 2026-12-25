@@ -108,6 +108,7 @@ const WORLDS: Record<CityView3d['id'], () => Promise<{ world: World }>> = {
   cloudisles: () => import('src/pages/index/three/worlds/cloudisles'),
   nakasu: () => import('src/pages/index/three/worlds/nakasu'),
   magic: () => import('src/pages/index/three/worlds/magic'),
+  giantwood: () => import('src/pages/index/three/worlds/giantwood'),
 };
 
 export interface Seat3d {

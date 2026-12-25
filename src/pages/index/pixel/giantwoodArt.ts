@@ -1284,6 +1284,15 @@ export const GIANTWOOD: CityDef = {
   seats: GIANTWOOD_SEATS,
   drawSeat: (c, i) => drawSeat(c, i),
   shops: GIANTWOOD_SHOPS,
+  view3d: [
+    {
+      id: 'giantwood',
+      emoji: '🌳',
+      at: { x: 28, y: 29 },
+      title: { 'zh-TW': '巨木之森 · 立體實景', 'en-US': 'The Giantwood in 3D' },
+      text: { 'zh-TW': '走進樹洞裡的圖書室，再沿著樹幹繞上樹梢，在樹屋裡看整座森林。', 'en-US': 'Step into the library inside the hollow, then wind up the trunk to the treehouses above the forest.' },
+    },
+  ],
   infos: [
     {
       at: r(HL.x0, HL.y0 - 1.2, HL.x1, HL.floor),
