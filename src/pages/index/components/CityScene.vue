@@ -44,9 +44,9 @@
       </div>
 
       <!-- 立體實景：走到入口跳出按鈕 -->
-      <div v-else-if="view3dNear && city.view3d" class="pixel-panel absolute bottom-3 left-1/2 z-10 w-[min(20rem,calc(100%-1.5rem))] -translate-x-1/2 px-4 py-3 text-center" @click.stop>
-        <p class="!mb-1 text-sm font-black">{{ city.view3d.emoji }} {{ city.view3d.title[locale] }}</p>
-        <p class="!mb-2 text-[11px] leading-relaxed text-[color:var(--px-muted)]">{{ city.view3d.text[locale] }}</p>
+      <div v-else-if="view3dNear" class="pixel-panel absolute bottom-3 left-1/2 z-10 w-[min(20rem,calc(100%-1.5rem))] -translate-x-1/2 px-4 py-3 text-center" @click.stop>
+        <p class="!mb-1 text-sm font-black">{{ view3dNear.emoji }} {{ view3dNear.title[locale] }}</p>
+        <p class="!mb-2 text-[11px] leading-relaxed text-[color:var(--px-muted)]">{{ view3dNear.text[locale] }}</p>
         <button type="button" class="pixel-btn pixel-btn--primary h-11 px-6 text-sm" :disabled="view3dLoading" @click="openView3d">{{ view3dLoading ? (locale === 'zh-TW' ? '載入中…' : 'Loading…') : (locale === 'zh-TW' ? '走進去' : 'Step inside') }}</button>
       </div>
 
@@ -117,12 +117,12 @@
       </div>
       <component
         :is="view3dComp"
-        v-if="view3dComp && city.view3d"
+        v-if="view3dComp && view3dOpen"
         ref="view3dRef"
-        :world="city.view3d.id"
+        :world="view3dOpen.id"
         :night="isNight()"
-        :title="city.view3d.title[locale]"
-        :emoji="city.view3d.emoji"
+        :title="view3dOpen.title[locale]"
+        :emoji="view3dOpen.emoji"
         :seats="view3dSeats"
         :locked="disabled"
         @close="closeView3d"
@@ -182,7 +182,7 @@ import { rememberScene, takeArrival } from 'src/pages/index/shareLocation';
 import { pickSeatSpot } from 'src/pages/index/seatPick';
 import { SHOP_ITEM_EMOJI, type ShopItem, type ShopItemId } from 'src/pages/index/pixel/pixelWorld';
 import { drawRoadVehicle } from 'src/pages/index/pixel/miaokouArt';
-import type { CityDef, CityFloor, CityId, CityInfo, DrawCtx, Rect } from 'src/pages/index/pixel/city';
+import type { CityDef, CityFloor, CityId, CityInfo, CityView3d, DrawCtx, Rect } from 'src/pages/index/pixel/city';
 import { CITY_META, type CityMeta } from 'src/pages/index/pixel/cityMeta';
 import { CITY_ORDER, COUNTRIES, COUNTRY_NAMES } from 'src/pages/index/pixel/city';
 import { drawLanternPosts, lunarSeason, lunarStringLights } from 'src/pages/index/pixel/lunar';
@@ -369,17 +369,23 @@ function drawFortune(): void {
 }
 
 // ── 立體實景：按了才下載 three.js；開著的時候 2D 地圖停下來，人留在入口 ──
-const view3dNear = ref(false);
+// 站在哪個入口旁邊、現在開著哪一個（一張地圖可以有好幾個）
+const view3dNear = shallowRef<CityView3d>();
+const view3dOpen = shallowRef<CityView3d>();
 const view3dLoading = ref(false);
 const view3dComp = shallowRef<Component>();
 let gone = false;
 async function openView3d(): Promise<void> {
-  if (view3dLoading.value || view3dComp.value || props.disabled) return;
+  const spot = view3dNear.value;
+  if (!spot || view3dLoading.value || view3dComp.value || props.disabled) return;
   view3dLoading.value = true;
   keys.clear();
   try {
     const mod = await import('src/pages/index/components/View3D.vue');
-    if (!gone && !props.disabled) view3dComp.value = mod.default;
+    if (!gone && !props.disabled) {
+      view3dOpen.value = spot;
+      view3dComp.value = mod.default;
+    }
   } catch {
     Notify.create({ message: locale.value === 'zh-TW' ? '立體實景載入失敗，重新整理再試一次' : 'Could not load the 3D view. Refresh and try again.', color: 'negative', position: 'top' });
   }
@@ -397,9 +403,9 @@ const view3dSeats = computed(() =>
 // 在 3D 裡站起來：2D 的人回到入口
 function standIn3d(): void {
   seatedIndex = null;
-  if (!city.view3d) return;
-  me.x = city.view3d.at.x;
-  me.y = city.view3d.at.y;
+  if (!view3dOpen.value) return;
+  me.x = view3dOpen.value.at.x;
+  me.y = view3dOpen.value.at.y;
   me.facing = 'up';
 }
 function closeView3d(): void {
@@ -557,7 +563,7 @@ function updateWalk(dt: number): void {
   pierOpen.value = !stationOpen.value && !gateOpen.value && !!city.pier && Math.hypot(me.x - city.pier.x, me.y - city.pier.y) < 1.6;
   fortuneOpen.value = !stationOpen.value && !gateOpen.value && !pierOpen.value && !!city.fortune && inRect(me.x, me.y, city.fortune.at);
   if (!fortuneOpen.value) fortune.value = null;
-  view3dNear.value = !!city.view3d && !props.disabled && !stationOpen.value && Math.hypot(me.x - city.view3d.at.x, me.y - city.view3d.at.y) < 1.3;
+  view3dNear.value = props.disabled || stationOpen.value ? undefined : city.view3d?.find((v) => Math.hypot(me.x - v.at.x, me.y - v.at.y) < 1.3);
   deskOpen.value = !stationOpen.value && !!city.desk && !hasPassed('card') && inRect(me.x, me.y, city.desk);
   if (floorNow.value?.trial === 'maze' && !hasPassed('maze')) {
     const exit = floorNow.value.lifts[1];

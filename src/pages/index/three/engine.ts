@@ -83,6 +83,8 @@ export interface World {
   shadow: readonly [number, number];
   // 看得到多遠（有海、有遠山的要拉大）
   far?: number;
+  // 遠的地方模糊多少（預設 1；主角在遠處、要看清楚的調小）
+  farBlur?: number;
   // 從 s 幾公尺開始、最遠能走到哪
   start: number;
   end: number;
@@ -93,10 +95,17 @@ export interface World {
   stepY?: (s: number) => number;
   // 兩旁有房子的窄巷：鏡頭留在巷子裡，側面、高空改成順著巷子斜斜看
   walled?: { from: number; to: number };
+  // 背後視角往前看的時候抬頭多少（公尺，鏡頭也跟著放低一點）：遠處有高塔的時候用
+  lookUp?: (s: number) => number;
   // 燈光、隧道裡反光、晚上飄的光點的顏色
   lampColor?: string;
   bounce?: string;
   nightDust?: string;
+  // 室內（水族館）用的：白天光點的顏色、白天燈也亮（0～1 倍）、每盞燈自己的顏色、把鏡頭留在房間裡
+  dayDust?: string;
+  dayLamps?: number;
+  lampTint?: (lamp: Lamp) => Color;
+  confine?: (camera: Vector3, me: { x: number; y: number; z: number; s: number }) => void;
   visitors: { shirts: readonly number[]; from: number; span: number; lat: number };
   // 飄落的葉子的顏色、陽光的光束幾道
   leaves?: readonly string[];
@@ -141,6 +150,12 @@ function makeKit(scene: Scene, junk: { dispose: () => void }[], mobile: boolean)
     const m = lambert(map);
     m.onBeforeCompile = (sh) => seeThrough(sh, holeTrees, nearTrunk, 0.6, 0.78);
     m.customProgramCacheKey = () => 'bark-hole';
+    return m;
+  };
+  // 自己做的材質也能「看穿」（跟樹幹一樣）：側面、高空不擋到人。key 是這支程式的名字，extra 再加自己的改法
+  const thin = <T extends Material>(m: T, key: string, extra?: (sh: WebGLProgramParametersWithUniforms) => void): T => {
+    m.onBeforeCompile = (sh) => { seeThrough(sh, holeTrees, nearTrunk, 0.6, 0.78); extra?.(sh); };
+    m.customProgramCacheKey = () => `thin-${key}`;
     return m;
   };
   // 葉子：去背、兩面都用同一個法線（整團才會圓圓的）、被風吹動
@@ -206,7 +221,7 @@ function makeKit(scene: Scene, junk: { dispose: () => void }[], mobile: boolean)
   const lampMat = keep(new MeshBasicMaterial({ color: '#ffffff' }));
   const lampsAt: Lamp[] = [];
   const solid: { x: number; z: number; r: number }[] = [];
-  return { kit: { scene, keep, add, addPlants, lambert, building, leafy, groundMat, lampMat, time, mobile, lampsAt, solid }, holeTrees, holeWood, nearCut, nearTrunk };
+  return { kit: { scene, keep, add, addPlants, lambert, building, thin, leafy, groundMat, lampMat, time, mobile, lampsAt, solid }, holeTrees, holeWood, nearCut, nearTrunk };
 }
 export type Kit = ReturnType<typeof makeKit>['kit'];
 
@@ -361,12 +376,12 @@ export function createView(canvas: HTMLCanvasElement, o: ViewOptions, world: Wor
   const blur = pass({ t: { value: null }, dir: { value: new Vector2() }, cut: { value: 0 } }, `uniform sampler2D t; uniform vec2 dir; uniform float cut; varying vec2 vUv;
     vec3 s(vec2 u){ vec3 c = texture2D(t, u).rgb; float l = max(c.r, max(c.g, c.b)); return cut > 0. ? c * smoothstep(cut, cut * 2.2, l) : c; }
     void main(){ vec3 c = s(vUv) * .2270; c += (s(vUv + dir*1.3846) + s(vUv - dir*1.3846)) * .3162; c += (s(vUv + dir*3.2308) + s(vUv - dir*3.2308)) * .0703; gl_FragColor = vec4(c, 1.); }`);
-  const final = pass({ t: { value: null }, soft: { value: null }, glow: { value: null }, depth: { value: null }, near: { value: camera.near }, far: { value: camera.far }, focus: { value: 5 }, bloom: { value: 1 }, warm: { value: 0 }, tilt: { value: 0 }, close: { value: 1 } }, `
-    uniform sampler2D t, soft, glow, depth; uniform float near, far, focus, bloom, warm, tilt, close; varying vec2 vUv;
+  const final = pass({ t: { value: null }, soft: { value: null }, glow: { value: null }, depth: { value: null }, near: { value: camera.near }, far: { value: camera.far }, focus: { value: 5 }, bloom: { value: 1 }, warm: { value: 0 }, tilt: { value: 0 }, close: { value: 1 }, farBlur: { value: world.farBlur ?? 1 } }, `
+    uniform sampler2D t, soft, glow, depth; uniform float near, far, focus, bloom, warm, tilt, close, farBlur; varying vec2 vUv;
     void main(){
       float d = texture2D(depth, vUv).x;
       float z = near * far / (far - d * (far - near));
-      float coc = smoothstep(focus * mix(2.6, 1.3, tilt), focus * mix(9.0, 3.0, tilt), z) * 0.85 + smoothstep(focus * mix(0.5, 0.74, tilt), focus * mix(0.16, 0.3, tilt), z) * 0.95 * close;
+      float coc = smoothstep(focus * mix(2.6, 1.3, tilt), focus * mix(9.0, 3.0, tilt), z) * 0.85 * farBlur + smoothstep(focus * mix(0.5, 0.74, tilt), focus * mix(0.16, 0.3, tilt), z) * 0.95 * close;
       vec3 c = mix(texture2D(t, vUv).rgb, texture2D(soft, vUv).rgb, clamp(coc, 0., 1.));
       c += texture2D(glow, vUv).rgb * bloom;
       vec2 q = vUv - .5; c *= 1. - dot(q, q) * .62;
@@ -426,7 +441,7 @@ export function createView(canvas: HTMLCanvasElement, o: ViewOptions, world: Wor
     final.uniforms.warm!.value = v ? 0 : 0.6;
     if (v) lampMat.color.setRGB(3.6, 2.0, 0.85); else lampMat.color.set('#fff3dc');
     dustMat.size = v ? 0.075 : 0.035;
-    dustMat.color.set(v ? (world.nightDust ?? '#d8ff8a') : '#ffe9b8');
+    dustMat.color.set(v ? (world.nightDust ?? '#d8ff8a') : (world.dayDust ?? '#ffe9b8'));
     built.setNight?.(v);
     renderer.shadowMap.needsUpdate = true;
   }
@@ -511,10 +526,10 @@ export function createView(canvas: HTMLCanvasElement, o: ViewOptions, world: Wor
     pitch = 0;
     settle = 1.2;
   }
-  // 離空位夠近就告訴外面（跳「坐下」的按鈕）
+  // 離空位夠近就告訴外面（跳「坐下」的按鈕）；2.6：走在路中間經過路邊的長椅也要看得到
   function checkSeats(): void {
     let best: number | null = null;
-    let bd = 1.9;
+    let bd = 2.6;
     if (!sitting) for (const x of built.seats) {
       const d = Math.hypot(me.x - x.x, me.z - x.z);
       if (d < bd && seatFree(x.index)) { bd = d; best = x.index; }
@@ -714,7 +729,13 @@ export function createView(canvas: HTMLCanvasElement, o: ViewOptions, world: Wor
       const g = groundAt(cx, cz);
       at.set(cx, Math.max(g + 0.55, g + (me.y - g) * 0.25 * (1 - k) + high), cz);
       to.set(me.x + Math.sin(yaw) * 1.4, me.y + 1.6 - k * 0.1 - pitch * 0.6, me.z - Math.cos(yaw) * 1.4);
+      if (world.lookUp) {
+        const lift = world.lookUp(me.s) * Math.max(0, Math.cos(yaw - pathYaw(me.s)));
+        at.y -= lift * 0.35;
+        to.y += lift;
+      }
     }
+    world.confine?.(at, me);
     const move = fresh ? 1 : 1 - Math.exp(-dt * rate);
     camAt.lerp(at, move);
     lookAt.lerp(to, move);
@@ -781,10 +802,11 @@ export function createView(canvas: HTMLCanvasElement, o: ViewOptions, world: Wor
     const near = lampsAt.map((l) => ({ l, d: Math.hypot(l.x - me.x, l.y - me.y - 1, l.z - me.z) })).sort((a, b) => a.d - b.d);
     pool.forEach((p, i) => {
       const n = near[i];
-      if (!n || !night) { p.intensity = 0; return; }
+      if (!n || (!night && !world.dayLamps)) { p.intensity = 0; return; }
+      if (world.lampTint) p.color.copy(world.lampTint(n.l));
       p.position.set(n.l.x, n.l.y, n.l.z);
       const edge = near[pool.length]?.d ?? 20;
-      p.intensity = 4.2 * n.l.r * Math.min(1, Math.max(0, (edge - n.d) / 2.5)) * (0.94 + 0.06 * Math.sin(t * 7 + i * 3));
+      p.intensity = 4.2 * n.l.r * Math.min(1, Math.max(0, (edge - n.d) / 2.5)) * (0.94 + 0.06 * Math.sin(t * 7 + i * 3)) * (night ? 1 : world.dayLamps ?? 1);
     });
     const k = inTunnel(me.s);
     bounce.position.copy(camera.position);

@@ -61,6 +61,8 @@ import { CAMERA_MODES, createView, type CameraMode, type View, type World } from
 const WORLDS: Record<CityView3d['id'], () => Promise<{ world: World }>> = {
   inari: () => import('src/pages/index/three/worlds/inari'),
   jiufen: () => import('src/pages/index/three/worlds/jiufen'),
+  miyajima: () => import('src/pages/index/three/worlds/miyajima'),
+  aquarium: () => import('src/pages/index/three/worlds/aquarium'),
 };
 
 export interface Seat3d {

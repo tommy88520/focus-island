@@ -1131,6 +1131,15 @@ export const HIROSHIMA: CityDef = {
       { rank: { 'zh-TW': '末吉', 'en-US': 'Future blessing' }, text: { 'zh-TW': '彌山的火燒了一千兩百年沒熄，你的努力也會慢慢累積。', 'en-US': 'Misen’s flame has burned for 1,200 years — your effort adds up the same way.' } },
     ],
   },
+  view3d: [
+    {
+      id: 'miyajima',
+      emoji: '⛩️',
+      at: { x: 32, y: 21 },
+      title: { 'zh-TW': '嚴島神社 · 立體實景', 'en-US': 'Itsukushima Shrine in 3D' },
+      text: { 'zh-TW': '沿著石燈籠走進朱紅迴廊，盡頭是夕陽下的海上大鳥居。潮水會跟著時間漲退。', 'en-US': 'Follow the stone lanterns into the vermilion corridors, out to the great torii at sunset. The tide rises and falls with the clock.' },
+    },
+  ],
   infos: [
     {
       at: r(HS.torii.x - 5.6, HS.torii.line - 8.4, HS.torii.x + 5.6, HS.torii.line + 0.4),

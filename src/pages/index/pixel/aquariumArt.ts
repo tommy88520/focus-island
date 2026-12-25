@@ -1874,6 +1874,15 @@ export const AQUARIUM: CityDef = {
   drawSeat: (c, i) => drawSeat(c, i),
   drawSeatFront: (c, i) => drawSeatFront(c, i),
   shops: AQUARIUM_SHOPS,
+  view3d: [
+    {
+      id: 'aquarium',
+      emoji: '🐋',
+      at: { x: 4.8, y: 17.3 },
+      title: { 'zh-TW': '海底隧道 · 立體實景', 'en-US': 'Underwater Tunnel in 3D' },
+      text: { 'zh-TW': '鯨鯊從頭頂慢慢游過去，走到底坐在大洋池的階梯上專注。（鯨鯊是想像的，真的已經回到大海了）', 'en-US': 'A whale shark glides overhead; walk on and focus on the steps by the Open Ocean Tank. (The whale shark is imagined — the real ones are back in the sea.)' },
+    },
+  ],
   infos: [
     {
       at: r(14, AQ.facade.y0, AQ.door.x0, AQ.facade.y1),

@@ -672,13 +672,15 @@ export const KYOTO: CityDef = {
       { rank: { 'zh-TW': '末吉', 'en-US': 'Future blessing' }, text: { 'zh-TW': '好運在後面。抽到不好的籤，綁在架子上就好。', 'en-US': 'Luck is coming later. If the fortune’s bad, tie it to the rack and let it go.' } },
     ],
   },
-  view3d: {
-    id: 'inari',
-    emoji: '⛩️',
-    at: { x: (KY.inari.tx0 + KY.inari.tx1) / 2, y: KY.inari.y1 + 0.6 },
-    title: { 'zh-TW': '千本鳥居 · 立體實景', 'en-US': 'Senbon Torii in 3D' },
-    text: { 'zh-TW': '走進鳥居隧道，一路爬到山上的奧社，坐在長椅上專注。', 'en-US': 'Walk through the torii tunnel, up to the shrine on the hill, and focus on the bench there.' },
-  },
+  view3d: [
+    {
+      id: 'inari',
+      emoji: '⛩️',
+      at: { x: (KY.inari.tx0 + KY.inari.tx1) / 2, y: KY.inari.y1 + 0.6 },
+      title: { 'zh-TW': '千本鳥居 · 立體實景', 'en-US': 'Senbon Torii in 3D' },
+      text: { 'zh-TW': '走進鳥居隧道，一路爬到山上的奧社，坐在長椅上專注。', 'en-US': 'Walk through the torii tunnel, up to the shrine on the hill, and focus on the bench there.' },
+    },
+  ],
   infos: [
     { at: r(KY.kiyomizu.x0 + 6, 1, KY.kiyomizu.x1, KY.hillLine - 1), title: { 'zh-TW': '清水寺', 'en-US': 'Kiyomizu-dera' }, text: { 'zh-TW': '西元 778 年創建，世界遺產。本堂前的「清水舞台」是懸造，用 18 根大櫸木柱撐起來、沒用一根釘子。日本人說「從清水舞台跳下去」，意思是下定決心。', 'en-US': 'Founded in 778, a World Heritage Site. The famous stage in front of the main hall rests on 18 giant zelkova pillars without a single nail. “Jumping off Kiyomizu’s stage” means taking a bold leap.' } },
     { at: r(KY.yasaka.x - 2.8, 2, KY.yasaka.x + 2.8, KY.yasaka.line), title: { 'zh-TW': '八坂塔（法觀寺）', 'en-US': 'Yasaka Pagoda (Hōkan-ji)' }, text: { 'zh-TW': '高 46 公尺的五重塔，從產寧坂、二年坂的石板路抬頭就看得到，是東山最有名的風景。', 'en-US': 'A 46-metre five-storey pagoda that rises over the stone lanes of Sannenzaka and Ninenzaka — Higashiyama’s classic view.' } },
