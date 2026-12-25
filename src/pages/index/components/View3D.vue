@@ -60,6 +60,7 @@ import { CAMERA_MODES, createView, type CameraMode, type View, type World } from
 // 每張地圖另外一包，進去那張才下載
 const WORLDS: Record<CityView3d['id'], () => Promise<{ world: World }>> = {
   inari: () => import('src/pages/index/three/worlds/inari'),
+  jiufen: () => import('src/pages/index/three/worlds/jiufen'),
 };
 
 export interface Seat3d {

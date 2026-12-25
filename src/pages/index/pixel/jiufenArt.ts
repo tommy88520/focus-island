@@ -899,6 +899,13 @@ export const JIUFEN: CityDef = {
   seats: JIUFEN_SEATS,
   drawSeat: (c, i) => drawSeat(c, i),
   shops: JIUFEN_SHOPS,
+  view3d: {
+    id: 'jiufen',
+    emoji: '🏮',
+    at: { x: (JF.stairs.x0 + JF.stairs.x1) / 2, y: JF.streetY0 - 0.7 },
+    title: { 'zh-TW': '豎崎路 · 立體實景', 'en-US': 'Shuqi Road in 3D' },
+    text: { 'zh-TW': '沿著石階往上走，穿過茶樓和紅燈籠，到觀景台坐下來看海。', 'en-US': 'Climb the stone steps past teahouses and red lanterns, then sit at the lookout by the sea.' },
+  },
   infos: [
     {
       at: r(JF.minerHouse.x0, JF.deckY1, JF.minerHouse.x1, JF.minerHouse.line),

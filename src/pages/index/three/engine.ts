@@ -91,6 +91,12 @@ export interface World {
   // 頭頂有東西的一段（鳥居隧道）：鏡頭貼近、不穿出去
   tunnel?: { from: number; to: number };
   stepY?: (s: number) => number;
+  // 兩旁有房子的窄巷：鏡頭留在巷子裡，側面、高空改成順著巷子斜斜看
+  walled?: { from: number; to: number };
+  // 燈光、隧道裡反光、晚上飄的光點的顏色
+  lampColor?: string;
+  bounce?: string;
+  nightDust?: string;
   visitors: { shirts: readonly number[]; from: number; span: number; lat: number };
   // 飄落的葉子的顏色、陽光的光束幾道
   leaves?: readonly string[];
@@ -254,9 +260,9 @@ export function createView(canvas: HTMLCanvasElement, o: ViewOptions, world: Wor
   fill.position.set(-0.25, 0.5, 1);
   scene.add(fill);
   // 燈籠的光：只點亮離人最近的幾盞
-  const pool = Array.from({ length: o.mobile ? 4 : 7 }, () => { const l = new PointLight('#ffc078', 0, 9, 1.15); scene.add(l); return l; });
+  const pool = Array.from({ length: o.mobile ? 4 : 7 }, () => { const l = new PointLight(world.lampColor ?? '#ffc078', 0, 9, 1.15); scene.add(l); return l; });
   // 隧道裡朱紅色的反光
-  const bounce = new PointLight('#ffb48a', 0, 7, 1.1);
+  const bounce = new PointLight(world.bounce ?? '#ffb48a', 0, 7, 1.1);
   scene.add(bounce);
 
   // ── 光束：順著陽光的方向，畫面上永遠朝著鏡頭 ──
@@ -420,7 +426,7 @@ export function createView(canvas: HTMLCanvasElement, o: ViewOptions, world: Wor
     final.uniforms.warm!.value = v ? 0 : 0.6;
     if (v) lampMat.color.setRGB(3.6, 2.0, 0.85); else lampMat.color.set('#fff3dc');
     dustMat.size = v ? 0.075 : 0.035;
-    dustMat.color.set(v ? '#d8ff8a' : '#ffe9b8');
+    dustMat.color.set(v ? (world.nightDust ?? '#d8ff8a') : '#ffe9b8');
     built.setNight?.(v);
     renderer.shadowMap.needsUpdate = true;
   }
@@ -541,7 +547,8 @@ export function createView(canvas: HTMLCanvasElement, o: ViewOptions, world: Wor
     const face = base + dir + norm(tight - base - dir) * k;
     if (mode === 'back' || mode === 'first') return face;
     // 側面、高空：留在參道右邊（山谷那側比較空），走反方向就轉過來看另一頭
-    const off = mode === 'side' ? 1.2 : 0.62;
+    const w = inWalls(s);
+    const off = mode === 'side' ? 1.2 - 0.72 * w : 0.62 - 0.5 * w;
     const cost = (v: 1 | -1) => Math.abs(norm(face + v * off - base + Math.PI / 2)) - (v === side ? 0.4 : 0);
     side = cost(1) < cost(-1) ? 1 : -1;
     return face + side * off;
@@ -636,6 +643,19 @@ export function createView(canvas: HTMLCanvasElement, o: ViewOptions, world: Wor
     cy = norm(cy - c + (c + temp) * e);
   }
   const inTunnel = (s: number) => (TUNNEL ? Math.min(1, Math.max(0, (s - TUNNEL.from + 0.5) / 4)) * Math.min(1, Math.max(0, (TUNNEL.to + 9 - s) / 4)) : 0);
+  const WALLS = world.walled;
+  function inWalls(s: number): number {
+    return WALLS ? Math.min(1, Math.max(0, (s - WALLS.from) / 3)) * Math.min(1, Math.max(0, (WALLS.to - s) / 3)) : 0;
+  }
+  // 鏡頭在巷子裡就不穿過牆
+  function keepInWalls(at: Vector3, room: number): void {
+    const n = nearest(at.x, at.z);
+    const w = inWalls(n.s);
+    if (w <= 0 || Math.abs(n.lat) <= room) return;
+    const q = toWorld(n.s, n.lat + (Math.sign(n.lat) * room - n.lat) * w);
+    at.x = q.x;
+    at.z = q.z;
+  }
   function follow(dt: number): void {
     turn(dt);
     free += (freeTo - free) * (fresh ? 1 : 1 - Math.exp(-dt * 5));
@@ -661,16 +681,18 @@ export function createView(canvas: HTMLCanvasElement, o: ViewOptions, world: Wor
       to.set(at.x + Math.sin(yaw) * flat * 4, at.y - Math.sin(pitch) * 4, at.z - Math.cos(yaw) * flat * 4);
     } else if (mode === 'side' || mode === 'high') {
       const high = mode === 'high';
-      const flat = (high ? 9.2 : 8.8) * far;
+      const w = inWalls(me.s);
+      const flat = (high ? 9.2 - 3.6 * w : 8.8 - 3.4 * w) * far;
       at.set(me.x - Math.sin(yaw) * flat, 0, me.z + Math.cos(yaw) * flat);
+      keepInWalls(at, high ? 0.9 : 1.15);
       const g = groundAt(at.x, at.z);
       // 高空往山下看的時候鏡頭在上坡那邊，要再高一點才不會貼著鳥居的屋頂
-      at.y = Math.max(g + 0.8, me.y + (high ? 9.4 + Math.max(0, g - me.y) * 0.9 : 2.5) * far + pitch * 3);
+      at.y = Math.max(g + 0.8, me.y + (high ? 9.4 - 1.6 * w + Math.max(0, g - me.y) * 0.9 : 2.5 - 0.7 * w) * far + pitch * 3);
       to.set(me.x, me.y + (high ? 0.7 : 1.25), me.z);
     } else {
       const across = Math.abs(Math.sin(yaw - pathYaw(me.s)));
       // 站著把鏡頭拖到側面：退到隧道外面看整排鳥居
-      const out = Math.max(0, (across - 0.5) * 2) * k * free;
+      const out = WALLS ? 0 : Math.max(0, (across - 0.5) * 2) * k * free;
       const dist = (6.4 - k * 1.7 + out * 3.6) * far;
       const high = 2.35 - k * 0.55 + out * 1.2 + across * (1 - free) * k * 0.4 + pitch * 1.6;
       let cx = me.x - Math.sin(yaw) * dist;
@@ -682,6 +704,12 @@ export function createView(canvas: HTMLCanvasElement, o: ViewOptions, world: Wor
         const q = toWorld(cn.s, Math.min(w, Math.max(-w, cn.lat)));
         cx = q.x;
         cz = q.z;
+      }
+      if (WALLS) {
+        at.set(cx, 0, cz);
+        keepInWalls(at, 1.25);
+        cx = at.x;
+        cz = at.z;
       }
       const g = groundAt(cx, cz);
       at.set(cx, Math.max(g + 0.55, g + (me.y - g) * 0.25 * (1 - k) + high), cz);

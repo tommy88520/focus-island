@@ -4,7 +4,7 @@ import { px, seeded } from 'src/pages/index/pixel/pixelUtil';
 
 type C = CanvasRenderingContext2D;
 
-function paint(w: number, h: number, draw: (c: C, rand: () => number) => void, seed: number): HTMLCanvasElement {
+export function paint(w: number, h: number, draw: (c: C, rand: () => number) => void, seed: number): HTMLCanvasElement {
   const canvas = document.createElement('canvas');
   canvas.width = w;
   canvas.height = h;
@@ -13,7 +13,7 @@ function paint(w: number, h: number, draw: (c: C, rand: () => number) => void, s
   return canvas;
 }
 // 會重複鋪的貼圖：遠的地方用 mipmap 才不會閃
-function tile(canvas: HTMLCanvasElement): Texture {
+export function tile(canvas: HTMLCanvasElement): Texture {
   const t = new CanvasTexture(canvas);
   t.colorSpace = SRGBColorSpace;
   t.wrapS = RepeatWrapping;
@@ -32,7 +32,7 @@ export function cutout(canvas: HTMLCanvasElement): Texture {
   t.generateMipmaps = false;
   return t;
 }
-const pick = <T>(list: readonly T[], r: number): T => list[Math.min(list.length - 1, Math.floor(r * list.length))]!;
+export const pick = <T>(list: readonly T[], r: number): T => list[Math.min(list.length - 1, Math.floor(r * list.length))]!;
 
 // 木頭（接近白色，顏色用頂點色乘上去）：直的木紋、裂縫、節
 export const woodTexture = () => tile(paint(32, 64, (c, r) => {
