@@ -987,7 +987,11 @@ export function createView(canvas: HTMLCanvasElement, o: ViewOptions, world: Wor
       if (world.lookUp) {
         const lift = world.lookUp(me.s) * Math.max(0, Math.cos(yaw - pathYaw(me.s)));
         at.y -= lift * 0.35;
-        to.y += lift;
+        // 抬頭最多抬到腳還在畫面裡（橫的螢幕很容易切掉）；自己往上拖的不算
+        const foot = Math.atan2(at.y - me.y, Math.hypot(at.x - me.x, at.z - me.z));
+        const most = Math.atan(0.92 * Math.tan((camera.fov * Math.PI) / 360)) - foot;
+        const room = at.y + Math.tan(most) * Math.hypot(to.x - at.x, to.z - at.z) - (to.y + pitch * 0.6);
+        to.y += Math.min(lift, Math.max(0, room));
       }
     }
     if (world.gaze && mode === 'back' && !riding && pitch < 0) to.y += (world.gaze(me.s) * -pitch) / 0.55;
