@@ -34,6 +34,7 @@ Quasar（Vue 3 + TS、`<script setup>`）SPA＋Pinia，Tailwind v4 跟 Quasar �
   不能只有 icon 沒字；做完用手機尺寸實際截圖看過再交。不要等他提醒。
 - 美術跟手感優先，畫面醜他會在意。新地圖要做精緻：參考實景的地標、有名的店家都要有，做完用截圖逐區看過（遠景＋近景＋手機）。**不要為了功能改掉既有的美術**，要讓人注意到就加提示（牌子、名牌）。
 - 他回報 bug 會錄影放在 `~/Desktop/截圖/`。
+- **編譯、截圖、部署前先查筆電和家機的負載和記憶體**（`uptime`、`memory_pressure -Q`、`sysctl vm.swapusage`），忙就等；重的事一次一件、用 `nice`，不要操到當機（12-25）。
 
 ## 坑
 - Quasar `.flex` 會加 `flex-wrap: wrap`，一行的列加 `!flex-nowrap`。Quasar 全域 CSS 蓋過 Tailwind：`hidden`、`flex`、標題字級要用 `!`
