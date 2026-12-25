@@ -430,7 +430,8 @@ function build(kit: Kit): Built {
   const m4 = new Matrix4();
   const base = new Matrix4();
   const tip = new Vector3();
-  let begin = -1;
+  let begin = 0;
+  let started = false;
   let last = 0;
   let aboard = false;
   const pose = (d: number, half: number) => { const q = poseOn(TRACK, d, half, 1); dummy.position.set(q.x, q.y, q.z); dummy.rotation.set(0, q.ry, 0); dummy.scale.setScalar(1); dummy.updateMatrix(); return q; };
@@ -438,11 +439,11 @@ function build(kit: Kit): Built {
     emoji: '🚂',
     title: { 'zh-TW': '搭鼴鼠列車', 'en-US': 'Ride the mole train' },
     board: { x: DOCK.x + 1.9, z: DOCK.z - 0.2, r: 4.2, up: 2.5 },
-    ready: (now) => begin >= 0 && (now - begin) % CYCLE < STOP - 1,
+    ready: (now) => started && (now - begin) % CYCLE < STOP - 1,
     seat(now) {
       aboard = true;
       const car = cars[2]!;
-      const q = pose(STATION + trainAt(begin < 0 ? 0 : now - begin).d + car.at, car.half);
+      const q = pose(STATION + trainAt(started ? now - begin : 0).d + car.at, car.half);
       tip.set(...RIDER).applyMatrix4(m4.makeRotationX(q.rx)).applyMatrix4(dummy.matrix);
       return { x: tip.x, y: tip.y, z: tip.z, heading: Math.PI - q.ry };
     },
@@ -479,7 +480,7 @@ function build(kit: Kit): Built {
       smokeMat.uniforms.uA!.value = v ? 0.3 : 0.5;
     },
     update(now, me, _camera, night) {
-      if (begin < 0) { begin = now; last = now; }
+      if (!started) { started = true; begin = now; last = now; }
       const dt = Math.min(0.05, now - last);
       last = now;
       swing.t = now;

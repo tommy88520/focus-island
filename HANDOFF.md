@@ -1,4 +1,4 @@
-# 交接（2026-12-25——十四張 3D 上線）
+# 交接（2026-12-26——十四張 3D 上線）
 
 > 固定 7 段、整份改寫、**≤4KB**。**只在 master 上改這份**（兩台電腦靠它互通，方法見 `.claude/skills/handoff`）。細節 grep `docs/HANDOFF_ARCHIVE.md`。
 
@@ -7,7 +7,7 @@
 - 上線每次都要他點頭；**後端先部署、前端後**。傳送門：`users.perks.teleport`，已給他的帳號（好友碼 SJPH4R＝id 1）。
 
 ## 2. 進行中
-- 〔筆電・master・12-25〕立體實景：助手在畫 beihai、yokohama、osaka、miaoli、qingjing（都還沒 commit，在筆電工作目錄）。規格 `docs/WORLD3D_BRIEF.md`，順序 `docs/PLAN_3D.md`。
+- 〔筆電・master・12-26〕立體實景：助手在畫 beihai、yokohama、osaka、miaoli、qingjing（都還沒 commit，在筆電工作目錄）。規格 `docs/WORLD3D_BRIEF.md`，順序 `docs/PLAN_3D.md`。
 - 另一個 session 檢查畫好的 3D 圖、規劃下一批（不改 src），問題傳給這邊修。接著：PLAN_3D 第六批。
 
 ## 3. 等使用者決定
