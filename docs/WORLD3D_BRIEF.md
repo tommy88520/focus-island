@@ -1,6 +1,6 @@
 # 立體實景：畫一張新地圖的規格
 
-先讀：`docs/PLAN_3D.md` 裡那張地圖的那一行、`src/pages/index/three/engine.ts` 的 `World`／`Built`／`Kit`、`path.ts`、`geo.ts`、`build.ts`、`sea.ts`、`textures.ts`，再把 `worlds/jiufen.ts`＋`jiufenPath.ts`＋`jiufenBuild.ts` 整份看過（**照這張的品質和寫法做**）。2D 版的資料在 `src/pages/index/pixel/<城市>.ts`＋`Art.ts`，地標、店名、造型跟 2D 一致，不用真的店名。
+先讀：`docs/PLAN_3D.md` 裡那張地圖的那一行、`src/pages/index/three/engine.ts` 的 `World`／`Built`／`Kit`、`path.ts`、`geo.ts`、`build.ts`、`sea.ts`、`textures.ts`（另有 `machiya.ts` 町家、`deer.ts` 鹿、`snow.ts` 雪、`clouds.ts` 雲海日出、`rail.ts` 鐵軌），再把 `worlds/jiufen.ts`＋`jiufenPath.ts`＋`jiufenBuild.ts` 整份看過（**照這張的品質和寫法做**）。2D 版的資料在 `src/pages/index/pixel/<城市>.ts`＋`Art.ts`，地標、店名、造型跟 2D 一致，不用真的店名。
 
 ## 檔案
 - 自己的：`three/worlds/<id>.ts`（`export const world: World`）、`<id>Path.ts`、`<id>Build.ts`。只碰自己的檔案。

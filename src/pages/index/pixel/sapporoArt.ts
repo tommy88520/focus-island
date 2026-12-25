@@ -1204,6 +1204,15 @@ export const SAPPORO: CityDef = {
   seats: SAPPORO_SEATS,
   drawSeat: (c, i) => drawSeat(c, i),
   shops: SAPPORO_SHOPS,
+  view3d: [
+    {
+      id: 'sapporo',
+      emoji: '⛄',
+      at: { x: 48.5, y: 32.4 },
+      title: { 'zh-TW': '札幌雪夜 · 立體實景', 'en-US': 'Snowy Sapporo in 3D' },
+      text: { 'zh-TW': '從大通公園的雪地走向電視塔，穿過霓虹街，鑽進掛滿燈籠的拉麵橫丁，坐在冒著熱氣的吧台專注。', 'en-US': 'Cross snowy Odori Park toward the TV Tower, pass the neon of Susukino, and focus at a steaming counter in a lantern-lit ramen alley.' },
+    },
+  ],
   infos: [
     { at: r(SP.clock.x0, 13.6, SP.clock.x1, SP.midLine), title: { 'zh-TW': '札幌市時計台', 'en-US': 'Sapporo Clock Tower' }, text: { 'zh-TW': '1878 年蓋的白色木造建築，原本是札幌農學校（北海道大學的前身）的演武場。1881 年裝上美國 Howard 公司的鐘，到現在還是靠重錘驅動、每個整點敲鐘，是國家重要文化財。地圖上的指針是現在的日本時間。實際上四周都是大樓、前庭很小，地圖前面的草地是簡化的。', 'en-US': 'A white wooden hall built in 1878 as the drill hall of Sapporo Agricultural College (today’s Hokkaido University). Its American Howard clock, installed in 1881, is still weight-driven and strikes every hour. The hands here show the current time in Japan. In reality it is hemmed in by office blocks with only a small forecourt — the lawn on this map is simplified.' } },
     { at: r(SP.tower.x - 3.6, 17.6, SP.tower.x + 3.6, SP.tower.y), title: { 'zh-TW': '札幌電視塔', 'en-US': 'Sapporo TV Tower' }, text: { 'zh-TW': '1957 年完工、高 147.2 公尺的鐵塔，站在大通公園的東端，90 公尺的展望台可以看整條公園和遠方的山。塔身上的大型數字時鐘從 1961 年開始報時，地圖上顯示的是現在的日本時間（比台灣快 1 小時）。', 'en-US': 'Completed in 1957, this 147.2 m tower stands at the east end of Odori Park; its 90 m observation deck looks down the whole park to the mountains. The giant digital clock on its body has kept time since 1961 — here it shows the current time in Japan (one hour ahead of Taiwan).' } },

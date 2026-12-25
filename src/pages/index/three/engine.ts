@@ -111,6 +111,8 @@ export interface World {
   visitors: { shirts: readonly number[]; from: number; span: number; lat: number };
   // 飄落的葉子的顏色、陽光的光束幾道
   leaves?: readonly string[];
+  // 走到 s 的時候落葉、光塵剩多少（0～1，預設 1）：看遠景的地方不要飄到眼前
+  drifting?: (s: number) => number;
   beams: number;
   build: (kit: Kit) => Built;
 }
@@ -769,12 +771,13 @@ export function createView(canvas: HTMLCanvasElement, o: ViewOptions, world: Wor
   const dummy = new Object3D();
   const wrap = (v: number, n: number) => ((v % n) + n) % n;
   function ambient(t: number): void {
+    const drift = world.drifting?.(me.s) ?? 1;
     leafSeeds.forEach((l, i) => {
       const x = me.x - 9 + wrap(l.x + Math.sin(t * l.sway + l.p) * 0.8 + t * 0.12 - me.x, 18);
       const z = me.z - 13 + wrap(l.z + Math.cos(t * l.sway * 0.7 + l.p) * 0.5 - me.z, 18);
       dummy.position.set(x, me.y + 6.5 - wrap(t * l.v + l.p, 7.5), z);
       // 太靠近鏡頭的一片會變成一大塊，先縮起來
-      dummy.scale.setScalar(dummy.position.distanceTo(camera.position) < 2.6 ? 0.001 : 1);
+      dummy.scale.setScalar(dummy.position.distanceTo(camera.position) < 2.6 || i >= LEAVES * drift ? 0.001 : 1);
       dummy.rotation.set(t * l.sway * 2 + l.p, t * l.sway + l.p, Math.sin(t + l.p));
       dummy.updateMatrix();
       leaves.setMatrixAt(i, dummy.matrix);
@@ -788,7 +791,7 @@ export function createView(canvas: HTMLCanvasElement, o: ViewOptions, world: Wor
       dp.setXYZ(i, dummy.position.x, dummy.position.y, dummy.position.z);
     });
     dp.needsUpdate = true;
-    dustMat.opacity = night ? 0.55 + Math.sin(t * 1.7) * 0.25 : 0.42;
+    dustMat.opacity = (night ? 0.55 + Math.sin(t * 1.7) * 0.25 : 0.42) * drift;
     for (const b of beams) {
       const mat = b.m.material;
       mat.opacity = night ? 0 : b.k * (0.65 + 0.35 * Math.sin(t * 0.35 + b.phase));

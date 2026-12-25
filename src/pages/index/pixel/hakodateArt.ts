@@ -1570,6 +1570,15 @@ export const HAKODATE: CityDef = {
   seats: HAKODATE_SEATS,
   drawSeat: (c, i) => drawSeat(c, i),
   shops: HAKODATE_SHOPS,
+  view3d: [
+    {
+      id: 'hakodate',
+      emoji: '🚋',
+      at: { x: 27.5, y: 20 },
+      title: { 'zh-TW': '八幡坂 · 立體實景', 'en-US': 'Hachimanzaka in 3D' },
+      text: { 'zh-TW': '從坡頂沿著筆直的石板坡走到港邊，盡頭是摩周丸和紅磚倉庫。晚上路燈一路亮到海邊，對岸是一整片燈海。', 'en-US': 'Walk the long, straight stone slope down to the harbour, the Mashu Maru and the red brick warehouses. At night the lamps run all the way to a bay full of lights.' },
+    },
+  ],
   infos: [
     {
       at: r(10, 0.4, 44, 9.4),

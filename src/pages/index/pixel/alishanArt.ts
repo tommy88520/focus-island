@@ -487,6 +487,15 @@ export const ALISHAN: CityDef = {
     if (s && i >= 8) drawStool(c, s.x, s.y, '#8a5a32');
   },
   shops: ALISHAN_SHOPS,
+  view3d: [
+    {
+      id: 'alishan',
+      emoji: '🚂',
+      at: { x: 10.5, y: 12.4 },
+      title: { 'zh-TW': '小火車與雲海日出 · 立體實景', 'en-US': 'Forest Train & Sea of Clouds in 3D' },
+      text: { 'zh-TW': '從木造月台沿著鐵軌走進霧裡的巨木林，經過神木，到觀日台坐下來看雲海和玉山日出。', 'en-US': 'Walk from the wooden platform into the misty giant cypress, past the Sacred Tree, and focus above a sea of clouds as the sun rises behind Yushan.' },
+    },
+  ],
   infos: [
     { at: r(20, 0, 48, 5), title: { 'zh-TW': '玉山與雲海', 'en-US': 'Yushan & the Sea of Clouds' }, text: { 'zh-TW': '從阿里山往東看得到玉山，海拔 3,952 公尺，是台灣最高峰。清晨到祝山看日出，山谷裡常常是一整片雲海。', 'en-US': 'Looking east from Alishan you can see Yushan, Taiwan’s highest peak at 3,952 m. Catch the sunrise at Zhushan at dawn — the valleys are often filled with a sea of clouds.' } },
     { at: r(0, AL.rail.y0 - 0.6, AL.W, AL.rail.y1), title: { 'zh-TW': '阿里山森林鐵路', 'en-US': 'Alishan Forest Railway' }, text: { 'zh-TW': '從嘉義一路爬到海拔 2,000 多公尺的窄軌鐵路，以前用來運木材，現在載遊客上山。', 'en-US': 'A narrow-gauge line climbing from Chiayi to over 2,000 m. Built to haul timber, it now carries visitors up the mountain.' } },

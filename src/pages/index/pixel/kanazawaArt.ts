@@ -1343,6 +1343,15 @@ export const KANAZAWA: CityDef = {
   seats: KANAZAWA_SEATS,
   drawSeat: (c, i) => drawSeat(c, i),
   shops: KANAZAWA_SHOPS,
+  view3d: [
+    {
+      id: 'kanazawa',
+      emoji: '🍁',
+      at: { x: 44.6, y: 15.2 },
+      title: { 'zh-TW': '東茶屋街到兼六園 · 立體實景', 'en-US': 'Higashi Chaya to Kenroku-en in 3D' },
+      text: { 'zh-TW': '從紅褐色細格子的茶屋街走過梅之橋，到霞之池的石椅坐下，看徽軫燈籠和雪吊的倒影。', 'en-US': 'Walk from the red-latticed teahouse street over Umenohashi to Kasumiga Pond, and focus by the Kotoji lantern and rope-tented pine mirrored in the water.' },
+    },
+  ],
   infos: [
     {
       at: r(KZ.pond.cx - KZ.pond.rx, KZ.pond.cy - KZ.pond.ry, KZ.pond.cx + KZ.pond.rx, KZ.pond.cy + KZ.pond.ry),
