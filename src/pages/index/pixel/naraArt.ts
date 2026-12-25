@@ -1109,6 +1109,15 @@ export const NARA: CityDef = {
       { rank: { 'zh-TW': '凶', 'en-US': 'Bad luck' }, text: { 'zh-TW': '被鹿頂了一下。沒關係，坐到猿澤池邊看看五重塔，重新開始。', 'en-US': 'A deer head-butted you. It’s fine — sit by Sarusawa Pond, look at the pagoda, start again.' } },
     ],
   },
+  view3d: [
+    {
+      id: 'nara',
+      emoji: '🦌',
+      at: { x: 48.5, y: 31.2 },
+      title: { 'zh-TW': '春日大社石燈籠參道 · 立體實景', 'en-US': 'Kasuga Lantern Path in 3D' },
+      text: { 'zh-TW': '穿過鳥居，兩旁是上百盞長滿青苔的石燈籠，鹿會對你點頭。晚上全部點亮，坐在茶屋的紅傘下專注。', 'en-US': 'Past the torii, hundreds of mossy stone lanterns line the path and deer bow to you. They all glow at night — focus under the teahouse’s red parasols.' },
+    },
+  ],
   infos: [
     { at: r(NR.daibutsu.x0, 0.5, NR.daibutsu.x1, NR.daibutsu.line), title: { 'zh-TW': '東大寺 · 大佛殿', 'en-US': 'Todai-ji · Great Buddha Hall' }, text: { 'zh-TW': '聖武天皇發願建造，752 年大佛開眼，裡面是高約 15 公尺的銅造盧舍那佛。現在的大佛殿是 1709 年重建的，寬約 57 公尺、高約 49 公尺，比最早的窄了三分之一，仍是世界最大級的木造建築。屋脊兩端是金色的鴟尾，正面唐破風上的「觀相窗」在特定日子打開，從外面就看得到大佛的臉。', 'en-US': 'Commissioned by Emperor Shōmu, the Great Buddha — a bronze Vairocana about 15 m tall — was consecrated in 752. Today’s hall, rebuilt in 1709, is about 57 m wide and 49 m tall (a third narrower than the original), still one of the largest wooden buildings in the world. Golden shibi crown the ridge, and the window under the curved front gable opens on special days to reveal the Buddha’s face.' } },
     { at: r(NM.x0 - 0.8, NM.line - 7.6, NM.x1 + 0.8, NM.line), title: { 'zh-TW': '南大門 · 金剛力士像', 'en-US': 'Nandaimon · Niō Guardians' }, text: { 'zh-TW': '東大寺的正門，1199 年用宋朝傳來的「大佛樣」重建，高約 25 公尺。兩邊是運慶、快慶等人 1203 年只花約 70 天雕好的金剛力士像，高約 8.4 公尺，左邊張嘴的阿形、右邊閉嘴的吽形（真的是面對面站在門裡；這裡簡化成格子後面的剪影）。', 'en-US': 'Todai-ji’s great gate, rebuilt in 1199 in the Song-influenced “Daibutsu style”, about 25 m tall. Inside stand the 8.4 m Niō guardians carved by Unkei, Kaikei and their team in about 70 days in 1203 — open-mouthed Agyō and closed-mouthed Ungyō. (They actually face each other inside the gate; simplified here as figures behind the lattice.)' } },

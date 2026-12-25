@@ -85,6 +85,8 @@ export interface World {
   far?: number;
   // 遠的地方模糊多少（預設 1；主角在遠處、要看清楚的調小）
   farBlur?: number;
+  // 離座位幾公尺就跳「坐下」（預設 2.6；路寬、座位離路中間遠的調大）
+  sitRange?: number;
   // 從 s 幾公尺開始、最遠能走到哪
   start: number;
   end: number;
@@ -529,7 +531,7 @@ export function createView(canvas: HTMLCanvasElement, o: ViewOptions, world: Wor
   // 離空位夠近就告訴外面（跳「坐下」的按鈕）；2.6：走在路中間經過路邊的長椅也要看得到
   function checkSeats(): void {
     let best: number | null = null;
-    let bd = 2.6;
+    let bd = world.sitRange ?? 2.6;
     if (!sitting) for (const x of built.seats) {
       const d = Math.hypot(me.x - x.x, me.z - x.z);
       if (d < bd && seatFree(x.index)) { bd = d; best = x.index; }
