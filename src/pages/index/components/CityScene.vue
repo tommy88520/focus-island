@@ -125,6 +125,9 @@
         :emoji="view3dOpen.emoji"
         :seats="view3dSeats"
         :locked="disabled"
+        :shops="city.shops"
+        :holding="heldEmoji"
+        @buy="buyIn3d"
         @close="closeView3d"
         @sit="sitAt"
         @stand="standIn3d"
@@ -407,6 +410,16 @@ function standIn3d(): void {
   me.x = view3dOpen.value.at.x;
   me.y = view3dOpen.value.at.y;
   me.facing = 'up';
+}
+// 在 3D 的攤子買東西：同一個錢包，東西一樣拿 3 分鐘（別人在 2D 地圖上也看得到）
+function buyIn3d(item: ShopItem): void {
+  if (prefs.value.coins < item.price) return;
+  prefs.value.coins -= item.price;
+  heldItem = { id: item.id, until: performance.now() / 1000 + HOLD_ITEM_S };
+}
+function heldEmoji(): string | null {
+  const item = heldItemNow();
+  return item ? SHOP_ITEM_EMOJI[item] : null;
 }
 function closeView3d(): void {
   view3dComp.value = undefined;

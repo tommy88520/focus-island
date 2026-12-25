@@ -56,8 +56,8 @@ function hairGeometry(colors: AvatarColors): BufferGeometry {
 
 export interface Person {
   group: Group;
-  // sit：坐著，y 是椅面的高度。heading：0 = 往 -z 走、往右轉是正；phase 是走路的節奏（秒）
-  update: (x: number, y: number, z: number, heading: number, moving: boolean, phase: number, t: number, dt: number, sit?: boolean) => void;
+  // swim：0 走路、1 浮潛（身體趴平、踢水，戴面鏡、呼吸管、蛙鞋），身體在 y 上面半公尺。sit：坐著，y 是椅面的高度。heading：0 = 往 -z 走、往右轉是正；phase 是走路的節奏（秒）
+  update: (x: number, y: number, z: number, heading: number, moving: boolean, phase: number, t: number, dt: number, sit?: boolean, swim?: number) => void;
   setOpacity: (o: number) => void;
   dispose: () => void;
 }
@@ -223,12 +223,55 @@ export function makePerson(colors: AvatarColors, seed = 0): Person {
     }
   }
 
+  // ── 浮潛用具：第一次下水才做 ──
+  let gear: Group[] | null = null;
+  const makeGear = (): Group[] => {
+    const mask = new Group();
+    head.add(mask);
+    const strap = put(mask, new TorusGeometry(1, 0.05, 8, 40), mat('#20262e'), 0, 0.0, -0.006);
+    strap.rotation.x = Math.PI / 2 + 0.08;
+    strap.scale.set(HEAD.x * 1.13, HEAD.z * 1.14, 0.5);
+    for (const s of [-1, 1]) {
+      const z = onFace(0.098, -0.034, 0.03);
+      const rim = put(mask, new TorusGeometry(0.076, 0.018, 8, 26), mat('#20262e'), s * 0.088, -0.03, z);
+      rim.rotation.y = s * 0.26;
+      rim.scale.y = 0.86;
+      const lens = put(mask, new CircleGeometry(0.075, 24), mat('#a6ecff', { alpha: 0.42 }), s * 0.088, -0.03, z);
+      lens.rotation.y = s * 0.26;
+      lens.scale.y = 0.86;
+    }
+    ball(mask, 0.03, '#20262e', 0, -0.045, onFace(0, -0.045, 0.03), 1, 0.9, 0.7);
+    // 呼吸管：咬嘴 → 沿著臉頰往後上方，頂端一圈亮橘色
+    const pipe = (pts: [number, number, number][], r: number, color: string) => pts.slice(1).forEach((b, i) => {
+      const a = pts[i]!;
+      const d = new Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
+      const m = put(mask, new CapsuleGeometry(r, d.length(), 4, 10), mat(color), (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2);
+      m.quaternion.setFromUnitVectors(new Vector3(0, 1, 0), d.normalize());
+    });
+    pipe([[0.015, -0.12, 0.245], [0.14, -0.14, 0.24], [0.27, -0.07, 0.12], [0.31, 0.08, -0.02], [0.32, 0.3, -0.16]], 0.017, '#ffd23f');
+    pipe([[0.32, 0.3, -0.16], [0.322, 0.37, -0.205]], 0.022, '#ff6a2a');
+    const fins = legs.map((g, i) => {
+      const f = new Group();
+      f.position.set(0, -0.31, 0.02);
+      g.add(f);
+      ball(f, 0.075, '#ffb01f', 0, 0, 0, 0.95, 1.05, 0.9);
+      const blade = put(f, lathe([[0, -0.34], [0.09, -0.335], [0.112, -0.3], [0.105, -0.2], [0.062, -0.01], [0, 0]]), mat('#ffc93c'), (i ? 1 : -1) * 0.012, 0, 0);
+      blade.scale.z = 0.14;
+      for (const x of [-0.05, 0.05]) put(f, new CapsuleGeometry(0.009, 0.24, 4, 6), mat('#f08a1c'), (i ? 1 : -1) * 0.012 + x, -0.16, 0.012);
+      return f;
+    });
+    opacity = -1;
+    return [mask, ...fins];
+  };
+  let lastY: number | null = null;
+  let dive = 0;
+
   let turn: number | null = null;
   let stride = 0;
   let opacity = 1;
   return {
     group,
-    update(x, y, z, heading, moving, phase, t, dt, sit = false) {
+    update(x, y, z, heading, moving, phase, t, dt, sit = false, swim = 0) {
       // 坐著：大腿根（0.36）放到椅面上
       group.position.set(x, sit ? y - 0.3 : y, z);
       const want = Math.PI - heading;
@@ -245,6 +288,41 @@ export function makePerson(colors: AvatarColors, seed = 0): Person {
       body.rotation.z = Math.sin(w) * 0.025 * stride;
       head.rotation.y = Math.sin(t * 0.6 + seed) * 0.12 * (1 - stride);
       head.rotation.z = Math.sin(w) * -0.02 * stride;
+      if (swim > 0.001) {
+        // 浮潛：身體往前趴平、頭抬起來看前面，手慢慢往兩邊划，腳上下踢
+        gear ??= makeGear();
+        const k = swim * swim * (3 - 2 * swim);
+        const mix = (a: number, b: number) => a + (b - a) * k;
+        // 往下潛就頭朝下一點、往上浮就抬起來
+        const rise = lastY === null || !dt ? 0 : (y - lastY) / dt;
+        dive += (Math.max(-0.4, Math.min(0.4, -rise * 0.55)) - dive) * (1 - Math.exp(-dt * 4));
+        const lie = 1.42 * k + dive * k;
+        const stroke = t * (0.9 + 0.75 * stride) + seed;
+        const pull = Math.sin(stroke * 1.35 + Math.sin(stroke * 1.35) * 0.5) * 0.5 + 0.5;
+        const hip = 0.45;
+        body.rotation.x = mix(body.rotation.x, lie);
+        body.rotation.z = mix(body.rotation.z, Math.sin(t * 0.9 + seed) * 0.07);
+        body.position.y = mix(body.position.y, hip + 0.1 - hip * Math.cos(lie) + Math.sin(t * 1.15 + seed) * 0.05);
+        body.position.z = -hip * Math.sin(lie) * k;
+        const kick = t * (3.4 + 5 * stride);
+        legs.forEach((g, i) => { g.rotation.x = mix(g.rotation.x, 0.1 + Math.sin(kick + i * Math.PI) * (0.16 + 0.2 * stride)); });
+        arms.forEach((g, i) => {
+          const s = i ? 1 : -1;
+          g.rotation.x = mix(g.rotation.x, -0.28 - 0.5 * (1 - pull) * pull * 4 * 0.5);
+          g.rotation.z = mix(s * 0.2, s * (2.72 - 1.75 * pull));
+        });
+        head.rotation.x = mix(0, -0.92 - dive * 0.5);
+        head.rotation.z = mix(head.rotation.z, 0);
+        gear.forEach((g, i) => { g.visible = swim > 0.02; g.scale.setScalar(i ? Math.min(1, 0.4 + swim * 1.6) : 1); });
+        gear[2]!.rotation.x = Math.sin(kick - 0.9 + Math.PI) * 0.25 * k;
+        gear[1]!.rotation.x = Math.sin(kick - 0.9) * 0.25 * k;
+      } else if (gear) {
+        gear.forEach((g) => { g.visible = false; });
+        body.position.z = 0;
+        head.rotation.x = 0;
+        arms.forEach((g, i) => { g.rotation.z = (i ? 1 : -1) * 0.2; });
+      }
+      lastY = y;
       const blink = (t + seed * 1.7) % 3.7 < 0.13 ? 0.12 : 1;
       eyes.forEach((g) => { g.scale.y = blink; });
     },

@@ -4,6 +4,7 @@ import { seeded } from 'src/pages/index/pixel/pixelUtil';
 import { lantern, terrain, type Plants } from '../build';
 import { smooth } from '../path';
 import type { Built, Kit, Mood, SeatSpot, World } from '../engine';
+import { doorAt } from '../stall';
 import { Geo } from '../geo';
 import { Machi, addMachi, clothTexture, kawaraTexture, lanternTexture, plasterTexture, signTexture } from '../machiya';
 import { mountain } from '../sea';
@@ -175,6 +176,7 @@ function build(kit: Kit): Built {
   let dark = false;
 
   return {
+    shops: [doorAt(PATH, 1, 15.6, 1), doorAt(PATH, 0, 42.7, 1), doorAt(PATH, 2, 56.6, 1, { stand: 1.4, out: 2.9 })],
     seats,
     update(now, _me, camera) {
       for (const c of tails) c.mesh.rotation.y = c.ry + Math.sin(now * 1.1 + c.p) * 0.42 * (0.6 + 0.4 * Math.sin(now * 0.37 + c.p));

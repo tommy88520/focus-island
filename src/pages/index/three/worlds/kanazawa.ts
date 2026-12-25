@@ -6,6 +6,7 @@ import {
 import { seeded } from 'src/pages/index/pixel/pixelUtil';
 import { blob, lantern, tuft } from '../build';
 import type { Built, Kit, Mood, SeatSpot, World } from '../engine';
+import { doorAt } from '../stall';
 import { Geo } from '../geo';
 import { Machi, addMachi, clothTexture, lanternTexture, machiya, plainHouse, signTexture } from '../machiya';
 import { smooth } from '../path';
@@ -437,6 +438,7 @@ function build(kit: Kit): Built {
   const set = (m: { uniforms: Record<string, { value: unknown }> }, name: string, c: string) => (m.uniforms[name]!.value as Color).set(c);
   const wake = Array.from({ length: RINGS }, (_, i) => i * 0.9);
   return {
+    shops: [doorAt(PATH, 0, 18.4, -1, { r: 2.2 })],
     seats,
     setNight(v) {
       townNight(v);

@@ -1370,6 +1370,15 @@ export const XIAOLIUQIU: CityDef = {
   seats: XIAOLIUQIU_SEATS,
   drawSeat: (c, i) => drawSeat(c, i),
   shops: XIAOLIUQIU_SHOPS,
+  view3d: [
+    {
+      id: 'xiaoliuqiu',
+      emoji: '🐢',
+      at: { x: 28, y: 23.4 },
+      title: { 'zh-TW': '浮潛看海龜 · 立體實景', 'en-US': 'Snorkel with Turtles in 3D' },
+      text: { 'zh-TW': '從中澳沙灘走進海裡，在珊瑚礁之間跟綠蠵龜一起游，再上美人洞棧道坐著看夕陽。', 'en-US': 'Wade in from Zhong’ao Beach, swim beside green turtles over the reef, then watch the sunset from the Beauty Cave boardwalk.' },
+    },
+  ],
   infos: [
     {
       at: r(LQ.ferry.x0, LQ.quay.y1 + 0.2, LQ.ferry.x1, LQ.ferry.water),

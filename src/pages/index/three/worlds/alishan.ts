@@ -6,13 +6,14 @@ import {
 import { seeded } from 'src/pages/index/pixel/pixelUtil';
 import type { Plants } from '../build';
 import { airUniforms, cloudSea, dawnSky, lightShafts, mistBanks, setAir, sunGlow, type AirColors, type Bank } from '../clouds';
-import type { Built, Kit, Mood, SeatSpot, World } from '../engine';
+import type { Built, Kit, Mood, Ride, SeatSpot, World } from '../engine';
 import { Geo } from '../geo';
 import { noise, smooth } from '../path';
 import { layTrack, poseOn } from '../rail';
+import { stalls, type StallDef } from '../stall';
 import { woodTexture } from '../textures';
 import {
-  COACH, COUPLE, LAND, LOCO, Loft, Parts, SACRED, STACK, TABLES, ballastTexture, bench, boardwalk, cards, cherryTexture, coach, cypressBark, cypressTexture, forest, giants, loco, mossTexture, newCar, onTrail, pheasant, plankTexture, platform,
+  COACH, COUPLE, LAND, LOCO, Loft, Parts, SACRED, STACK, TABLES, ballastTexture, bench, boardwalk, cards, cherryTexture, coach, cypressBark, cypressTexture, forest, giants, loco, mossTexture, newCar, onTrail, openCar, OPEN_SEAT, pheasant, plankTexture, platform,
   ridges, signTexture, table, tileRoofTexture, trailTexture, type Car, type Spot,
 } from './alishanBuild';
 import { LENGTH, PATH, TRACK, VIEW_S, deepAt, frameAt, groundAt, halfWidth, heightAt, nearest, openAt, rim, stepY, toWorld } from './alishanPath';
@@ -39,7 +40,7 @@ const CLOUD_Y = -10;
 // ── 小火車的時刻表：進來先停 26 秒 → 鳴笛、往森林開走 → 過一會兒再開回來 ──
 const CYCLE = 108;
 const RUN = 88;
-const HOME = 48.5;
+const HOME = 45.5;
 function trainAt(t: number): { d: number; v: number; gone: boolean } {
   const u = t % CYCLE;
   const pull = (k: number) => k * k * (1.6 - 0.6 * k);
@@ -154,7 +155,19 @@ function build(kit: Kit): Built {
   const steel = keep(new MeshLambertMaterial({ vertexColors: true }));
   add(track.steel.build(), steel, false);
 
-  // ── 小火車：車頭在下坡那頭，把三節客車推上山 ──
+  // ── 攤車：月台兩頭、神木前、觀日台 ──
+  const cart = (shop: number, s: number, lat: number, ry: number, name: string, awning: string, goods: string[], ware: NonNullable<StallDef['ware']>, keeper: NonNullable<StallDef['keeper']>): StallDef => {
+    const q = toWorld(s, lat);
+    return { shop, x: q.x, y: stepY(s), z: q.z, ry, name, awning, goods, ware, keeper };
+  };
+  const carts = stalls(kit, [
+    cart(1, 24.9, -3.7, Math.PI / 2, '竹筒飯', '#4f8a3c', ['#7ab86a'], 'tube', [1, 4, 1, 4]),
+    cart(0, 78.2, 2.55, -yawAt(78.2) - Math.PI / 2, '高山愛玉', '#d9a01a', ['#f6e08a', '#f2d670', '#ffe9a0'], 'bowl', [0, 5, 0, 2]),
+    cart(3, VIEW_S + 1.9, 3.9, Math.PI, '高山茶', '#2a7a46', ['#c9a83a', '#b8c860'], 'cup', [3, 3, 1, 0]),
+    cart(2, 1.6, -3.6, Math.PI / 2, '阿里山咖啡', '#7a4a2a', ['#4a2e1c', '#6a4428'], 'cup', [2, 2, 0, 1]),
+  ]);
+
+  // ── 小火車：車頭在下坡那頭，把兩節客車和最前面的觀光敞車推上山 ──
   const painted = keep(new MeshLambertMaterial({ vertexColors: true, emissive: new Color('#3a0a0e') }));
   const glass = keep(new MeshBasicMaterial({ color: '#53646e' }));
   const head = keep(new MeshBasicMaterial({ color: '#fff3dc' }));
@@ -163,11 +176,11 @@ function build(kit: Kit): Built {
     make(c);
     return [[c.body, painted], [c.glass, glass], [c.lamp, head], [c.sign, signMat]].flatMap(([g, m]) => ((g as Geo).empty ? [] : [{ g: keep((g as Geo).build()), m: m as MeshLambertMaterial | MeshBasicMaterial }]));
   };
-  const [engineParts, coachParts] = [carMeshes(loco), carMeshes(coach)];
+  const [engineParts, coachParts, openParts] = [carMeshes(loco), carMeshes(coach), carMeshes(openCar)];
   const shadowMat = keep(new MeshBasicMaterial({ color: '#000000', transparent: true, opacity: 0.34, depthWrite: false }));
   const shadowGeo = keep(new PlaneGeometry(1.9, 6.1).rotateX(-Math.PI / 2).translate(0, -0.1, 0));
   const cars = [0, 1, 2, 3].map((k) => {
-    const meshes = [...(k ? coachParts : engineParts), { g: shadowGeo, m: shadowMat }].map(({ g, m }) => { const mesh = new Mesh(g, m); mesh.matrixAutoUpdate = false; mesh.receiveShadow = m === painted; scene.add(mesh); return mesh; });
+    const meshes = [...(k === 3 ? openParts : k ? coachParts : engineParts), { g: shadowGeo, m: shadowMat }].map(({ g, m }) => { const mesh = new Mesh(g, m); mesh.matrixAutoUpdate = false; mesh.userData.moves = true; mesh.receiveShadow = m === painted; scene.add(mesh); return mesh; });
     return { meshes, at: k ? LOCO + COUPLE + (k - 1) * (COACH + COUPLE) + COACH / 2 : LOCO / 2 };
   });
   // 車頭燈照出去的光（晚上、霧裡）
@@ -309,8 +322,32 @@ function build(kit: Kit): Built {
   const tip = new Vector3();
   let begin = -1;
   const stackAt = (when: number, out: Vector3) => { const q = poseOn(TRACK, HOME + trainAt(when).d + LOCO / 2, 1.55, -1); dummy.position.set(q.x, q.y, q.z); dummy.rotation.set(0, q.ry, 0); dummy.scale.setScalar(1); dummy.updateMatrix(); return out.set(...STACK).applyMatrix4(dummy.matrix); };
+  // 搭車：坐在最前面的敞車裡，跟著開進森林再回來
+  const rideCar = cars[3]!;
+  const gate = poseOn(TRACK, HOME + rideCar.at, 2, -1);
+  let aboard = false;
+  const trainRide: Ride = {
+    emoji: '🚂',
+    title: { 'zh-TW': '搭森林小火車', 'en-US': 'Ride the forest train' },
+    board: { x: gate.x - 1.9, z: gate.z, r: 3, up: 2.6 },
+    ready: (now) => begin >= 0 && (now - begin) % CYCLE < 25,
+    seat(now) {
+      aboard = true;
+      const tt = begin < 0 ? 0 : now - begin;
+      const q = poseOn(TRACK, HOME + trainAt(tt).d + rideCar.at, 2, -1);
+      dummy.position.set(q.x, q.y, q.z);
+      dummy.rotation.set(0, q.ry, 0);
+      dummy.scale.setScalar(1);
+      dummy.updateMatrix();
+      tip.set(...OPEN_SEAT).applyMatrix4(m4.makeRotationX(q.rx)).applyMatrix4(dummy.matrix);
+      return { x: tip.x, y: tip.y, z: tip.z, heading: -q.ry };
+    },
+    view: { dist: 2.7, up: 1.15, aim: 0.75 },
+  };
   return {
     seats,
+    shops: carts.shops,
+    rides: [trainRide],
     setNight(v) {
       setAir(air, v ? MOON : DAWN);
       mountains.set(v ? '#16254a' : '#5a4f74', v ? '#2a4070' : '#9a86a4');
@@ -348,8 +385,12 @@ function build(kit: Kit): Built {
       halo.update(camera, wide * (night ? 0.4 : 0.85), night ? 0.15 : 1);
       shafts.set(night ? '#7f9cd0' : '#ffd9a0', night ? 0.05 * deep : 0.2 * Math.max(deep, 0.25 * (1 - open)) * (1 - open));
 
-      // 火車
+      carts.update(now);
+
+      // 火車（有人坐在上面的時候，開到森林深處也不能不見）
       const tr = trainAt(tt);
+      const hide = tr.gone && !aboard;
+      aboard = false;
       const shake = tr.v ? Math.sin(tt * 17) * 0.004 : 0;
       cars.forEach((c, i) => {
         const q = poseOn(TRACK, HOME + tr.d + c.at, i ? 2 : 1.55, -1);
@@ -358,8 +399,8 @@ function build(kit: Kit): Built {
         dummy.scale.setScalar(1);
         dummy.updateMatrix();
         base.copy(dummy.matrix).multiply(m4.makeRotationX(q.rx));
-        for (const m of c.meshes) { m.matrix.copy(base); m.matrixWorldNeedsUpdate = true; m.visible = !tr.gone; }
-        if (!i) { beam.matrix.copy(base).multiply(m4.makeScale(1, 1, 13).setPosition(0, 1.92, 2.74)); beam.matrixWorldNeedsUpdate = true; beam.visible = !tr.gone; }
+        for (const m of c.meshes) { m.matrix.copy(base); m.matrixWorldNeedsUpdate = true; m.visible = !hide; }
+        if (!i) { beam.matrix.copy(base).multiply(m4.makeScale(1, 1, 13).setPosition(0, 1.92, 2.74)); beam.matrixWorldNeedsUpdate = true; beam.visible = !hide; }
       });
       // 煙：停著慢慢冒，鳴笛和開動的時候大口大口的
       const LIFE = 6;

@@ -34,8 +34,9 @@ export const PATH = makePath({
     const away = Math.max(0, d - (right ? 4.6 : 7));
     y += right ? Math.min(17, away * (0.34 - 0.2 * walk)) : Math.min(5, away * 0.07);
     y += (noise(x * 0.17 + 3, z * 0.17) * 0.75 + noise(x * 0.5 + 9, z * 0.5) * 0.24) * k * (1 - 0.85 * deck * (1 - smooth(8, 14, d)));
-    // 鐵軌那一條是平的
+    // 鐵軌那一條是平的，兩邊慢慢高起來（搭車才不會像走在溝裡）
     const q = TRACK.nearest(x, z);
+    if (x > 4) y = Math.min(y, TRACK.at(q.d).y + 0.5 + Math.max(0, q.dist - 2.2) * (0.34 - 0.16 * smooth(8, 24, x)) + noise(x * 0.3, z * 0.3 + 5) * 0.35);
     const flat = 1 - smooth(1.7, 5, q.dist);
     if (flat > 0) y += (TRACK.at(q.d).y - 0.14 - y) * flat;
     // 西邊是懸崖

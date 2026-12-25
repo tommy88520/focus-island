@@ -5,6 +5,7 @@ import { lookColors } from 'src/pages/index/pixel/pixelArt';
 import { seeded } from 'src/pages/index/pixel/pixelUtil';
 import { place, type Lamp } from '../build';
 import type { Built, Kit, Mood, SeatSpot, World } from '../engine';
+import { doorAt } from '../stall';
 import { Geo } from '../geo';
 import { noise, smooth } from '../path';
 import { makePerson } from '../people';
@@ -496,6 +497,7 @@ function build(kit: Kit): Built {
   let last = 0;
   const swing = new Vector3();
   return {
+    shops: [doorAt(PATH, 0, 6.2, -1, { stand: 3.6, r: 2.4, out: 4.6, up: 2.1 })],
     seats,
     update(t, me) {
       const dt = last ? Math.min(0.1, t - last) : 0;

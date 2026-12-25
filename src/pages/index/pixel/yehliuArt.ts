@@ -1533,6 +1533,15 @@ export const YEHLIU: CityDef = {
   seats: YEHLIU_SEATS,
   drawSeat: (c, i) => drawSeat(c, i),
   shops: YEHLIU_SHOPS,
+  view3d: [
+    {
+      id: 'yehliu',
+      emoji: '👑',
+      at: { x: 30.5, y: 29.6 },
+      title: { 'zh-TW': '野柳岬角步道 · 立體實景', 'en-US': 'Yehliu Cape Trail in 3D' },
+      text: { 'zh-TW': '穿過夕陽下的蕈狀岩群去看女王頭，再爬上岬角，在燈塔下回頭看海。', 'en-US': 'Wander through sunset hoodoos to the Queen’s Head, then climb the cape and look back over the sea from the lighthouse.' },
+    },
+  ],
   infos: [
     {
       at: r(q.x - 1.9, q.y - 5.2, q.x + 1.7, q.y + 0.7),

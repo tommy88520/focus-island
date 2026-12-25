@@ -3,6 +3,7 @@ import { DoubleSide, Mesh, MeshLambertMaterial, PlaneGeometry, Float32BufferAttr
 import { seeded } from 'src/pages/index/pixel/pixelUtil';
 import { bench, lantern, place, terrain, torii, type Plants } from '../build';
 import type { Built, Kit, World } from '../engine';
+import { beside, stalls } from '../stall';
 import { Geo } from '../geo';
 import { forestTexture, gravelTexture, pillarTextTexture, signTexture, stoneTexture, woodTexture } from '../textures';
 import { PEDESTAL_H, forest, fox, paving, pedestal, shrine, toriiRow } from './inariBuild';
@@ -112,7 +113,14 @@ function build(kit: Kit): Built {
   add(paperG.build(), keep(new MeshLambertMaterial({ color: '#ffffff', side: DoubleSide })), false);
   add(lampG.build(), kit.lampMat, false, false);
 
+  // 參道口的攤子
+  const carts = stalls(kit, [
+    { shop: 0, ...beside(PATH, 3.35, -5.5), name: '抹茶霜淇淋', awning: '#4f8a3c', goods: ['#9cc46a', '#86b254', '#b4d488'], ware: 'cup', keeper: [3, 4, 1, 4] },
+    { shop: 1, ...beside(PATH, SHRINE_S - 6.6, 5.6), name: '生八橋', awning: '#7a4a8a', goods: ['#f0e4cc', '#cfe0a8', '#e0b8a0'], keeper: [1, 5, 0, 2] },
+  ]);
+
   return {
+    shops: carts.shops,
     // 長椅上左右兩個位子；鏡頭看得到狐狸和後面的奧社
     seats: [-0.42, 0.42].map((dx, i) => ({
       index: 10 + i,
@@ -123,6 +131,7 @@ function build(kit: Kit): Built {
       view: { yaw: -0.42, dist: 4.6, up: 1.1, aim: 0.75 },
     })),
     update(t) {
+      carts.update(t);
       for (const f of flags) {
         const p = f.mesh.geometry.getAttribute('position');
         for (let i = 0; i < p.count; i += 1) p.setZ(i, Math.sin(t * 2 + f.phase + p.getX(i) * 4 - p.getY(i) * 1.6) * 0.07 * (p.getX(i) + 0.31));

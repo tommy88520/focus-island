@@ -1208,6 +1208,15 @@ export const SHIFEN: CityDef = {
   seats: SHIFEN_SEATS,
   drawSeat: (c, i) => drawSeat(c, i),
   shops: SHIFEN_SHOPS,
+  view3d: [
+    {
+      id: 'shifen',
+      emoji: '🏮',
+      at: { x: 15.4, y: 17 },
+      title: { 'zh-TW': '十分老街與瀑布 · 立體實景', 'en-US': 'Shifen Old Street & Waterfall in 3D' },
+      text: { 'zh-TW': '沿著鐵軌走過掛滿天燈的老街，搭一段平溪線小火車，過靜安吊橋，到觀瀑台坐下來看十分瀑布。', 'en-US': 'Walk the tracks through a street full of sky lanterns, ride the little Pingxi Line train, cross the Jing’an suspension bridge, and sit down to focus in front of Shifen Waterfall.' },
+    },
+  ],
   infos: [
     {
       at: r(13, SF.rail.y0, SF.W, SF.rail.y1),

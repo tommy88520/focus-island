@@ -7,6 +7,7 @@ import { tideLevel } from 'src/pages/index/pixel/hiroshimaArt';
 import { seeded } from 'src/pages/index/pixel/pixelUtil';
 import { bench as clothBench, blob, lantern, place, torii, tuft, type Plants } from '../build';
 import type { Built, Kit, Mood, SeatSpot, World } from '../engine';
+import { beside as cartAt, stalls } from '../stall';
 import { Geo } from '../geo';
 import { noise, smooth } from '../path';
 import { mountain } from '../sea';
@@ -367,9 +368,17 @@ function build(kit: Kit): Built {
   const m4 = new Matrix4();
   const set = (name: 'deep' | 'shallow' | 'glint', c: string, k = 1) => (sea.mat.uniforms[name]!.value as Color).set(c).multiplyScalar(k);
   let last = 0;
+  // 表參道邊的攤子
+  const carts = stalls(kit, [
+    { shop: 0, ...cartAt(PATH, 19.8, -4.5, 0.02), name: '紅葉饅頭', awning: '#c8452c', goods: ['#c98a4a', '#b87436', '#d8a05c'], keeper: [0, 1, 1, 4] },
+    { shop: 2, ...cartAt(PATH, 8.9, -4.7, 0.02), name: '炭烤牡蠣', awning: '#2f6a8a', goods: ['#e8e0cc', '#c8c0ae'], keeper: [2, 2, 0, 1] },
+  ]);
+
   return {
+    shops: carts.shops,
     seats,
     update(t2, _me, camera, night) {
+      carts.update(t2);
       dome.position.copy(camera.position);
       // 潮水慢慢動；差很多（剛進來、測試換潮位）就直接到
       const goal = waterAt(tide());

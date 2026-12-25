@@ -5,6 +5,7 @@ import { seeded } from 'src/pages/index/pixel/pixelUtil';
 import { torii, type Plants } from '../build';
 import { makeHerd, type DeerSpec } from '../deer';
 import type { Built, Kit, Mood, SeatSpot, World } from '../engine';
+import { doorAt } from '../stall';
 import { Geo } from '../geo';
 import { smooth } from '../path';
 import { paint, woodTexture } from '../textures';
@@ -211,6 +212,7 @@ function build(kit: Kit): Built {
   keep(pools);
 
   return {
+    shops: [doorAt(PATH, 0, 11.4, 1, { stand: 5.2, r: 2.8, out: 7, up: 2.9 }), doorAt(PATH, 1, 48.4, 1, { stand: 2.8, r: 3, out: 6.4, up: 2.9 })],
     seats,
     setNight(v) {
       stoneLamps.setNight(v);

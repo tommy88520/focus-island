@@ -3,6 +3,7 @@ import { Mesh, MeshBasicMaterial, MeshLambertMaterial, MeshPhongMaterial, PlaneG
 import { seeded } from 'src/pages/index/pixel/pixelUtil';
 import { place, terrain, type Plants } from '../build';
 import type { Built, Kit, Mood, SeatSpot, World } from '../engine';
+import { doorAt } from '../stall';
 import { Geo } from '../geo';
 import { mountain, seaMaterial } from '../sea';
 import { forestTexture, gravelTexture, stoneTexture, woodTexture } from '../textures';
@@ -146,6 +147,7 @@ function build(kit: Kit): Built {
 
   const set = (name: string, c: string) => (sea.uniforms[name]!.value as Color).set(c);
   return {
+    shops: [doorAt(PATH, 0, 9.4, -1), doorAt(PATH, 1, 14.4, -1), doorAt(PATH, 2, 10.4, 1), doorAt(PATH, 3, 28, -1)],
     seats,
     setNight(v) {
       red.emissiveIntensity = v ? 0.82 : 0.2;

@@ -382,6 +382,8 @@ export function forest(L: Loft, leaf: Geo, blossom: Geo, card: Geo, p: Plants, b
     branches(L, leaf, SACRED, y, r, 11, 13, 5.4);
     taken.push({ x: SACRED.x, z: SACRED.z, r: SACRED.R * 2 });
   }
+  // 鐵路開進去的深處也要有樹（搭車才看得到）
+  const far = seeded(88);
   const free = (x: number, z: number, rr: number) => taken.every((t) => (t.x - x) ** 2 + (t.z - z) ** 2 > (t.r + rr) ** 2);
   // 房子、桌子、月台佔的地方；觀日台前面要空著
   const kept = (x: number, z: number, pad: number) => (x < 3 + pad && x > -10.6 - pad && z > -8 && z < 27) || TRACK.nearest(x, z).dist < 2 + pad;
@@ -397,6 +399,17 @@ export function forest(L: Loft, leaf: Geo, blossom: Geo, card: Geo, p: Plants, b
     const y = groundAt(x, z, n) - 0.25;
     trunk(L, g, y);
     branches(L, leaf, g, y, r, 4.5 + r() * 3.5, mobile ? 5 : 7, 2.6, mobile ? 0.7 : 0.8);
+    taken.push({ x, z, r: 1.1 });
+  }
+  for (let i = 0; i < 420; i += 1) {
+    const [x, z] = [50 + far() * 42, -30 - far() * 50];
+    const near = TRACK.nearest(x, z).dist;
+    if (near < 2.6 || near > 24 || !free(x, z, near < 7 ? 1.6 : 1.9)) continue;
+    const R = 0.4 + far() * 0.75;
+    const g: Giant = { x, z, R, H: 18 + far() * 9, seed: 1700 + i, seg: 10, rows: 8, lobes: 4 };
+    const y = groundAt(x, z) - 0.25;
+    trunk(L, g, y);
+    branches(L, leaf, g, y, far, 4.5 + far() * 3.5, mobile ? 4 : 6, 2.6, mobile ? 0.7 : 0.8);
     taken.push({ x, z, r: 1.1 });
   }
   // 更遠的一圈：整棵的剪影
@@ -844,6 +857,40 @@ export function coach(c: Car): void {
   }
 }
 
+// 觀光敞車：沒有屋頂的木頭車廂，矮矮的紅邊、銅扶手、兩排朝前的長椅（車頭那邊是 -z）
+export const OPEN_SEAT: V3 = [0.34, 1.2, 0.35];
+export function openCar(c: Car): void {
+  const g = c.body;
+  const [hw, L] = [0.96, COACH / 2];
+  bogie(g, 2);
+  bogie(g, -2);
+  g.box(0, 0.62, 0, 1.7, 0.18, COACH, { color: '#26262c', ao: 0.8 });
+  for (const s of [-1, 1]) g.box(0, 0.58, s * (L + 0.14), 0.18, 0.18, 0.3, { color: '#3a3a40' });
+  for (let k = 0; k < 18; k += 1) g.box(0, 0.735, -L + (k + 0.5) * (COACH / 18), hw * 2, 0.05, COACH / 18 - 0.012, { color: k % 3 ? '#b98a60' : '#a87a52' });
+  // 紅色的矮牆、奶油色的帶子
+  for (const s of [-1, 1] as const) {
+    // 靠月台那邊中間留一個上車的缺口
+    for (const [a, b] of [[-L, -0.42], [0.42, L]] as const) {
+      const [m, w] = [(a + b) / 2, b - a];
+      g.box(s * hw, 1, m, 0.07, 0.56, w, { color: RED, ao: 0.85 });
+      g.box(s * (hw + 0.01), 1.17, m, 0.08, 0.1, w, { color: CREAM });
+      g.box(s * hw, 1.42, m, 0.045, 0.045, w, { color: '#d8b050' });
+      for (let k = 0; k <= 3; k += 1) g.box(s * hw, 1.34, a + 0.04 + (k / 3) * (w - 0.08), 0.04, 0.18, 0.04, { color: '#d8b050' });
+    }
+    g.box(s * (hw + 0.06), 0.46, 0, 0.16, 0.05, 0.8, { color: '#4a4a52' });
+    g.box(0, 1, s * L, hw * 2, 0.56, 0.07, { color: RED, ao: 0.85 });
+    g.box(0, 1.17, s * (L + 0.01), hw * 2, 0.1, 0.08, { color: CREAM });
+    g.box(0, 1.42, s * L, hw * 2, 0.045, 0.045, { color: '#d8b050' });
+    for (const x of [-1, 1]) { g.cyl(x * (hw - 0.02), 0.72, s * (L - 0.02), 0.035, 0.035, 0.86, 8, '#d8b050', 1, '#f0d070'); c.lamp.box(x * (hw - 0.02), 1.64, s * (L - 0.02), 0.11, 0.12, 0.11, { color: '#ffffff' }); }
+  }
+  // 長椅：椅背在 +z 那邊，坐著的人看車頭前面
+  for (const z of [-1.75, 0.35 - 0.02, 2.1]) for (const x of [-0.46, 0.46]) {
+    g.box(x, 1.16, z, 0.8, 0.06, 0.42, { color: '#c08a58', top: '#d09a66' });
+    for (const y of [1.36, 1.5]) g.box(x, y, z + 0.24, 0.8, 0.1, 0.04, { color: '#c08a58' });
+    for (const dx of [-0.34, 0.34]) { g.box(x + dx, 0.95, z, 0.05, 0.4, 0.36, { color: '#3a3a40' }); g.box(x + dx, 1.34, z + 0.25, 0.04, 0.42, 0.04, { color: '#3a3a40' }); }
+  }
+}
+
 // ── 玉山群峰的剪影：一層一層的山稜（越遠越淡），山腳融進雲海 ──
 export function ridges(kit: Kit, air: Air, eye: { x: number; z: number }, foot: number) {
   // 距離、山塊 [離正西多少弧度（往右是正）、幾度高、多寬]、山峰（尖的，加在山塊上面）、第幾層
@@ -935,5 +982,5 @@ export function pheasant(): { body: Geo; head: Geo; leg: Geo } {
 }
 
 // 地形：青苔的林地、踩出來的小路
-export const LAND: readonly [number, number, number, number] = [-62, 72, 64, -112];
+export const LAND: readonly [number, number, number, number] = [-62, 106, 64, -112];
 export const onTrail = (s: number) => smooth(26, 28, s) * (1 - smooth(41, 42.5, s));

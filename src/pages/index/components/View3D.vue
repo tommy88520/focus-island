@@ -11,18 +11,47 @@
       </div>
     </div>
 
-    <!-- 坐下、站起來 -->
-    <div v-if="view && (near !== null || sitting !== null)" class="pointer-events-none absolute inset-x-0 bottom-3 z-10 !flex justify-center px-3" :class="isTouch ? 'pl-36' : ''">
-      <button v-if="sitting === null" type="button" class="pixel-btn pixel-btn--primary pointer-events-auto h-11 whitespace-nowrap px-5 text-sm" @click="sitDown(near)">🪑 {{ zh ? '坐下' : 'Sit down' }}{{ isTouch ? '' : '（E）' }}</button>
+    <!-- 買東西的面板（跟 2D 地圖同一家店、同一個錢包） -->
+    <div v-if="shop" class="pixel-panel absolute left-1/2 z-20 w-[min(22rem,calc(100%-1.5rem))] -translate-x-1/2 px-4 py-3" :class="isTouch ? 'top-16' : 'bottom-3'">
+      <div class="!flex !flex-nowrap items-start justify-between gap-2">
+        <p class="!mb-0 text-sm font-black">🛍️ {{ shop.name[locale] }}</p>
+        <button type="button" class="pixel-btn -mr-2 -mt-1 h-11 w-11 shrink-0 !p-0 text-sm" :aria-label="zh ? '關閉' : 'Close'" @click="closeShop">✕</button>
+      </div>
+      <p class="!mb-0 text-[11px] font-bold text-[color:var(--px-accent-dark)] dark:!text-amber-300">「{{ shop.call[locale] }}」</p>
+      <p class="!mb-2 mt-1 text-[11px] font-bold text-[color:var(--px-muted)]">🪙 {{ t.seatScene.coinsLeft(prefs.coins) }}</p>
+      <div class="space-y-1.5">
+        <button
+          v-for="item in shop.items"
+          :key="item.id"
+          type="button"
+          class="pixel-btn pixel-btn--primary h-auto min-h-11 w-full !flex-nowrap justify-between gap-2 px-3 py-1.5 text-left text-xs"
+          :disabled="prefs.coins < item.price"
+          @click="buyItem(item)"
+        >
+          <span>{{ item.emoji }} {{ item.name[locale] }}</span>
+          <span class="shrink-0">🪙 {{ item.price }}</span>
+        </button>
+      </div>
+      <p v-if="shop.items.every((item) => prefs.coins < item.price)" class="!mb-0 mt-2 text-[11px] text-[color:var(--px-muted)]">{{ t.seatScene.notEnoughCoins }}</p>
+    </div>
+
+    <p v-if="toast" class="pixel-panel pointer-events-none absolute left-1/2 top-16 z-10 !mb-0 w-max max-w-[calc(100%-1.5rem)] -translate-x-1/2 px-3 py-1.5 text-center text-xs font-bold">{{ toast }}</p>
+
+    <!-- 上車、逛逛、坐下、站起來 -->
+    <div v-if="view && (actions.length || sitting !== null || riding !== null) && !(shop && !isTouch)" class="pointer-events-none absolute inset-x-0 bottom-3 z-10 !flex flex-col items-center justify-end gap-2 px-3" :class="isTouch && riding === null ? 'pl-36' : ''">
+      <button v-if="riding !== null" type="button" class="pixel-btn pointer-events-auto h-11 whitespace-nowrap px-5 text-sm" @click="getOff">🚏 {{ zh ? '下車' : 'Get off' }}{{ isTouch ? '' : '（E）' }}</button>
+      <template v-else-if="sitting === null">
+        <button v-for="(a, i) in actions" :key="a.key" type="button" class="pixel-btn pixel-btn--primary pointer-events-auto h-11 max-w-full whitespace-nowrap px-5 text-sm" @click="a.go()">{{ a.text }}{{ isTouch || i ? '' : '（E）' }}</button>
+      </template>
       <p v-else-if="!locked" class="pixel-panel !mb-0 px-3 py-2 text-center !text-[11px] font-bold leading-snug">{{ zh ? '坐好了，按下面的「入座」開始專注；走路就站起來' : 'Seated. Press start below to focus, or walk to stand up' }}</p>
     </div>
 
-    <p v-if="view && hint && sitting === null" class="pixel-panel pointer-events-none absolute left-1/2 top-16 z-10 !mb-0 w-max max-w-[calc(100%-1.5rem)] -translate-x-1/2 px-3 py-1.5 text-center !text-[11px] font-bold leading-snug">
+    <p v-if="view && hint && sitting === null && !toast && !shop" class="pixel-panel pointer-events-none absolute left-1/2 top-16 z-10 !mb-0 w-max max-w-[calc(100%-1.5rem)] -translate-x-1/2 px-3 py-1.5 text-center !text-[11px] font-bold leading-snug">
       {{ isTouch ? (zh ? '搖桿走路，鏡頭跟著轉；滑動看旁邊，兩指放大縮小，🎥 換視角' : 'Stick to walk, the camera turns with you; swipe to look, pinch to zoom, 🎥 to change view') : zh ? '方向鍵／WASD 走路，鏡頭跟著轉；拖曳看旁邊，滾輪放大縮小，V 換視角' : 'Arrows or WASD to walk, the camera turns with you; drag to look, scroll to zoom, V to change view' }}
     </p>
 
     <div
-      v-if="isTouch && view"
+      v-if="isTouch && view && riding === null"
       ref="stickRef"
       class="pixel-panel stick-pad absolute bottom-8 left-8 h-24 w-24 !rounded-full"
       style="touch-action: none"
@@ -51,10 +80,11 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
 import { useLocale } from 'src/composables/useLocale';
+import type { ShopItem } from 'src/pages/index/pixel/pixelWorld';
 import { usePlayerPrefs } from 'src/composables/usePlayerPrefs';
 import { localPoint } from 'src/pages/index/composables/sceneFullscreen';
 import { lookColors, type AvatarColors } from 'src/pages/index/pixel/pixelArt';
-import type { CityView3d } from 'src/pages/index/pixel/city';
+import type { CityShop, CityView3d } from 'src/pages/index/pixel/city';
 import { CAMERA_MODES, createView, type CameraMode, type View, type World } from 'src/pages/index/three/engine';
 
 // 每張地圖另外一包，進去那張才下載
@@ -69,6 +99,10 @@ const WORLDS: Record<CityView3d['id'], () => Promise<{ world: World }>> = {
   hakodate: () => import('src/pages/index/three/worlds/hakodate'),
   kanazawa: () => import('src/pages/index/three/worlds/kanazawa'),
   alishan: () => import('src/pages/index/three/worlds/alishan'),
+  yehliu: () => import('src/pages/index/three/worlds/yehliu'),
+  taroko: () => import('src/pages/index/three/worlds/taroko'),
+  shifen: () => import('src/pages/index/three/worlds/shifen'),
+  xiaoliuqiu: () => import('src/pages/index/three/worlds/xiaoliuqiu'),
 };
 
 export interface Seat3d {
@@ -76,10 +110,10 @@ export interface Seat3d {
   // 別人坐著：他的樣子；空的 null
   other: AvatarColors | null;
 }
-const props = defineProps<{ world: CityView3d['id']; night: boolean; title: string; emoji: string; seats: Seat3d[]; locked: boolean }>();
-const emit = defineEmits<{ close: []; sit: [index: number]; stand: []; askLeave: [] }>();
+const props = defineProps<{ world: CityView3d['id']; night: boolean; title: string; emoji: string; seats: Seat3d[]; locked: boolean; shops: readonly CityShop[]; holding: () => string | null }>();
+const emit = defineEmits<{ close: []; sit: [index: number]; stand: []; askLeave: []; buy: [item: ShopItem, shop: number] }>();
 
-const { locale } = useLocale();
+const { locale, t } = useLocale();
 const zh = locale.value === 'zh-TW';
 const prefs = usePlayerPrefs();
 const rootRef = ref<HTMLDivElement | null>(null);
@@ -116,6 +150,55 @@ function sitDown(index: number | null): void {
   view.value.sit(index);
   emit('sit', index);
 }
+// ── 買東西：走到攤子旁邊按「逛逛」 ──
+const nearShop = ref<number | null>(null);
+const shopOpen = ref(false);
+const shop = computed(() => (shopOpen.value && nearShop.value !== null ? props.shops[nearShop.value] ?? null : null));
+const toast = ref('');
+let toastTimer = 0;
+function show(text: string, ms = 2600): void {
+  toast.value = text;
+  window.clearTimeout(toastTimer);
+  toastTimer = window.setTimeout(() => {
+    toast.value = '';
+  }, ms);
+}
+function closeShop(): void {
+  shopOpen.value = false;
+}
+function buyItem(item: ShopItem): void {
+  if (nearShop.value === null || prefs.value.coins < item.price) return;
+  emit('buy', item, nearShop.value);
+  shopOpen.value = false;
+  show(`${item.emoji} ${t.value.seatScene.yummy}`);
+}
+
+// ── 搭車：車停著的時候才能上；下車會回到上車的地方 ──
+const nearRide = ref<number | null>(null);
+const riding = ref<number | null>(null);
+function getOn(index: number): void {
+  if (!view.value) return;
+  riding.value = index;
+  held.clear();
+  stickUp();
+  view.value.ride(index);
+  show(zh ? '坐好囉！等一下就開車，拖曳可以轉頭看' : 'All aboard! Departing soon — drag to look around', 4200);
+}
+function getOff(): void {
+  riding.value = null;
+  view.value?.ride(null);
+}
+const actions = computed(() => {
+  const list: { key: string; text: string; go: () => void }[] = [];
+  const ride = nearRide.value === null ? undefined : view.value?.rides()[nearRide.value];
+  const at = nearRide.value;
+  if (ride && at !== null) list.push({ key: 'ride', text: `${ride.emoji} ${ride.title[locale.value]}`, go: () => getOn(at) });
+  const s = nearShop.value === null ? undefined : props.shops[nearShop.value];
+  if (s && !shopOpen.value) list.push({ key: 'shop', text: `🛍️ ${s.name[locale.value]}`, go: () => { shopOpen.value = true; } });
+  if (near.value !== null) list.push({ key: 'sit', text: `🪑 ${zh ? '坐下' : 'Sit down'}`, go: () => sitDown(near.value) });
+  return list;
+});
+
 // 座位被別人坐走、或伺服器換掉我的座位：站起來
 watch(
   () => (sitting.value === null ? true : !!props.seats[sitting.value]?.mine),
@@ -131,6 +214,7 @@ watch(
 );
 // 按「入座」：已經坐著，或就在空位旁邊
 function seatForFocus(): number | null {
+  if (riding.value !== null) getOff();
   if (sitting.value === null) sitDown(view.value?.nearSeat() ?? null);
   return sitting.value;
 }
@@ -156,7 +240,8 @@ function onKeyDown(event: KeyboardEvent): void {
   const target = event.target instanceof HTMLElement ? event.target : null;
   if (target?.closest('input, textarea, select, [contenteditable="true"], [role="dialog"]')) return;
   if (event.code === 'Escape') {
-    emit('close');
+    if (shopOpen.value) closeShop();
+    else emit('close');
     return;
   }
   if (event.code === 'KeyV') {
@@ -167,7 +252,9 @@ function onKeyDown(event: KeyboardEvent): void {
     // 焦點在按鈕上：空白鍵是按那顆按鈕
     if (target?.closest('button')) return;
     event.preventDefault();
-    if (!event.repeat && sitting.value === null) sitDown(near.value);
+    if (event.repeat || sitting.value !== null) return;
+    if (riding.value !== null) getOff();
+    else if (!shopOpen.value) actions.value[0]?.go();
     return;
   }
   if (!KEYS[event.code]) return;
@@ -251,6 +338,14 @@ async function start(): Promise<void> {
         onNearSeat: (i) => {
           near.value = i;
         },
+        onNearShop: (i) => {
+          nearShop.value = i;
+          shopOpen.value = false;
+        },
+        onNearRide: (i) => {
+          nearRide.value = i;
+        },
+        holding: () => props.holding(),
         locked: () => props.locked,
         onAskLeave: () => {
           release();
@@ -286,6 +381,7 @@ onMounted(() => {
 onBeforeUnmount(() => {
   gone = true;
   timers.forEach((id) => window.clearTimeout(id));
+  window.clearTimeout(toastTimer);
   window.removeEventListener('keydown', onKeyDown);
   window.removeEventListener('keyup', onKeyUp);
   window.removeEventListener('blur', release);

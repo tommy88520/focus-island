@@ -1620,6 +1620,15 @@ export const TAROKO: CityDef = {
   seats: TAROKO_SEATS,
   drawSeat: (c, i) => drawSeat(c, i),
   shops: TAROKO_SHOPS,
+  view3d: [
+    {
+      id: 'taroko',
+      emoji: '🏞️',
+      at: { x: 9, y: 17.4 },
+      title: { 'zh-TW': '燕子口與長春祠 · 立體實景', 'en-US': 'Taroko Gorge in 3D' },
+      text: { 'zh-TW': '走過紅色鋼橋、穿過隧道，在燕子口抬頭看一線天，坐下來聽長春祠的瀑布。', 'en-US': 'Cross the red bridge, walk through the marble gorge, and sit by the waterfall at Eternal Spring Shrine.' },
+    },
+  ],
   infos: [
     {
       at: r(TK.shrine.x - 3.4, 4, TK.falls.x + 0.8, TK.river.y0),

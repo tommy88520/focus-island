@@ -4,13 +4,14 @@
 import {
   AdditiveBlending, BackSide, BufferGeometry, Color, ConeGeometry, DepthTexture, DirectionalLight, DoubleSide, Float32BufferAttribute, FogExp2, HalfFloatType, HemisphereLight,
   InstancedMesh, LinearFilter, Mesh, MeshBasicMaterial, MeshLambertMaterial, NeutralToneMapping, NoToneMapping, Object3D, OrthographicCamera, PCFShadowMap, PerspectiveCamera,
-  PlaneGeometry, PointLight, Points, PointsMaterial, Scene, ShaderMaterial, SphereGeometry, Texture, Vector2, Vector3, Vector4, WebGLRenderTarget, WebGLRenderer, type Material, type WebGLProgramParametersWithUniforms,
+  PlaneGeometry, PointLight, Points, PointsMaterial, SRGBColorSpace, Scene, ShaderMaterial, SphereGeometry, Sprite, SpriteMaterial, Texture, Vector2, Vector3, Vector4, WebGLRenderTarget, WebGLRenderer, type Material, type WebGLProgramParametersWithUniforms,
 } from 'three';
 import { lookColors, type AvatarColors } from 'src/pages/index/pixel/pixelArt';
 import { seeded } from 'src/pages/index/pixel/pixelUtil';
 import type { Geo } from './geo';
 import type { Path } from './path';
 import type { Lamp, Plants } from './build';
+import { makeBlocks } from './blocks';
 import { makePerson } from './people';
 import { barkTexture, cedarTexture, fernTexture, grassTexture, greenTexture, leafTexture, mapleTexture } from './textures';
 
@@ -28,6 +29,11 @@ export interface ViewOptions {
   locked?: () => boolean;
   onAskLeave?: () => void;
   onStand?: () => void;
+  // 走到第幾家店旁邊（city.shops 的編號）、第幾班車旁邊而且現在可以上車；走開是 null
+  onNearShop?: (shop: number | null) => void;
+  onNearRide?: (ride: number | null) => void;
+  // 手上拿著的東西（emoji）
+  holding?: () => string | null;
 }
 // 視角：背後跟著、第一人稱、側面、高空
 export const CAMERA_MODES = ['back', 'first', 'side', 'high'] as const;
@@ -43,6 +49,9 @@ export interface View {
   sit: (index: number | null) => void;
   nearSeat: () => number | null;
   freeSeat: () => number | null;
+  // 搭車、搭船（Built.rides 的第幾個；null＝下車，回到上車的地方）
+  ride: (index: number | null) => void;
+  rides: () => readonly Ride[];
   dispose: () => void;
   // 截圖、除錯用：直接站到某一點
   jump: (s: number, lat?: number, yaw?: number, pitch?: number) => void;
@@ -67,10 +76,33 @@ export interface SeatSpot {
   // 坐著的鏡頭：朝哪邊看、多遠、比人高多少、看人的哪個高度
   view: { yaw: number; dist: number; up: number; aim: number };
 }
+// 買東西的地方：站到 (x, z) 旁邊 r 公尺內（預設 2）就跳「逛逛」。shop 是 city.shops 的編號；頭上飄著的小牌子離地 up 公尺（預設 2.5）
+export interface ShopSpot { shop: number; x: number; z: number; r?: number; up?: number; badge?: { x: number; z: number; y?: number } }
+// 可以搭的車、船。世界自己開（時刻表），引擎只管上下車和鏡頭
+export interface Ride {
+  emoji: string;
+  title: { 'zh-TW': string; 'en-US': string };
+  // 在哪裡上下車
+  board: { x: number; z: number; r?: number; up?: number };
+  // 現在停著、可以上車
+  ready: (t: number) => boolean;
+  // 座位在哪（椅面的高度，同 SeatSpot.y）、車頭朝哪邊（跟鏡頭同一種角度：0 是 -z、往右轉是正）。t 跟 update 的 t 一樣
+  seat: (t: number) => { x: number; y: number; z: number; heading: number };
+  // 背後視角的鏡頭：在座位後面多遠、比椅面高多少、看人的哪個高度；yaw 是一開始朝哪邊看（相對車頭，預設 0）
+  view: { dist: number; up: number; aim: number; yaw?: number };
+  // 站著搭（電車的車門邊）：seat 的 y 是腳底
+  stand?: boolean;
+  // 畫面要暗多少（0～1）：開到地圖外面、從另一頭回來的那一下
+  dim?: (t: number) => number;
+}
 export interface Built {
   seats: SeatSpot[];
+  shops?: ShopSpot[];
+  rides?: Ride[];
   update?: (t: number, me: { x: number; y: number; z: number; s: number }, camera: PerspectiveCamera, night: boolean) => void;
   setNight?: (night: boolean) => void;
+  // 店家頭上的小牌子現在要不要（預設一直都在；星空鐵道開出去的時候月台不在原地）
+  badges?: () => boolean;
 }
 // 一張地圖要給的東西
 export interface World {
@@ -95,6 +127,10 @@ export interface World {
   // 頭頂有東西的一段（鳥居隧道）：鏡頭貼近、不穿出去
   tunnel?: { from: number; to: number };
   stepY?: (s: number) => number;
+  // 游泳的一段：0 走路、1 游泳，中間平順過渡。人趴平踢水、腳下沒有影子，鏡頭跟著人的高度（這段的 heightAt 是人在水裡的高度，不是海底）
+  swim?: (s: number) => number;
+  // 走到 s 的時候快慢幾倍（預設 1；水裡慢一點）
+  pace?: (s: number) => number;
   // 兩旁有房子的窄巷：鏡頭留在巷子裡，側面、高空改成順著巷子斜斜看
   walled?: { from: number; to: number };
   // 背後視角往前看的時候抬頭多少（公尺，鏡頭也跟著放低一點）：遠處有高塔的時候用
@@ -108,6 +144,8 @@ export interface World {
   dayLamps?: number;
   lampTint?: (lamp: Lamp) => Color;
   confine?: (camera: Vector3, me: { x: number; y: number; z: number; s: number }) => void;
+  // 永遠是晚上的地圖（星空鐵道）：白天模式也照晚上畫
+  alwaysNight?: boolean;
   visitors: { shirts: readonly number[]; from: number; span: number; lat: number };
   // 飄落的葉子的顏色、陽光的光束幾道
   leaves?: readonly string[];
@@ -131,14 +169,18 @@ function makeKit(scene: Scene, junk: { dispose: () => void }[], mobile: boolean)
   // 離鏡頭很近的整片淡掉：高空的枝葉、側面和高空的樹幹；鳥居只淡掉幾乎貼到鏡頭的
   const nearCut = { value: 0 };
   const nearTrunk = { value: 0 };
+  // 幾乎貼到鏡頭的一點一點淡掉（公尺：多近全沒了、多遠是完整的）
+  const nearFade = { value: new Vector2(0.55, 1.35) };
   const seeThrough = (sh: WebGLProgramParametersWithUniforms, hole: { value: Vector4 }, cut: { value: number }, from = 0.5, to = 0.72) => {
     sh.uniforms.uHole = hole;
     sh.uniforms.uNearCut = cut;
+    sh.uniforms.uNearFade = nearFade;
     sh.vertexShader = `varying float vHoleZ;\n${sh.vertexShader}`.replace('#include <project_vertex>', '#include <project_vertex>\n vHoleZ = -mvPosition.z;');
-    sh.fragmentShader = `uniform vec4 uHole;\nuniform float uNearCut;\nvarying float vHoleZ;\n${sh.fragmentShader}`.replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
+    sh.fragmentShader = `uniform vec4 uHole;\nuniform float uNearCut;\nuniform vec2 uNearFade;\nvarying float vHoleZ;\n${sh.fragmentShader}`.replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
+      float hn = fract(52.9829189 * fract(dot(floor(gl_FragCoord.xy / 2.0), vec2(0.06711056, 0.00583715))));
+      if (hn > smoothstep(uNearFade.x, uNearFade.y, vHoleZ)) discard;
       if (uHole.z > 0.0 && vHoleZ < uHole.w) {
         float hq = distance(gl_FragCoord.xy, uHole.xy) / uHole.z;
-        float hn = fract(52.9829189 * fract(dot(floor(gl_FragCoord.xy / 2.0), vec2(0.06711056, 0.00583715))));
         if (hq < 0.62 + 0.38 * hn) discard;
         if (uNearCut > 0.5 && hn > smoothstep(uHole.w * ${from.toFixed(2)}, uHole.w * ${to.toFixed(2)}, vHoleZ)) discard;
       }`);
@@ -225,7 +267,7 @@ function makeKit(scene: Scene, junk: { dispose: () => void }[], mobile: boolean)
   const lampMat = keep(new MeshBasicMaterial({ color: '#ffffff' }));
   const lampsAt: Lamp[] = [];
   const solid: { x: number; z: number; r: number }[] = [];
-  return { kit: { scene, keep, add, addPlants, lambert, building, thin, leafy, groundMat, lampMat, time, mobile, lampsAt, solid }, holeTrees, holeWood, nearCut, nearTrunk };
+  return { kit: { scene, keep, add, addPlants, lambert, building, thin, leafy, groundMat, lampMat, time, mobile, lampsAt, solid }, holeTrees, holeWood, nearCut, nearTrunk, nearFade };
 }
 export type Kit = ReturnType<typeof makeKit>['kit'];
 
@@ -240,7 +282,7 @@ export function createView(canvas: HTMLCanvasElement, o: ViewOptions, world: Wor
   const scene = new Scene();
   const camera = new PerspectiveCamera(46, 1, 0.12, world.far ?? 170);
   const junk: { dispose: () => void }[] = [];
-  const { kit, holeTrees, holeWood, nearCut, nearTrunk } = makeKit(scene, junk, o.mobile);
+  const { kit, holeTrees, holeWood, nearCut, nearTrunk, nearFade } = makeKit(scene, junk, o.mobile);
   const { keep, time, solid, lampsAt } = kit;
   const built = world.build(kit);
   // 燈（一整塊發光的網格）：顏色跟著日夜
@@ -345,6 +387,58 @@ export function createView(canvas: HTMLCanvasElement, o: ViewOptions, world: Wor
   let heroKey = lookKey(o.colors());
   let hero = cast(o.colors(), 0);
   // 高空、側面看的時候頭上有一個小箭頭，被鳥居擋住也找得到自己
+  // ── 商店、車站頭上飄著的小牌子，和拿在手上的東西 ──
+  const bubble = (emoji: string, plain = false) => {
+    const c = document.createElement('canvas');
+    c.width = c.height = 96;
+    const g = c.getContext('2d');
+    if (g) {
+      if (!plain) {
+        g.fillStyle = '#2b2440';
+        g.fillRect(12, 6, 72, 72); g.fillRect(6, 12, 84, 60); g.fillRect(40, 78, 16, 12);
+        g.fillStyle = '#fff6df';
+        g.fillRect(12, 12, 72, 60); g.fillRect(42, 72, 12, 12);
+      }
+      g.font = `${plain ? 72 : 52}px system-ui, "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif`;
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      g.fillText(emoji, 48, plain ? 52 : 45);
+    }
+    const tex = keep(new Texture(c));
+    tex.colorSpace = SRGBColorSpace;
+    tex.needsUpdate = true;
+    const sp = new Sprite(keep(new SpriteMaterial({ map: tex, transparent: true, depthWrite: false, fog: false })));
+    sp.renderOrder = 5;
+    scene.add(sp);
+    return sp;
+  };
+  const shops = built.shops ?? [];
+  const rides = built.rides ?? [];
+  const badges = [
+    ...shops.map((x) => ({ sp: bubble('🛍️'), x: x.badge?.x ?? x.x, z: x.badge?.z ?? x.z, up: x.up ?? 2.5, y: x.badge?.y })),
+    ...rides.map((x) => ({ sp: bubble(x.emoji), x: x.board.x, z: x.board.z, up: x.board.up ?? 2.5, y: undefined })),
+  ].map((b) => ({ ...b, y: b.y ?? groundAt(b.x, b.z) + b.up }));
+  let held: { emoji: string; sp: Sprite } | null = null;
+  function updateBadges(t: number, visible: boolean): void {
+    badges.forEach((b, i) => {
+      const d = Math.hypot(b.x - camera.position.x, b.z - camera.position.z);
+      const k = visible ? Math.min(1, Math.max(0, (d - 1.6) / 1.2)) * Math.min(1, Math.max(0, (24 - d) / 6)) : 0;
+      b.sp.visible = k > 0.02;
+      b.sp.material.opacity = k;
+      b.sp.scale.setScalar(0.62);
+      b.sp.position.set(b.x, b.y + Math.sin(t * 2.2 + i) * 0.06, b.z);
+    });
+    const now = o.holding?.() ?? null;
+    if (now !== (held?.emoji ?? null)) {
+      if (held) scene.remove(held.sp);
+      held = now ? { emoji: now, sp: bubble(now, true) } : null;
+    }
+    if (!held) return;
+    // 右手邊
+    held.sp.visible = hero.person.group.visible;
+    held.sp.scale.setScalar(0.34);
+    held.sp.position.set(me.x + Math.cos(me.heading) * 0.36 + Math.sin(me.heading) * 0.2, me.y + (sitting || (riding && !riding.stand) ? 0.42 : 0.72) + Math.sin(t * 2) * 0.015, me.z + Math.sin(me.heading) * 0.36 - Math.cos(me.heading) * 0.2);
+  }
   const arrow = new Mesh(keep(new ConeGeometry(0.13, 0.24, 4)), keep(new MeshBasicMaterial({ color: '#ffc531', depthTest: false, transparent: true, fog: false })));
   arrow.rotation.x = Math.PI;
   arrow.renderOrder = 10;
@@ -361,6 +455,9 @@ export function createView(canvas: HTMLCanvasElement, o: ViewOptions, world: Wor
     body: cast(lookColors(Math.floor(nr() * 5), world.visitors.shirts[i] ?? 1, { body: i % 2 ? 1 : 0, acc: [2, 4, 5, 3][i] ?? 0 }), 1 + i * 2.3), lat: (i % 2 ? 1 : -1) * (world.visitors.lat + nr() * 0.2), v: 0.55 + nr() * 0.35, p: nr() * 2,
   }));
   const stepY = world.stepY ?? ((s: number) => heightAt(Math.floor(s / STEP) * STEP + STEP / 2) + 0.02);
+
+  // 鏡頭不鑽進牆和樹幹（進場之後慢慢算）
+  const blocks = makeBlocks(scene, world.path, stepY);
 
   // ── 後製：縮小模糊（景深、光暈共用）→ 合成 ──
   const fsq = keep(new PlaneGeometry(2, 2));
@@ -426,7 +523,8 @@ export function createView(canvas: HTMLCanvasElement, o: ViewOptions, world: Wor
 
   // ── 日夜 ──
   let night = o.night;
-  function setNight(v: boolean): void {
+  function setNight(want: boolean): void {
+    const v = want || !!world.alwaysNight;
     night = v;
     const m = v ? world.night : world.day;
     sun.color.set(m.sun);
@@ -484,6 +582,11 @@ export function createView(canvas: HTMLCanvasElement, o: ViewOptions, world: Wor
   let far = 1;
   // 剛換視角的那一小段時間鏡頭飛慢一點
   let settle = 0;
+  // 鏡頭被東西擋住：現在只能退到幾成、多擠（0～1）、中間有沒有細的東西擋著人
+  let pull = 1;
+  let tight = 0;
+  let veil = 0;
+  const head = new Vector3();
 
   // ── 坐下：座位是 2D 地圖那個座位，畫在這裡的長椅上 ──
   let sitting: SeatSpot | null = null;
@@ -518,7 +621,7 @@ export function createView(canvas: HTMLCanvasElement, o: ViewOptions, world: Wor
       return;
     }
     const spot = built.seats.find((x) => x.index === index);
-    if (!spot || sitting === spot) return;
+    if (!spot || sitting === spot || riding) return;
     sitting = spot;
     satAt = time.value;
     lookedAt = -9;
@@ -530,11 +633,70 @@ export function createView(canvas: HTMLCanvasElement, o: ViewOptions, world: Wor
     pitch = 0;
     settle = 1.2;
   }
+  // ── 搭車：人固定在車上的座位，鏡頭跟著車走 ──
+  let riding: Ride | null = null;
+  // 坐在車上自己轉頭看的角度（相對車頭）
+  let rideYaw = 0;
+  const rideAt = new Vector3();
+  const rideWas = new Vector3();
+  function ride(index: number | null): void {
+    if (index === null) {
+      if (!riding) return;
+      const q = nearest(riding.board.x, riding.board.z);
+      const room = halfWidth(q.s) - margin(q.s);
+      const at = toWorld(q.s, Math.min(room, Math.max(-room, q.lat)));
+      riding = null;
+      Object.assign(me, { x: at.x, z: at.z, y: stepY(q.s), s: q.s, moving: false });
+      latched = false;
+      cy = goal = pathYaw(me.s);
+      glance = pitch = turnV = 0;
+      fresh = true;
+      return;
+    }
+    const next = rides[index];
+    if (!next || riding || sitting) return;
+    riding = next;
+    rideYaw = next.view.yaw ?? 0;
+    glance = pitch = turnV = 0;
+    free = freeTo = 0;
+    const q = next.seat(time.value);
+    rideWas.set(q.x, q.y, q.z);
+    settle = 1.2;
+  }
+  function onRide(t: number): void {
+    if (!riding) return;
+    const q = riding.seat(t);
+    rideAt.set(q.x, q.y, q.z);
+    // 鏡頭先整個跟著車移動，剩下的再慢慢轉
+    camAt.add(rideAt).sub(rideWas);
+    lookAt.add(rideAt).sub(rideWas);
+    rideWas.copy(rideAt);
+    Object.assign(me, { x: q.x, y: q.y, z: q.z, heading: q.heading, moving: false, s: Math.min(world.end, Math.max(0, nearest(q.x, q.z).s)) });
+    cy = goal = norm(q.heading + rideYaw);
+  }
+  let nearShop: number | null = null;
+  let nearRide: number | null = null;
+  function checkSpots(t: number): void {
+    const pick = (list: readonly { x: number; z: number; r?: number }[], reach: number, ok: (i: number) => boolean) => {
+      let best: number | null = null;
+      let bd = Infinity;
+      if (!riding && !sitting) list.forEach((x, i) => {
+        const d = Math.hypot(me.x - x.x, me.z - x.z);
+        if (d < (x.r ?? reach) && d < bd && ok(i)) { bd = d; best = i; }
+      });
+      return best as number | null;
+    };
+    const a = pick(shops, 2, () => true);
+    const s = a === null ? null : shops[a]?.shop ?? null;
+    if (s !== nearShop) { nearShop = s; o.onNearShop?.(s); }
+    const b = pick(rides.map((x) => x.board), 2.2, (i) => rides[i]!.ready(t));
+    if (b !== nearRide) { nearRide = b; o.onNearRide?.(b); }
+  }
   // 離空位夠近就告訴外面（跳「坐下」的按鈕）；2.6：走在路中間經過路邊的長椅也要看得到
   function checkSeats(): void {
     let best: number | null = null;
     let bd = world.sitRange ?? 2.6;
-    if (!sitting) for (const x of built.seats) {
+    if (!sitting && !riding) for (const x of built.seats) {
       const d = Math.hypot(me.x - x.x, me.z - x.z);
       if (d < bd && seatFree(x.index)) { bd = d; best = x.index; }
     }
@@ -574,6 +736,7 @@ export function createView(canvas: HTMLCanvasElement, o: ViewOptions, world: Wor
   }
   function walk(dt: number): void {
     const { x, y } = o.input();
+    if (riding) { me.moving = false; return; }
     if (sitting) { sitWalk(Math.hypot(x, y) > 0.15); return; }
     const was = me.moving;
     me.moving = Math.hypot(x, y) > 0.15;
@@ -612,7 +775,7 @@ export function createView(canvas: HTMLCanvasElement, o: ViewOptions, world: Wor
     stuck = edge ? stuck + dt : 0;
     const go = edge && (Math.abs(Math.cos(rel)) > 0.25 || stuck > 0.25) ? (along > 0 ? 0 : Math.PI) : rel;
     const dir = base + go;
-    const v = 3.1 * Math.min(1, Math.hypot(x, y));
+    const v = 3.1 * Math.min(1, Math.hypot(x, y)) * (world.pace?.(me.s) ?? 1);
     const n = nearest(me.x + Math.sin(dir) * v * dt, me.z - Math.cos(dir) * v * dt);
     const s = Math.min(world.end, n.s);
     const room = halfWidth(s) - margin(s);
@@ -675,16 +838,45 @@ export function createView(canvas: HTMLCanvasElement, o: ViewOptions, world: Wor
     at.x = q.x;
     at.z = q.z;
   }
+  // 想去的地方有東西就往人這邊靠；太近的時候抬高一點往下看，才看得到人
+  function keepClear(at: Vector3, to: Vector3, dt: number, through: boolean, roomy: boolean): void {
+    head.set(me.x, me.y + 1.3, me.z);
+    const want = head.distanceTo(at);
+    const seen = blocks.reach(head, at, through, roomy);
+    const next = want > 0.5 ? Math.min(1, seen.d / want) : 1;
+    // 靠近要快、退回去慢慢來
+    pull += (next - pull) * (fresh ? 1 : 1 - Math.exp(-dt * (next < pull ? 11 : 2.2)));
+    veil += ((seen.narrow ? 1 : 0) - veil) * (fresh ? 1 : 1 - Math.exp(-dt * 6));
+    if (pull < 0.999) at.lerpVectors(head, at, pull);
+    if (mode !== 'back' || sitting) { tight = 0; return; }
+    const flat = Math.hypot(at.x - me.x, at.z - me.z);
+    tight = Math.min(1, Math.max(0, (3.4 - flat) / 1.9)) * (1 - (world.swim?.(me.s) ?? 0));
+    if (tight <= 0) return;
+    const up = Math.max(at.y, me.y + 1.3 + 1.15 * tight);
+    if (!blocks.hit(at.x, up + 0.25, at.z)) at.y = up;
+    // 低頭最多 22 度左右，才不會只看到地板
+    to.y = Math.max(to.y - 0.5 * tight * Math.max(0, 1 - Math.abs(pitch)), at.y - (0.4 + Math.max(0, pitch) * 0.6) * Math.hypot(to.x - at.x, to.z - at.z));
+  }
   function follow(dt: number): void {
     turn(dt);
     free += (freeTo - free) * (fresh ? 1 : 1 - Math.exp(-dt * 5));
     const yaw = cy + glance;
     const k = inTunnel(me.s);
+    const swim = riding ? 0 : world.swim?.(me.s) ?? 0;
     settle = Math.max(0, settle - dt);
     let rate = settle > 0 ? 5 : 9;
     const at = new Vector3();
     const to = new Vector3();
-    if (sitting && mode !== 'first') {
+    let through = false;
+    if (riding && mode !== 'first') {
+      const v = riding.view;
+      // 背後：坐在車裡；側面、高空：從車外看
+      const dist = (mode === 'back' ? v.dist : mode === 'side' ? 6.4 : 7.5) * far;
+      const a = mode === 'back' ? yaw : yaw + (mode === 'side' ? 1.15 : 0.5);
+      rate = settle > 0 ? 4 : 10;
+      at.set(me.x - Math.sin(a) * dist, me.y + (v.up + (mode === 'high' ? 5.4 : mode === 'side' ? 0.6 : 0)) * (mode === 'back' ? 1 : far) + pitch * 1.2, me.z + Math.cos(a) * dist);
+      to.set(me.x + Math.sin(a) * 1.2, me.y + v.aim, me.z - Math.cos(a) * 1.2);
+    } else if (sitting && mode !== 'first') {
       // 坐著：鏡頭慢慢左右晃，看得到自己和風景
       const drift = time.value - lookedAt > 5 ? Math.sin((time.value - satAt) * 0.09) * 0.22 : 0;
       const a = yaw + drift;
@@ -695,7 +887,7 @@ export function createView(canvas: HTMLCanvasElement, o: ViewOptions, world: Wor
       to.set(me.x + Math.sin(a) * 1.2, me.y + sitting.view.aim, me.z - Math.cos(a) * 1.2);
     } else if (mode === 'first') {
       rate = settle > 0 ? 8 : 22;
-      at.set(me.x, me.y + 1.2, me.z);
+      at.set(me.x, me.y + (riding && !riding.stand ? 0.78 : 1.2) - swim * 0.45, me.z);
       const flat = Math.cos(pitch);
       to.set(at.x + Math.sin(yaw) * flat * 4, at.y - Math.sin(pitch) * 4, at.z - Math.cos(yaw) * flat * 4);
     } else if (mode === 'side' || mode === 'high') {
@@ -706,13 +898,14 @@ export function createView(canvas: HTMLCanvasElement, o: ViewOptions, world: Wor
       keepInWalls(at, high ? 0.9 : 1.15);
       const g = groundAt(at.x, at.z);
       // 高空往山下看的時候鏡頭在上坡那邊，要再高一點才不會貼著鳥居的屋頂
-      at.y = Math.max(g + 0.8, me.y + (high ? 9.4 - 1.6 * w + Math.max(0, g - me.y) * 0.9 : 2.5 - 0.7 * w) * far + pitch * 3);
-      to.set(me.x, me.y + (high ? 0.7 : 1.25), me.z);
+      at.y = Math.max(g + 0.8, me.y + (high ? 9.4 - 1.6 * w + Math.max(0, g - me.y) * 0.9 : 2.5 - 0.7 * w - swim * 0.8) * far + pitch * 3);
+      to.set(me.x, me.y + (high ? 0.7 : 1.25 - swim * 0.5), me.z);
     } else {
       const across = Math.abs(Math.sin(yaw - pathYaw(me.s)));
       // 站著把鏡頭拖到側面：退到隧道外面看整排鳥居
       const out = WALLS ? 0 : Math.max(0, (across - 0.5) * 2) * k * free;
-      const dist = (6.4 - k * 1.7 + out * 3.6) * far;
+      through = out > 0.05;
+      const dist = (6.4 - k * 1.7 + out * 3.6 - swim * 0.9) * far;
       const high = 2.35 - k * 0.55 + out * 1.2 + across * (1 - free) * k * 0.4 + pitch * 1.6;
       let cx = me.x - Math.sin(yaw) * dist;
       let cz = me.z + Math.cos(yaw) * dist;
@@ -731,21 +924,26 @@ export function createView(canvas: HTMLCanvasElement, o: ViewOptions, world: Wor
         cz = at.z;
       }
       const g = groundAt(cx, cz);
-      at.set(cx, Math.max(g + 0.55, g + (me.y - g) * 0.25 * (1 - k) + high), cz);
-      to.set(me.x + Math.sin(yaw) * 1.4, me.y + 1.6 - k * 0.1 - pitch * 0.6, me.z - Math.cos(yaw) * 1.4);
+      // 懸崖邊往回看：鏡頭不跟著地面掉下去
+      const over = Math.max(me.y - 2.4, g + (me.y - g) * 0.25 * (1 - k)) + high;
+      at.set(cx, Math.max(g + 0.55, swim ? over + (me.y + high - 1.1 - over) * swim : over), cz);
+      to.set(me.x + Math.sin(yaw) * 1.4, me.y + 1.6 - k * 0.1 - pitch * 0.6 - swim * 0.95, me.z - Math.cos(yaw) * 1.4);
       if (world.lookUp) {
         const lift = world.lookUp(me.s) * Math.max(0, Math.cos(yaw - pathYaw(me.s)));
         at.y -= lift * 0.35;
         to.y += lift;
       }
     }
-    world.confine?.(at, me);
+    if (!riding) world.confine?.(at, me);
+    if (riding) { tight = veil = 0; pull = 1; }
+    else if (mode === 'back' || mode === 'side') keepClear(at, to, dt, through || mode === 'side', !sitting && mode === 'back' && Math.abs(Math.sin(yaw - pathYaw(me.s))) > 0.5);
+    else tight = veil = 0;
     const move = fresh ? 1 : 1 - Math.exp(-dt * rate);
     camAt.lerp(at, move);
     lookAt.lerp(to, move);
     camera.position.copy(camAt);
     camera.lookAt(lookAt);
-    const fov = fovNow();
+    const fov = Math.max(fovNow(), 44 + 16 * tight);
     if (Math.abs(camera.fov - fov) > 0.05) {
       camera.fov += (fov - camera.fov) * (fresh ? 1 : 1 - Math.exp(-dt * 6));
       camera.updateProjectionMatrix();
@@ -759,11 +957,15 @@ export function createView(canvas: HTMLCanvasElement, o: ViewOptions, world: Wor
     const p = chest.project(camera);
     const px = ((target.height / 2) * 1.25) / (d * Math.tan((camera.fov * Math.PI) / 360));
     const open = mode === 'side' || mode === 'high';
-    holeTrees.value.set(((p.x + 1) / 2) * target.width, ((p.y + 1) / 2) * target.height, open ? px * 1.9 : 0, d - 1.2);
+    holeTrees.value.set(((p.x + 1) / 2) * target.width, ((p.y + 1) / 2) * target.height, open ? px * 1.9 : px * 1.5 * veil, d - (open ? 1.2 : 0.9));
     holeWood.value.set(holeTrees.value.x, holeTrees.value.y, mode === 'high' ? px : 0, d - 0.5);
     final.uniforms.focus!.value = mode === 'first' ? 6 : d;
     final.uniforms.close!.value = mode === 'first' ? 0 : 1;
     nearCut.value = mode === 'high' ? 1 : 0;
+    // 太近的不畫：鏡頭貼著東西的時候不會看到它的裡面
+    const cut = mode === 'first' ? 0.12 : 0.45;
+    nearFade.value.set(mode === 'first' ? 0.1 : 0.55, mode === 'first' ? 0.3 : 1.35);
+    if (camera.near !== cut) { camera.near = cut; camera.updateProjectionMatrix(); final.uniforms.near!.value = cut; }
     nearTrunk.value = open ? 1 : 0;
     final.uniforms.tilt!.value = mode === 'high' ? 1 : mode === 'side' ? 0.35 : 0;
   }
@@ -841,8 +1043,10 @@ export function createView(canvas: HTMLCanvasElement, o: ViewOptions, world: Wor
     const t = ms / 1000;
     time.value = t;
     walk(dt);
-    me.y += ((sitting ? sitting.y : stepY(me.s)) - me.y) * (dt ? 1 - Math.exp(-dt * 16) : 1);
+    if (riding) onRide(t);
+    else me.y += ((sitting ? sitting.y : stepY(me.s)) - me.y) * (dt ? 1 - Math.exp(-dt * 16) : 1);
     checkSeats();
+    checkSpots(t);
     follow(dt);
     const look = lookKey(o.colors());
     if (look !== heroKey) {
@@ -852,9 +1056,10 @@ export function createView(canvas: HTMLCanvasElement, o: ViewOptions, world: Wor
       hero.person.dispose();
       hero = cast(o.colors(), 0);
     }
-    hero.person.update(me.x, me.y, me.z, me.heading, me.moving, me.clock, t, dt, !!sitting);
+    const swimming = sitting || riding ? 0 : world.swim?.(me.s) ?? 0;
+    hero.person.update(me.x, me.y, me.z, me.heading, me.moving, me.clock, t, dt, !!sitting || (!!riding && !riding.stand), swimming);
     updateSitters(t, dt);
-    hero.shadow.visible = !sitting;
+    hero.shadow.visible = !sitting && !riding && swimming < 0.3;
     hero.shadow.position.set(me.x, me.y + 0.035, me.z);
     // 第一人稱（和鏡頭飛進飛出的那一下）不畫自己
     const gapMe = camera.position.distanceTo(new Vector3(me.x, me.y + 1.1, me.z));
@@ -862,7 +1067,7 @@ export function createView(canvas: HTMLCanvasElement, o: ViewOptions, world: Wor
     hero.person.group.visible = seeMe;
     // 鏡頭貼著繞過去的時候淡一點，不會整個畫面都是頭
     hero.person.setOpacity(mode === 'first' ? 1 : Math.min(1, Math.max(0, (gapMe - 1) / 0.9)));
-    arrow.visible = seeMe && !sitting && (mode === 'side' || mode === 'high');
+    arrow.visible = seeMe && !sitting && !riding && (mode === 'side' || mode === 'high');
     arrow.position.set(me.x, me.y + 1.72 + Math.sin(t * 3) * 0.05, me.z);
     arrow.rotation.y = t * 1.5;
     for (const v of visitors) {
@@ -880,7 +1085,9 @@ export function createView(canvas: HTMLCanvasElement, o: ViewOptions, world: Wor
       const gap = mode === 'back' ? away - Math.hypot(me.x - camera.position.x, me.z - camera.position.z) : mode === 'first' ? away - 0.3 : 9;
       v.body.person.setOpacity(Math.min(1, Math.max(0, (gap - 0.1) / 1.2)));
     }
+    updateBadges(t, !riding && (built.badges?.() ?? true));
     ambient(t);
+    blocks.work(o.mobile ? 3 : 4);
     built.update?.(t, { x: me.x, y: me.y, z: me.z, s: me.s }, camera, night);
     aimHole();
     sky.position.copy(camera.position);
@@ -905,19 +1112,24 @@ export function createView(canvas: HTMLCanvasElement, o: ViewOptions, world: Wor
     final.uniforms.glow!.value = glowB.texture;
     final.uniforms.depth!.value = target.depthTexture;
     renderer.toneMapping = NeutralToneMapping;
+    const lit = renderer.toneMappingExposure;
+    renderer.toneMappingExposure = lit * (1 - Math.min(1, Math.max(0, riding?.dim?.(t) ?? 0)));
     draw(final, null);
+    renderer.toneMappingExposure = lit;
   }
   raf = requestAnimationFrame(frame);
 
   return {
     setNight,
     sit,
+    ride,
+    rides: () => rides,
     nearSeat: () => nearSeat,
     freeSeat: () => built.seats.find((x) => seatFree(x.index))?.index ?? null,
     setCamera(next) {
       if (next === mode) return;
       mode = next;
-      if (sitting) { settle = 0.9; pitch = 0; return; }
+      if (sitting || riding) { settle = 0.9; pitch = 0; return; }
       goal = viewYaw(norm(me.heading - pathYaw(me.s)), me.s);
       cy = goal;
       glance = 0;
@@ -933,6 +1145,7 @@ export function createView(canvas: HTMLCanvasElement, o: ViewOptions, world: Wor
       lookedAt = time.value;
       pitch = Math.min(1.1, Math.max(mode === 'first' ? -1.1 : -0.55, pitch + dPitch));
       const chase = mode === 'back' || mode === 'first';
+      if (riding) { rideYaw = norm(rideYaw + dYaw); return; }
       if (sitting) { goal = cy = norm(cy + dYaw); turnV = 0; return; }
       if (me.moving && (!chase || narrow(me.s) > 0.5)) {
         glance = norm(glance + dYaw);

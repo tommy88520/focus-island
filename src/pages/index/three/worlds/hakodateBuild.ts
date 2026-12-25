@@ -1003,9 +1003,18 @@ export function tram(p: Parts, retro: boolean): void {
   }
   if (retro) {
     const B = L - 0.9;
-    p.siding.box(0, 1.12, 0, B * 2, 1.05, W * 2, { color: '#2f6a46' });
-    p.plain.box(0, 1.66, 0, B * 2 + 0.05, 0.09, W * 2 + 0.06, { color: '#d8ac48' });
-    p.plain.box(0, 2.16, 0, B * 2, 0.95, W * 2, { color: '#f1e4c2' });
+    // 車廂只畫朝外的四面：站在前面車門邊搭車的時候，鏡頭在車廂裡，看得穿
+    const shell = (g: Geo, y: number, w: number, h: number, d: number, color: string) => {
+      const [x, z, y0, y1] = [w / 2, d / 2, y - h / 2, y + h / 2];
+      const uv = (len: number): [number, number][] => [[0, 0], [len, 0], [len, h], [0, h]];
+      g.quad([[-x, y0, z], [x, y0, z], [x, y1, z], [-x, y1, z]], uv(w), [color], [1]);
+      g.quad([[x, y0, -z], [-x, y0, -z], [-x, y1, -z], [x, y1, -z]], uv(w), [color], [1]);
+      g.quad([[x, y0, z], [x, y0, -z], [x, y1, -z], [x, y1, z]], uv(d), [color], [1]);
+      g.quad([[-x, y0, -z], [-x, y0, z], [-x, y1, z], [-x, y1, -z]], uv(d), [color], [1]);
+    };
+    shell(p.siding, 1.12, B * 2, 1.05, W * 2, '#2f6a46');
+    shell(p.plain, 1.66, B * 2 + 0.05, 0.09, W * 2 + 0.06, '#d8ac48');
+    shell(p.plain, 2.16, B * 2, 0.95, W * 2, '#f1e4c2');
     p.plain.box(0, 0.58, 0, L * 2, 0.12, W * 2, { color: '#3a2e26' });
     p.plain.box(0, 2.76, 0, L * 2, 0.2, W * 2 + 0.2, { color: '#4a3a30', top: '#6a564a' });
     p.plain.box(0, 2.98, 0, B * 1.7, 0.28, W * 1.2, { color: '#5a463a', top: '#6a564a' });

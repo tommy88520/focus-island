@@ -8,6 +8,7 @@ import { lookColors, type AvatarColors } from 'src/pages/index/pixel/pixelArt';
 import { seeded } from 'src/pages/index/pixel/pixelUtil';
 import { terrain } from '../build';
 import type { Built, Kit, Mood, SeatSpot, World } from '../engine';
+import { doorAt } from '../stall';
 import { Geo } from '../geo';
 import { clothTexture, kawaraTexture, paneTexture, plasterTexture, signTexture } from '../machiya';
 import { noise, smooth } from '../path';
@@ -339,6 +340,7 @@ function build(kit: Kit): Built {
   const mist = steam(kit, spots, mobile ? 5 : 7);
 
   return {
+    shops: [{ shop: 1, x: grill[0] + 0.6, z: grill[2] + 0.4, r: 3.4, up: 3, badge: { x: grill[0], z: grill[2] } }, doorAt(PATH, 0, LENGTH - 1.6, 1, { stand: 0, r: 2.4, out: 0, up: 2.6 })],
     seats,
     setNight(v) {
       dark = v;

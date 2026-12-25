@@ -5,7 +5,8 @@ import {
 } from 'three';
 import { px, seeded } from 'src/pages/index/pixel/pixelUtil';
 import { blob, terrain, tuft, type Plants } from '../build';
-import type { Built, Kit, Mood, SeatSpot, World } from '../engine';
+import type { Built, Kit, Mood, Ride, SeatSpot, World } from '../engine';
+import { doorAt } from '../stall';
 import { Geo } from '../geo';
 import { smooth } from '../path';
 import { mountain, seaMaterial } from '../sea';
@@ -378,11 +379,30 @@ function build(kit: Kit): Built {
     return { g, dir, half, track, body, ray, x: i ? 52 : -30, v: 0, cruise: i ? 6 : 5 };
   });
   const LOOP = 118;
+  // 搭市電：站在最前面的車門邊。人站在斑馬線上，電車停下來就能上
+  const EDGE = 96;
+  let aboard = false;
+  let hold = 0;
+  let drivenAt = -1;
+  let seen = { me: { x: 0, s: 0 }, camera: { x: 0, z: 0 } };
   const drive = (dt: number, me: { x: number; s: number }, camera: { x: number; z: number }) => {
     // 鏡頭還在軌道上也算（不然電車會從鏡頭穿過去）
     const onRoad = (x: number, s: number) => s > ROAD.from - 0.6 && s < ROAD.to + 0.5 && Math.abs(x) < 9;
-    const crossing = onRoad(me.x, me.s) || onRoad(camera.x, -camera.z);
+    const crossing = !aboard && (onRoad(me.x, me.s) || onRoad(camera.x, -camera.z));
     for (const c of cars) {
+      if (aboard && c === cars[0]) {
+        // 有人在車上：停一下就開，開到鎮的盡頭畫面暗一下、從另一頭回來，再停在斑馬線前面
+        const stop = -5.3 - c.half;
+        const left = c.x < stop - 0.04 ? stop - c.x : Infinity;
+        if (hold > 0) { hold -= dt; c.v = 0; } else {
+          c.v = Math.min(c.v + 1.1 * dt, 7.5, Math.sqrt(2 * 1.3 * left) + 0.05);
+          c.x += Math.min(c.v * dt, left);
+          if (left < 0.08) { c.x = stop; hold = 8; }
+          if (c.x > EDGE) c.x = -EDGE;
+        }
+        c.g.position.set(c.x, 0.03 + Math.sin(c.x * 1.7) * 0.012 * Math.min(1, c.v), -c.track);
+        continue;
+      }
       const front = c.x + c.dir * c.half;
       let gap = Infinity;
       const line = (-c.dir * 5.3 - front) * c.dir;
@@ -403,7 +423,30 @@ function build(kit: Kit): Built {
   const dummy = new Object3D();
   const set = (name: string, c: string) => (sea.uniforms[name]!.value as Color).set(c);
   let last = 0;
+  const advance = (t: number) => {
+    const dt = last ? Math.min(0.05, Math.max(0, t - last)) : 0;
+    last = drivenAt = t;
+    drive(dt, seen.me, seen.camera);
+  };
+  const retro = cars[0]!;
+  const tramRide: Ride = {
+    emoji: '🚋',
+    title: { 'zh-TW': '搭市電', 'en-US': 'Ride the tram' },
+    board: { x: -4.2, z: -retro.track, r: 7.8, up: 2.6 },
+    ready: () => retro.v < 0.05 && Math.abs(retro.x + retro.half + 5.3) < 0.4,
+    seat(t) {
+      if (!aboard) hold = 3;
+      aboard = true;
+      if (drivenAt !== t) advance(t);
+      return { x: retro.x + retro.half - 0.5, y: retro.g.position.y + 0.64, z: -retro.track, heading: Math.PI / 2 };
+    },
+    view: { dist: 2.9, up: 1.7, aim: 1.15 },
+    stand: true,
+    dim: () => smooth(EDGE - 7, EDGE - 1, Math.abs(retro.x)),
+  };
   return {
+    rides: [tramRide],
+    shops: [doorAt(PATH, 2, 63.4, 1, { r: 2.4, out: 3.6 }), { shop: 3, x: -19, z: -101.6, r: 3.2, up: 2.9, badge: { x: -19, z: -100.2 } }, { shop: 0, x: 0.9, z: -95.4, r: 2.4, up: 2.6, badge: { x: 7, z: -96 } }, { shop: 1, x: -1.4, z: -100.4, r: 2.4, up: 2.6, badge: { x: 7, z: -101 } }],
     seats,
     setNight(v) {
       glass.map = v ? glassNight : glassDay;
@@ -427,9 +470,8 @@ function build(kit: Kit): Built {
       (sea.uniforms.sunAt!.value as Vector3).set(-0.3, 0.5, -1);
     },
     update(t, me, camera) {
-      const dt = last ? Math.min(0.05, Math.max(0, t - last)) : 0;
-      last = t;
-      drive(dt, me, camera.position);
+      seen = { me, camera: camera.position };
+      if (drivenAt !== t) { aboard = false; advance(t); }
       scale.value = (Math.min(window.devicePixelRatio || 1, 2) * window.innerHeight) / 560;
       ship.position.y = SEA_Y + Math.sin(t * 0.6) * 0.07;
       ship.rotation.x = Math.sin(t * 0.43) * 0.004;
