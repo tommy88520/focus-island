@@ -432,6 +432,7 @@ function build(kit: Kit): Built {
   const tip = new Vector3();
   let begin = -1;
   let last = 0;
+  let aboard = false;
   const pose = (d: number, half: number) => { const q = poseOn(TRACK, d, half, 1); dummy.position.set(q.x, q.y, q.z); dummy.rotation.set(0, q.ry, 0); dummy.scale.setScalar(1); dummy.updateMatrix(); return q; };
   const moleRide: Ride = {
     emoji: '🚂',
@@ -439,6 +440,7 @@ function build(kit: Kit): Built {
     board: { x: DOCK.x + 1.9, z: DOCK.z - 0.2, r: 4.2, up: 2.5 },
     ready: (now) => begin >= 0 && (now - begin) % CYCLE < STOP - 1,
     seat(now) {
+      aboard = true;
       const car = cars[2]!;
       const q = pose(STATION + trainAt(begin < 0 ? 0 : now - begin).d + car.at, car.half);
       tip.set(...RIDER).applyMatrix4(m4.makeRotationX(q.rx)).applyMatrix4(dummy.matrix);
@@ -485,6 +487,10 @@ function build(kit: Kit): Built {
       const on = me.s > AT.br0 && me.s < AT.br1;
       swing.k += ((on ? 0.05 : 0.028) - swing.k) * (1 - Math.exp(-dt * 1.5));
       sway.value = swing.k;
+      // 有人上車：最多再等 5 秒就開
+      const stay = (now - begin) % CYCLE;
+      if (aboard && stay < STOP - 5) begin -= STOP - 5 - stay;
+      aboard = false;
       const tr = trainAt(now - begin);
       cars.forEach((q, i) => {
         const p = pose(STATION + tr.d + q.at, q.half);

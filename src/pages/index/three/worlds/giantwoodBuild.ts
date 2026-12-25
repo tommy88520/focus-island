@@ -3,7 +3,7 @@
 import { BackSide, BufferGeometry, Color, DoubleSide, Float32BufferAttribute, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, Object3D, ShaderMaterial, Vector3, type Texture } from 'three';
 import { px, seeded } from 'src/pages/index/pixel/pixelUtil';
 import {
-  BARK, MOSS, Loft, archway, bigRoot, bigTrunk, bough, broadTexture, canopyTexture, inArch, mushroom, mushroomCap, sagLine, shelfFungus, spot, trunkRadius, vineLeaves, type BigTrunk, type Rand, type Shroom, type V3,
+  BARK, MOSS, Loft, archAt, archway, bigRoot, bigTrunk, bough, broadTexture, canopyTexture, inArch, mushroom, mushroomCap, sagLine, shelfFungus, spot, trunkRadius, vineLeaves, type BigTrunk, type Rand, type Shroom, type V3,
 } from '../bigtree';
 import { blob, tuft, type Lamp, type Plants } from '../build';
 import type { Kit } from '../engine';
@@ -252,6 +252,18 @@ export function library(t: Parts, lampsAt: Lamp[], r: Rand): Vector3[] {
     const grain = 0.5 + 0.5 * Math.sin(y * 7 + 1.6 * Math.sin(a * 3) + a * 2);
     return { p: [Math.sin(a) * d, y, Math.cos(a) * d], uv: [(i / N) * 24, y], c: grain > 0.62 ? '#a87450' : grain > 0.25 ? '#8f5f42' : '#754a36', s: 0.95 - 0.35 * smooth(5, 11.5, y) };
   }, { closed: true, flip: true, skip: skip(0) });
+  // 洞口內側的木頭邊框：牆是一格一格挖的，邊緣像階梯，用它蓋住
+  const FRAME: [number, number, string][] = [[-0.06, -0.12, '#6b4230'], [-0.06, 0.16, '#8a5a3c'], [0.08, 0.27, '#b98453'], [0.3, 0.29, '#a87450'], [0.5, 0.22, '#8f5f42'], [0.62, -0.03, '#6b4230']];
+  for (const q of arches) {
+    const [s, c] = [Math.sin(q.a), Math.cos(q.a)];
+    t.smooth.skin(FRAME.length - 1, 44, (i, k) => {
+      const [grow, out, col] = FRAME[k]!;
+      const { u, v } = archAt({ ...q, half: q.half + grow, top: q.top + grow }, i / 44);
+      const wall = ROOM_R * Math.sqrt(Math.max(0, 1 - Math.max(0, (v - 5.4) / 6.6) ** 2));
+      const d = Math.sqrt(Math.max(1, wall * wall - u * u)) - out * (1 + 0.14 * Math.sin(i * 1.7 + k));
+      return { p: [c * u + s * d, v - (i % 44 ? 0 : 0.05), -s * u + c * d], uv: [i / 5, k * 0.3], c: col, s: 0.86 + 0.1 * Math.sin(i * 2.3) };
+    }, { flip: true });
+  }
   // 地板：木板，一直鋪到兩個洞口
   const C = 0.4;
   for (let ix = -26; ix < 26; ix += 1) for (let iz = -26; iz < 26; iz += 1) {
