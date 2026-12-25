@@ -148,6 +148,14 @@ export interface CitySecret {
   lantern?: boolean;
 }
 
+// 立體實景（three.js 的 3D 場景，另外下載）：走到 at 旁邊跳出一顆按鈕，按了才進去；只在自己的瀏覽器裡跑
+export interface CityView3d {
+  id: 'inari';
+  at: { x: number; y: number };
+  title: Text2;
+  text: Text2;
+}
+
 export interface CityDef {
   id: CityId;
   W: number;
@@ -189,6 +197,7 @@ export interface CityDef {
   floors?: CityFloor[];
   gates?: { at: Rect; until: TowerTrial }[];
   desk?: Rect;
+  view3d?: CityView3d;
   infos: CityInfo[];
   labels: CityLabel[];
   walkers: CityWalkLane[];
