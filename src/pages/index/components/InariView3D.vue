@@ -12,7 +12,7 @@
     </div>
 
     <p v-if="view && hint" class="pixel-panel pointer-events-none absolute left-1/2 top-16 z-10 !mb-0 w-max max-w-[calc(100%-1.5rem)] -translate-x-1/2 px-3 py-1.5 text-center !text-[11px] font-bold leading-snug">
-      {{ isTouch ? (zh ? '搖桿走路，滑動轉頭看，兩指放大縮小，🎥 換視角' : 'Stick to walk, swipe to look, pinch to zoom, 🎥 to change view') : zh ? '方向鍵／WASD 走路，拖曳轉頭看，滾輪放大縮小，V 換視角' : 'Arrows or WASD to walk, drag to look, scroll to zoom, V to change view' }}
+      {{ isTouch ? (zh ? '搖桿走路，鏡頭跟著轉；滑動看旁邊，兩指放大縮小，🎥 換視角' : 'Stick to walk, the camera turns with you; swipe to look, pinch to zoom, 🎥 to change view') : zh ? '方向鍵／WASD 走路，鏡頭跟著轉；拖曳看旁邊，滾輪放大縮小，V 換視角' : 'Arrows or WASD to walk, the camera turns with you; drag to look, scroll to zoom, V to change view' }}
     </p>
 
     <div

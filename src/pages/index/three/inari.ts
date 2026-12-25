@@ -1,5 +1,5 @@
 // 千本鳥居的立體實景：three.js 畫的真 3D，貼圖和人物維持像素風。只在自己的瀏覽器裡跑，不送任何訊息給伺服器。
-// 走路用跟 2D 地圖一樣的輸入（x 右、y 下），鏡頭跟在人後面沿著參道看上去，拖曳可以轉頭看。
+// 走路用跟 2D 地圖一樣的輸入（x 右、y 下），鏡頭跟著走的方向轉（往回走就繞到背後），拖曳可以轉頭看。
 import {
   AdditiveBlending, BackSide, BufferGeometry, Color, ConeGeometry, DepthTexture, DirectionalLight, DoubleSide, Float32BufferAttribute, FogExp2, HalfFloatType, HemisphereLight,
   InstancedMesh, LinearFilter, Mesh, MeshBasicMaterial, MeshLambertMaterial, NeutralToneMapping, NoToneMapping, Object3D, OrthographicCamera, PCFShadowMap, PerspectiveCamera,
@@ -61,23 +61,24 @@ export function createInari(canvas: HTMLCanvasElement, o: InariOptions): InariVi
   // 從側面、高空看：擋在鏡頭和自己中間的東西，在人的周圍開一個洞（一點一點淡掉）。xy 是人在畫面上的位置、z 半徑、w 深度
   const holeTrees = { value: new Vector4() };
   const holeWood = { value: new Vector4() };
-  // 高空：離鏡頭很近的枝葉整片淡掉
+  // 離鏡頭很近的整片淡掉：高空的枝葉、側面和高空的樹幹；鳥居只淡掉幾乎貼到鏡頭的
   const nearCut = { value: 0 };
-  const seeThrough = (sh: WebGLProgramParametersWithUniforms, hole: { value: Vector4 }) => {
+  const nearTrunk = { value: 0 };
+  const seeThrough = (sh: WebGLProgramParametersWithUniforms, hole: { value: Vector4 }, cut: { value: number }, from = 0.5, to = 0.72) => {
     sh.uniforms.uHole = hole;
-    sh.uniforms.uNearCut = nearCut;
+    sh.uniforms.uNearCut = cut;
     sh.vertexShader = `varying float vHoleZ;\n${sh.vertexShader}`.replace('#include <project_vertex>', '#include <project_vertex>\n vHoleZ = -mvPosition.z;');
     sh.fragmentShader = `uniform vec4 uHole;\nuniform float uNearCut;\nvarying float vHoleZ;\n${sh.fragmentShader}`.replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
       if (uHole.z > 0.0 && vHoleZ < uHole.w) {
         float hq = distance(gl_FragCoord.xy, uHole.xy) / uHole.z;
         float hn = fract(52.9829189 * fract(dot(floor(gl_FragCoord.xy / 2.0), vec2(0.06711056, 0.00583715))));
         if (hq < 0.62 + 0.38 * hn) discard;
-        if (uNearCut > 0.5 && hn > smoothstep(uHole.w * 0.5, uHole.w * 0.72, vHoleZ)) discard;
+        if (uNearCut > 0.5 && hn > smoothstep(uHole.w * ${from.toFixed(2)}, uHole.w * ${to.toFixed(2)}, vHoleZ)) discard;
       }`);
   };
-  wood.onBeforeCompile = (sh) => seeThrough(sh, holeWood);
+  wood.onBeforeCompile = (sh) => seeThrough(sh, holeWood, nearCut, 0.22, 0.32);
   wood.customProgramCacheKey = () => 'wood-hole';
-  bark.onBeforeCompile = (sh) => seeThrough(sh, holeTrees);
+  bark.onBeforeCompile = (sh) => seeThrough(sh, holeTrees, nearTrunk, 0.6, 0.78);
   bark.customProgramCacheKey = () => 'bark-hole';
   // 葉子：去背、兩面都用同一個法線（整團才會圓圓的）、被風吹動
   const leafy = (map: Texture, sway: number) => {
@@ -85,7 +86,7 @@ export function createInari(canvas: HTMLCanvasElement, o: InariOptions): InariVi
     // 三個參數不一樣的程式要分開編譯
     m.customProgramCacheKey = () => `leafy-${sway}`;
     m.onBeforeCompile = (sh) => {
-      seeThrough(sh, holeTrees);
+      seeThrough(sh, holeTrees, nearCut);
       sh.uniforms.uTime = time;
       sh.vertexShader = `uniform float uTime;\n${sh.vertexShader}`.replace('#include <begin_vertex>', `#include <begin_vertex>
         float wind = sin(uTime * 1.1 + position.x * 0.6 + position.z * 0.5) + 0.5 * sin(uTime * 2.3 + position.x * 1.7 + position.y);
@@ -351,8 +352,6 @@ export function createInari(canvas: HTMLCanvasElement, o: InariOptions): InariVi
   }));
   const stepY = (s: number) => heightAt(Math.floor(s / 0.42) * 0.42 + 0.21) + 0.02;
 
-  let camYaw = 0;
-
   // ── 後製：縮小模糊（景深、光暈共用）→ 合成 ──
   const fsq = keep(new PlaneGeometry(2, 2));
   const fsCam = new OrthographicCamera(-1, 1, 1, -1, 0, 1);
@@ -442,104 +441,185 @@ export function createInari(canvas: HTMLCanvasElement, o: InariOptions): InariVi
   setNight(night);
 
   // ── 走路和鏡頭 ──
-  let yawOff = 0;
+  // 角度都是「朝哪邊看」：0 是 -z，往右轉是正。
+  const norm = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
+  const pathYaw = (s: number) => {
+    const f = frameAt(Math.min(LENGTH - 2, Math.max(0, s)));
+    return Math.atan2(f.tx, -f.tz);
+  };
+  // 路有多窄：0 是廣場，1 是隧道
+  const narrow = (s: number) => Math.min(1, Math.max(0, (4 - halfWidth(s)) / 1.8));
+  // cy：鏡頭的方向；goal：想轉到的方向；glance：邊走邊拖曳時暫時看旁邊
+  let cy = me.heading;
+  let goal = me.heading;
+  let glance = 0;
+  let turnV = 0;
   let pitch = 0;
-  let baseYaw = me.heading;
+  // 站著拖曳：自己選的角度，隧道裡可以退到外面看整排鳥居
+  let free = 0;
+  let freeTo = 0;
+  let lookedAt = -9;
+  // 走的方向（相對參道）。按住的時候記著，鏡頭轉過去了也不會跟著打轉
+  let rel = 0;
+  let along: 1 | -1 = 1;
+  let latched = false;
+  let latchAng = 0;
+  let lastAng = 0;
+  let stuck = 0;
+  let side: 1 | -1 = -1;
   const camAt = new Vector3();
   const lookAt = new Vector3();
   let fresh = true;
-  // 第一人稱自己的方向、上下；最後一次拖曳的時間
-  let eyeYaw = me.heading;
-  let eyePitch = 0;
-  let lookedAt = -9;
   let far = 1;
   // 剛換視角的那一小段時間鏡頭飛慢一點
   let settle = 0;
+
+  // 往 dir（相對參道）走的時候，這個視角該朝哪邊看
+  function viewYaw(dir: number, s: number): number {
+    const k = narrow(s);
+    const base = pathYaw(s);
+    const ahead = pathYaw(s + along * 2.2) + (along > 0 ? 0 : Math.PI);
+    // 窄的地方看著路的前方，往旁邊走只稍微偏過去
+    const lean = norm(dir - (along > 0 ? 0 : Math.PI));
+    const tight = ahead + Math.max(-0.6, Math.min(0.6, lean)) * 0.4;
+    const face = base + dir + norm(tight - base - dir) * k;
+    if (mode === 'back' || mode === 'first') return face;
+    // 側面、高空：留在參道右邊（山谷那側比較空），走反方向就轉過來看另一頭
+    const off = mode === 'side' ? 1.2 : 0.62;
+    const cost = (v: 1 | -1) => Math.abs(norm(face + v * off - base + Math.PI / 2)) - (v === side ? 0.4 : 0);
+    side = cost(1) < cost(-1) ? 1 : -1;
+    return face + side * off;
+  }
   function walk(dt: number): void {
     const { x, y } = o.input();
+    const was = me.moving;
     me.moving = Math.hypot(x, y) > 0.15;
-    if (!me.moving) return;
-    const len = Math.max(1, Math.hypot(x, y));
-    // 畫面上的右／上 → 世界座標
-    const [fx, fz] = [Math.sin(camYaw), -Math.cos(camYaw)];
-    const dx = (-fz * x - fx * y) / len;
-    const dz = (fx * x - fz * y) / len;
-    const v = 3.1;
-    const nx = me.x + dx * v * dt;
-    const nz = me.z + dz * v * dt;
-    const n = nearest(nx, nz);
-    const lim = halfWidth(n.s) - (n.s > 12.5 && n.s < 62.5 ? 0.7 : 0.5);
-    const lat = Math.min(lim, Math.max(-lim, n.lat));
-    // 大鳥居的兩邊不通，隧道口也只能從中間進去
+    if (!me.moving) {
+      if (was) {
+        // 停下來：鏡頭把剛才的轉彎轉完
+        goal = glance ? cy + glance : viewYaw(rel, me.s);
+        cy += glance;
+        glance = 0;
+        latched = false;
+      }
+      return;
+    }
+    freeTo = 0;
+    const base = pathYaw(me.s);
+    const ang = Math.atan2(x, -y);
+    const jump = !was || Math.abs(norm(ang - lastAng)) > 0.5;
+    const chase = mode === 'back' || mode === 'first';
+    if (chase && Math.abs(ang) < 1.1) {
+      // 往前：一直以鏡頭為準，推斜的就慢慢轉彎
+      latched = false;
+      rel = norm(cy + ang - base);
+    } else if (!latched || jump || Math.abs(norm(ang - latchAng)) > 0.9) {
+      // 往旁邊、往回：記住按下去那一刻的方向，再讓鏡頭繞過來
+      latched = true;
+      latchAng = ang;
+      rel = norm(cy + (was ? 0 : glance) + ang - base);
+    } else if (!chase) rel = norm(rel + norm(ang - lastAng));
+    lastAng = ang;
+    if (Math.abs(Math.cos(rel)) > 0.25) along = Math.cos(rel) > 0 ? 1 : -1;
+
+    // 貼到路邊就順著路走，不會卡在柱子上
+    const lim = halfWidth(me.s) - (me.s > 12.5 && me.s < 62.5 ? 0.7 : 0.5);
+    const now = nearest(me.x, me.z);
+    const edge = Math.abs(now.lat) > lim - 0.06 && Math.sign(now.lat) === Math.sign(Math.sin(rel)) && narrow(me.s) > 0.5;
+    stuck = edge ? stuck + dt : 0;
+    const go = edge && (Math.abs(Math.cos(rel)) > 0.25 || stuck > 0.25) ? (along > 0 ? 0 : Math.PI) : rel;
+    const dir = base + go;
+    const v = 3.1 * Math.min(1, Math.hypot(x, y));
+    const n = nearest(me.x + Math.sin(dir) * v * dt, me.z - Math.cos(dir) * v * dt);
     const s = Math.min(SHRINE_S - 3.35, n.s);
-    const q = toWorld(s, lat);
-    for (const t of solid) {
-      const d = Math.hypot(q.x - t.x, q.z - t.z);
-      if (d < t.r && d > 0.001) { q.x = t.x + ((q.x - t.x) / d) * t.r; q.z = t.z + ((q.z - t.z) / d) * t.r; }
+    const room = halfWidth(s) - (s > 12.5 && s < 62.5 ? 0.7 : 0.5);
+    // 直直走的時候慢慢回到路中間，不會一路貼著柱子、最後撞上狐狸
+    const lean = norm(go - (along > 0 ? 0 : Math.PI));
+    const straight = !edge && Math.abs(lean) < 0.35 && (latched || Math.abs(ang) < 0.25);
+    const mid = n.lat * (straight ? Math.exp(-dt * 0.5) : 1);
+    const q = toWorld(s, Math.min(room, Math.max(-room, mid)));
+    // 大鳥居的柱子、狐狸、燈籠
+    for (const c of solid) {
+      const d = Math.hypot(q.x - c.x, q.z - c.z);
+      if (d < c.r && d > 0.001) { q.x = c.x + ((q.x - c.x) / d) * c.r; q.z = c.z + ((q.z - c.z) / d) * c.r; }
     }
     me.x = q.x;
     me.z = q.z;
     me.s = s;
-    me.heading = Math.atan2(dx, -dz);
+    me.heading = dir;
     me.clock += dt;
-    if (mode === 'back') {
-      yawOff *= Math.exp(-dt * 0.9);
-      pitch *= Math.exp(-dt * 0.9);
+
+    // 往前直走：鏡頭順便慢慢對正參道
+    if (straight && !latched) rel = norm(rel - lean * 0.35);
+    goal = viewYaw(latched || straight || narrow(s) > 0.99 ? rel : norm(cy + ang * 0.5 - base), s);
+    if (time.value - lookedAt > 0.6) {
+      glance *= Math.exp(-dt * 1.4);
+      if (Math.abs(glance) < 0.002) glance = 0;
+      if (mode === 'back' || mode === 'first') pitch *= Math.exp(-dt * 0.9);
     }
-    if (mode === 'first' && y < -0.3 && time.value - lookedAt > 0.5) {
-      // 沿著參道往前走時，視線自己跟著轉彎（往山上、往山下都可以）
-      const f = frameAt(s + 1.6);
-      const up = Math.atan2(f.tx, -f.tz);
-      for (const w of [up, up + Math.PI]) {
-        const d = Math.atan2(Math.sin(w - eyeYaw), Math.cos(w - eyeYaw));
-        if (Math.abs(d) < 1) eyeYaw += d * (1 - Math.exp(-dt * 1.6));
-      }
-      eyePitch *= Math.exp(-dt * 0.5);
+    if (s < 0.1 && Math.cos(go) < -0.2) o.onExit?.();
+  }
+  // 鏡頭轉過去：慢慢起步、慢慢停，最快一秒 160 度左右
+  function turn(dt: number): void {
+    if (!dt) return;
+    let diff = norm(goal - cy);
+    if (Math.abs(diff) > 2.2) {
+      // 幾乎是回頭：從比較空的那一邊繞
+      const a = cy - pathYaw(me.s);
+      const lat = nearest(me.x, me.z).lat;
+      const way = Math.abs(turnV) > 0.2 ? Math.sign(turnV) : Math.sin(a + Math.PI / 2) * lat >= 0 ? 1 : -1;
+      if (Math.sign(diff) !== way) diff += way * Math.PI * 2;
     }
-    if (s < 0.1 && y > 0.2) o.onExit?.();
+    const st = 0.32;
+    const om = 2 / st;
+    const e = 1 / (1 + om * dt + 0.48 * (om * dt) ** 2 + 0.235 * (om * dt) ** 3);
+    const c = Math.max(-2.8 * st, Math.min(2.8 * st, -diff));
+    const temp = (turnV + om * c) * dt;
+    turnV = (turnV - om * temp) * e;
+    cy = norm(cy - c + (c + temp) * e);
   }
   const inTunnel = (s: number) => Math.min(1, Math.max(0, (s - TUNNEL.from + 0.5) / 4)) * Math.min(1, Math.max(0, (TUNNEL.to + 9 - s) / 4));
   function follow(dt: number): void {
-    const ahead = frameAt(Math.min(LENGTH - 2, me.s + 2.2));
-    const want = Math.atan2(ahead.tx, -ahead.tz);
-    const ease = fresh ? 1 : 1 - Math.exp(-dt * 3);
-    baseYaw += Math.atan2(Math.sin(want - baseYaw), Math.cos(want - baseYaw)) * ease;
+    turn(dt);
+    free += (freeTo - free) * (fresh ? 1 : 1 - Math.exp(-dt * 5));
+    const yaw = cy + glance;
     const k = inTunnel(me.s);
     settle = Math.max(0, settle - dt);
-    let rate = settle > 0 ? 5 : 7;
+    let rate = settle > 0 ? 5 : 9;
     const at = new Vector3();
     const to = new Vector3();
     if (mode === 'first') {
-      camYaw = eyeYaw;
       rate = settle > 0 ? 8 : 22;
       at.set(me.x, me.y + 1.2, me.z);
-      const flat = Math.cos(eyePitch);
-      to.set(at.x + Math.sin(eyeYaw) * flat * 4, at.y - Math.sin(eyePitch) * 4, at.z - Math.cos(eyeYaw) * flat * 4);
+      const flat = Math.cos(pitch);
+      to.set(at.x + Math.sin(yaw) * flat * 4, at.y - Math.sin(pitch) * 4, at.z - Math.cos(yaw) * flat * 4);
     } else if (mode === 'side' || mode === 'high') {
       const high = mode === 'high';
-      camYaw = baseYaw + yawOff - (high ? 0.85 : Math.PI / 2);
       const flat = (high ? 9.2 : 8.8) * far;
-      at.set(me.x - Math.sin(camYaw) * flat, 0, me.z + Math.cos(camYaw) * flat);
-      at.y = Math.max(groundAt(at.x, at.z) + 0.8, me.y + (high ? 9.4 : 2.5) * far + pitch * 3);
+      at.set(me.x - Math.sin(yaw) * flat, 0, me.z + Math.cos(yaw) * flat);
+      const g = groundAt(at.x, at.z);
+      // 高空往山下看的時候鏡頭在上坡那邊，要再高一點才不會貼著鳥居的屋頂
+      at.y = Math.max(g + 0.8, me.y + (high ? 9.4 + Math.max(0, g - me.y) * 0.9 : 2.5) * far + pitch * 3);
       to.set(me.x, me.y + (high ? 0.7 : 1.25), me.z);
     } else {
-      camYaw = baseYaw + yawOff;
-      // 在隧道裡轉到側面：退到外面看整排鳥居
-      const side = Math.max(0, (Math.abs(Math.sin(yawOff)) - 0.5) * 2) * k;
-      const dist = (6.4 - k * 1.7 + side * 3.6) * far;
-      const high = 2.35 - k * 0.55 + side * 1.2 + pitch * 1.6;
-      let cx = me.x - Math.sin(camYaw) * dist;
-      let cz = me.z + Math.cos(camYaw) * dist;
-      // 順著隧道看的時候鏡頭不要穿出柱子
+      const across = Math.abs(Math.sin(yaw - pathYaw(me.s)));
+      // 站著把鏡頭拖到側面：退到隧道外面看整排鳥居
+      const out = Math.max(0, (across - 0.5) * 2) * k * free;
+      const dist = (6.4 - k * 1.7 + out * 3.6) * far;
+      const high = 2.35 - k * 0.55 + out * 1.2 + across * (1 - free) * k * 0.4 + pitch * 1.6;
+      let cx = me.x - Math.sin(yaw) * dist;
+      let cz = me.z + Math.cos(yaw) * dist;
+      // 在隧道裡鏡頭不穿出柱子；轉彎的時候貼近一點繞過去
       const cn = nearest(cx, cz);
-      if (side < 0.05 && cn.s > TUNNEL.from - 1 && cn.s < TUNNEL.to + 1) {
-        const q = toWorld(cn.s, Math.min(0.62, Math.max(-0.62, cn.lat)));
+      if (out < 0.05 && cn.s > TUNNEL.from - 1 && cn.s < TUNNEL.to + 1) {
+        const w = 0.62 + across * 0.5;
+        const q = toWorld(cn.s, Math.min(w, Math.max(-w, cn.lat)));
         cx = q.x;
         cz = q.z;
       }
       const g = groundAt(cx, cz);
       at.set(cx, Math.max(g + 0.55, g + (me.y - g) * 0.25 * (1 - k) + high), cz);
-      to.set(me.x + Math.sin(camYaw) * 1.4, me.y + 1.6 - k * 0.1 - pitch * 0.6, me.z - Math.cos(camYaw) * 1.4);
+      to.set(me.x + Math.sin(yaw) * 1.4, me.y + 1.6 - k * 0.1 - pitch * 0.6, me.z - Math.cos(yaw) * 1.4);
     }
     const move = fresh ? 1 : 1 - Math.exp(-dt * rate);
     camAt.lerp(at, move);
@@ -565,6 +645,7 @@ export function createInari(canvas: HTMLCanvasElement, o: InariOptions): InariVi
     final.uniforms.focus!.value = mode === 'first' ? 6 : d;
     final.uniforms.close!.value = mode === 'first' ? 0 : 1;
     nearCut.value = mode === 'high' ? 1 : 0;
+    nearTrunk.value = open ? 1 : 0;
     final.uniforms.tilt!.value = mode === 'high' ? 1 : mode === 'side' ? 0.35 : 0;
   }
 
@@ -654,8 +735,11 @@ export function createInari(canvas: HTMLCanvasElement, o: InariOptions): InariVi
     hero.person.update(me.x, me.y, me.z, me.heading, me.moving, me.clock, t, dt);
     hero.shadow.position.set(me.x, me.y + 0.035, me.z);
     // 第一人稱（和鏡頭飛進飛出的那一下）不畫自己
-    const seeMe = camera.position.distanceTo(new Vector3(me.x, me.y + 1.1, me.z)) > 1.1;
+    const gapMe = camera.position.distanceTo(new Vector3(me.x, me.y + 1.1, me.z));
+    const seeMe = mode === 'first' ? gapMe > 1.1 : gapMe > 0.7;
     hero.person.group.visible = seeMe;
+    // 鏡頭貼著繞過去的時候淡一點，不會整個畫面都是頭
+    hero.person.setOpacity(mode === 'first' ? 1 : Math.min(1, Math.max(0, (gapMe - 1) / 0.9)));
     arrow.visible = seeMe && (mode === 'side' || mode === 'high');
     arrow.position.set(me.x, me.y + 1.72 + Math.sin(t * 3) * 0.05, me.z);
     arrow.rotation.y = t * 1.5;
@@ -706,37 +790,45 @@ export function createInari(canvas: HTMLCanvasElement, o: InariOptions): InariVi
     setNight,
     setCamera(next) {
       if (next === mode) return;
-      if (next === 'first') {
-        eyeYaw = mode === 'back' ? camYaw : me.heading;
-        eyePitch = 0;
-      }
       mode = next;
-      yawOff = 0;
+      goal = viewYaw(norm(me.heading - pathYaw(me.s)), me.s);
+      cy = goal;
+      glance = 0;
+      turnV = 0;
       pitch = 0;
+      freeTo = 0;
       settle = 0.9;
     },
     zoom(factor) {
       far = Math.min(1.7, Math.max(0.62, far * factor));
     },
     look(dYaw, dPitch) {
-      if (mode === 'first') {
-        eyeYaw += dYaw;
-        eyePitch = Math.min(1.1, Math.max(-1.1, eyePitch + dPitch));
-        lookedAt = time.value;
+      lookedAt = time.value;
+      pitch = Math.min(1.1, Math.max(mode === 'first' ? -1.1 : -0.55, pitch + dPitch));
+      const chase = mode === 'back' || mode === 'first';
+      if (me.moving && (!chase || narrow(me.s) > 0.5)) {
+        glance = norm(glance + dYaw);
         return;
       }
-      yawOff = Math.atan2(Math.sin(yawOff + dYaw), Math.cos(yawOff + dYaw));
-      pitch = Math.min(1.1, Math.max(-0.55, pitch + dPitch));
+      // 站著：想看哪就看哪；在寬的地方邊走邊拖：順便帶著人轉彎
+      cy = norm(cy + dYaw);
+      goal = cy;
+      turnV = 0;
+      if (me.moving) rel = norm(rel + dYaw);
+      else freeTo = 1;
     },
     jump(s, lat = 0, yaw = 0, p = 0) {
       const q = toWorld(s, lat);
-      Object.assign(me, { s, x: q.x, z: q.z, y: stepY(s) });
-      const f = frameAt(s);
-      me.heading = Math.atan2(f.tx, -f.tz);
-      yawOff = yaw;
+      Object.assign(me, { s, x: q.x, z: q.z, y: stepY(s), heading: pathYaw(s) });
+      along = 1;
+      rel = 0;
+      latched = false;
+      cy = norm(viewYaw(0, s) + yaw);
+      goal = cy;
+      glance = 0;
+      turnV = 0;
       pitch = p;
-      eyeYaw = me.heading + yaw;
-      eyePitch = p;
+      free = freeTo = yaw ? 1 : 0;
       fresh = true;
     },
     dispose() {
