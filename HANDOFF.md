@@ -7,7 +7,7 @@
 - 上線每次都要他點頭；**後端先部署、前端後**。傳送門：`users.perks.teleport`，已給他的帳號（好友碼 SJPH4R＝id 1）。
 
 ## 2. 進行中
-- 〔筆電・master・12-25 14:45〕立體實景：前兩批和阿里山做完，現在沒有助手在跑；下一張照 `docs/PLAN_3D.md` 是十分。規格 `docs/WORLD3D_BRIEF.md`，順序 `docs/PLAN_3D.md`。
+- 〔筆電・master・12-25 14:45〕立體實景：四個助手在畫 `worlds/` 的 shifen、taroko、xiaoliuqiu、yehliu，畫完由我接 2D 入口、驗、推。使用者看過前一批說漂亮，還沒說要部署。規格 `docs/WORLD3D_BRIEF.md`，順序 `docs/PLAN_3D.md`。
 
 ## 3. 等使用者決定
 1. （立體實景 12-25 已決定：京都先上線、要能坐下、18 張名單順序照規劃）
