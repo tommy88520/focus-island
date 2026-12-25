@@ -2125,6 +2125,15 @@ export const QINGJING: CityDef = {
   drawSeat: (c, i) => drawSeat(c, i),
   drawSeatFront: (c, i, d) => drawSeatFront(c, i, d),
   shops: QINGJING_SHOPS,
+  view3d: [
+    {
+      id: 'qingjing',
+      emoji: '🐑',
+      at: { x: 12, y: 28.8 },
+      title: { 'zh-TW': '清境草原 · 立體實景', 'en-US': 'Qingjing Grassland in 3D' },
+      text: { 'zh-TW': '走上滿是綿羊的草坡，坐在看台看牧羊犬趕羊、剪羊毛，再走到高空步道盡頭看雲海和合歡山。', 'en-US': 'Climb a hillside full of sheep, watch the sheepdog show from the bleachers, then focus at the end of the skywalk above a sea of clouds.' },
+    },
+  ],
   infos: [
     {
       at: r(QJ.center.x0, QJ.center.line - 4, QJ.center.x1, QJ.center.line),
