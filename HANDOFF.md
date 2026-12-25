@@ -7,7 +7,7 @@
 - 上線每次都要他點頭；**後端先部署、前端後**。傳送門：`users.perks.teleport`，已給他的帳號（好友碼 SJPH4R＝id 1）。
 
 ## 2. 進行中
-- 〔筆電・master・12-25〕立體實景：一個助手在畫 startrain（`galaxy.ts`、`worlds/startrain*`），畫完由我接入口、驗、推。規格 `docs/WORLD3D_BRIEF.md`，順序 `docs/PLAN_3D.md`。
+- 〔筆電・master・12-25〕立體實景：助手在畫 startrain、cloudisles、canalcity，畫完由我接入口、驗、推。規格 `docs/WORLD3D_BRIEF.md`，順序 `docs/PLAN_3D.md`。
 - 使用者要的「修破圖、買東西、搭火車」做好了（都能買；阿里山、十分火車、函館市電、小琉球船），還沒部署。
 
 ## 3. 等使用者決定
