@@ -63,6 +63,7 @@ const WORLDS: Record<CityView3d['id'], () => Promise<{ world: World }>> = {
   jiufen: () => import('src/pages/index/three/worlds/jiufen'),
   miyajima: () => import('src/pages/index/three/worlds/miyajima'),
   aquarium: () => import('src/pages/index/three/worlds/aquarium'),
+  ninenzaka: () => import('src/pages/index/three/worlds/ninenzaka'),
 };
 
 export interface Seat3d {

@@ -680,6 +680,13 @@ export const KYOTO: CityDef = {
       title: { 'zh-TW': '千本鳥居 · 立體實景', 'en-US': 'Senbon Torii in 3D' },
       text: { 'zh-TW': '走進鳥居隧道，一路爬到山上的奧社，坐在長椅上專注。', 'en-US': 'Walk through the torii tunnel, up to the shrine on the hill, and focus on the bench there.' },
     },
+    {
+      id: 'ninenzaka',
+      emoji: '🍁',
+      at: { x: KY.yasaka.x, y: KY.yasaka.line + 1.2 },
+      title: { 'zh-TW': '二年坂・八坂塔 · 立體實景', 'en-US': 'Ninenzaka & Yasaka Pagoda in 3D' },
+      text: { 'zh-TW': '沿著二年坂的石板坡往上走，轉過彎就是八坂塔；坐在甘味處的紅傘下專注。', 'en-US': 'Climb the stone lane of Ninenzaka, turn the corner to the Yasaka Pagoda, and focus under a red parasol at the teahouse.' },
+    },
   ],
   infos: [
     { at: r(KY.kiyomizu.x0 + 6, 1, KY.kiyomizu.x1, KY.hillLine - 1), title: { 'zh-TW': '清水寺', 'en-US': 'Kiyomizu-dera' }, text: { 'zh-TW': '西元 778 年創建，世界遺產。本堂前的「清水舞台」是懸造，用 18 根大櫸木柱撐起來、沒用一根釘子。日本人說「從清水舞台跳下去」，意思是下定決心。', 'en-US': 'Founded in 778, a World Heritage Site. The famous stage in front of the main hall rests on 18 giant zelkova pillars without a single nail. “Jumping off Kiyomizu’s stage” means taking a bold leap.' } },
