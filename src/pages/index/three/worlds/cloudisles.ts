@@ -431,11 +431,7 @@ function build(kit: Kit): Built {
 
   // ═══ 天空、雲海、霧、遠方的島 ═══
   const air = airUniforms(kit);
-  // 雲絲在正南方有一條接縫（角度從 π 跳到 -π），這裡坐著剛好會看到：東南那一段慢慢換成接得上的
-  const heaven = dawnSky(kit, air).material as ShaderMaterial;
-  heaven.fragmentShader = heaven.fragmentShader
-    .replace('float n = fbm(', 'float turn = smoothstep(2.2, 3.1, az), cx = floor((az - 6.283185) * 240.) / 240.;\n        float n = fbm(')
-    .replace('float m = smoothstep(.5', 'n = mix(n, fbm(vec2(cx * 2.2 + uTime * .004, cell.y * 21. + cx * 1.4)), turn); n2 = mix(n2, fbm(vec2(cx * 5. - uTime * .006 + 9., cell.y * 46.)), turn);\n        float m = smoothstep(.5');
+  dawnSky(kit, air);
   const sea = cloudSea(kit, air, { x: -10, z: -34, y: CLOUD_Y, yaw: 0, spread: Math.PI, reach: 520, puff: 27, lift: 14, speed: 1 });
   // 雲海的格子正中間空著一圈（給站在中間的世界用的）；這裡從高處看得到，把最裡面那圈收到中心補起來
   {

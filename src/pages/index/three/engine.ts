@@ -565,7 +565,8 @@ export function createView(canvas: HTMLCanvasElement, o: ViewOptions, world: Wor
   const project = (x: number, z: number) => {
     let s = nearest(x, z).s;
     let f = lane(s);
-    for (let i = 0; i < 4; i += 1) { s += (x - f.x) * f.tx + (z - f.z) * f.tz; f = lane(s); }
+    // 一次只修一半：急彎外側走整步會來回跳、越修越偏，人就卡在那裡
+    for (let i = 0; i < 8; i += 1) { s += ((x - f.x) * f.tx + (z - f.z) * f.tz) * 0.5; f = lane(s); }
     return { s, lat: -(x - f.x) * f.tz + (z - f.z) * f.tx };
   };
   // 路有多窄：0 是廣場，1 是隧道

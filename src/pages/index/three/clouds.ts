@@ -73,6 +73,13 @@ export function dawnSky(kit: Kit, air: Air): Mesh {
         // 長長的雲絲：底下被太陽照亮
         float n = fbm(vec2(cell.x * 2.2 + uTime * .004, cell.y * 21. + cell.x * 1.4));
         float n2 = fbm(vec2(cell.x * 5. - uTime * .006 + 9., cell.y * 46.));
+        // 正南方角度從 π 跳到 -π：東南那一段慢慢換成接得上的，才沒有接縫
+        float turn = smoothstep(2.2, 3.1, az);
+        if (turn > 0.) {
+          float cx = floor((az - 6.283185) * 240.) / 240.;
+          n = mix(n, fbm(vec2(cx * 2.2 + uTime * .004, cell.y * 21. + cx * 1.4)), turn);
+          n2 = mix(n2, fbm(vec2(cx * 5. - uTime * .006 + 9., cell.y * 46.)), turn);
+        }
         float m = smoothstep(.5, .78, n * .7 + n2 * .35) * smoothstep(.05, .13, y) * (1. - smoothstep(.42, .7, y));
         c = mix(c, aStreak * (.62 + .8 * pow(to, 5.)), m * mix(.75, .22, step(.01, aStars)));
         // 銀河：斜斜的一條，裡面星星特別密，中間有暗的塵埃帶
