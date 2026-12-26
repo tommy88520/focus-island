@@ -19,7 +19,7 @@ import { spray, type Splash } from '../surf';
 import { forestTexture, woodTexture } from '../textures';
 import {
   BENCHES, BENCH_LAT, CENSER, HOUSES, Parts, TABLE, archRing, ashlarTexture, boulders, bunker, caveLamps, caveLights, caveWater, caves, censer, cliffs, ferry, fishingBoat, flagTexture, graniteTexture, greenery, gritTexture, gull, hillTexture, kayak, makeSea, mazu,
-  mouthThings, paddle, paneTextures, roofTexture, rubbleTexture, seawallThings, signTexture, slogan, tearLit, tearUniforms, temple, terrainMeshes, tetrapods, villageHouses, ways, CAVE_LAMPS, type Glow,
+  mouthThings, paddle, paneTextures, roofTexture, rubbleTexture, seaLift, seawallThings, signTexture, slogan, tearLit, tearUniforms, temple, terrainMeshes, tetrapods, villageHouses, ways, CAVE_LAMPS, type Glow,
 } from './beihaiBuild';
 import { DOCK, END, HALL_A, HALL_B, LENGTH, LOOP, PATH, S, SEA_Y, STATUE, TEMPLE, ZN, ZS, confine, deckLeft, heightAt, toWorld } from './beihaiPath';
 
@@ -205,8 +205,12 @@ function build(kit: Kit): Built {
   const place = (i: number, x: number, z: number, tx: number, tz: number, v: number, at: number) => {
     const c = crafts[i]!;
     const beat = at * 2.5 + i * 2;
-    float.position.set(x, SEA_Y + 0.03 + Math.sin(at * 1.2 + i) * 0.025, z);
-    float.rotation.set(Math.sin(at * 0.9 + i) * 0.012, Math.atan2(tx, tz), Math.sin(at * 0.8 + i) * 0.02 + Math.sin(beat) * 0.02 * v);
+    // 浮在浪上：船頭、船中間、船尾的浪有多高，船就跟著抬多高、斜多少
+    const n = Math.hypot(tx, tz) || 1;
+    const [ex, ez] = [(tx / n) * 1.7, (tz / n) * 1.7];
+    const [bow, mid, stern] = [seaLift(x + ex, z + ez, at, 1.7), seaLift(x, z, at), seaLift(x - ex, z - ez, at, 1.7)];
+    float.position.set(x, SEA_Y + 0.07 + Math.max(mid, (bow + stern) / 2) + Math.sin(at * 1.2 + i) * 0.015, z);
+    float.rotation.set(Math.sin(at * 0.9 + i) * 0.012 - Math.atan2(bow - stern, 3.4), Math.atan2(tx, tz), Math.sin(at * 0.8 + i) * 0.02 + Math.sin(beat) * 0.02 * v);
     float.updateMatrix();
     c.hull.matrix.copy(float.matrix);
     // 左一下、右一下地划
@@ -215,7 +219,6 @@ function build(kit: Kit): Built {
     oar.updateMatrix();
     c.oar.matrix.multiplyMatrices(float.matrix, oar.matrix);
     for (const m of [c.hull, c.oar]) m.matrixWorldNeedsUpdate = true;
-    const n = Math.hypot(tx, tz) || 1;
     tears.uBoat.value[i]!.set(x, z, tx / n, tz / n);
     tears.uGo.value[i] = v;
     return mat.set(0, 0.14, -0.05).applyMatrix4(float.matrix);
@@ -232,7 +235,7 @@ function build(kit: Kit): Built {
   const ride: Ride = {
     emoji: '🛶',
     title: { 'zh-TW': '划獨木舟', 'en-US': 'Paddle a kayak' },
-    board: { x: -1.5, z: DOCK.z, r: 3.2, up: 1.9 },
+    board: { x: -0.5, z: DOCK.z, r: 3.2, up: 2.1 },
     // 船沒人搭的時候一直停在碼頭
     ready: () => true,
     seat(at) {

@@ -7,7 +7,7 @@
 - 上線每次都要他點頭；**後端先部署、前端後**。傳送門：`users.perks.teleport`，已給他的帳號（好友碼 SJPH4R＝id 1）。
 
 ## 2. 進行中
-- 〔筆電・master・12-26〕立體實景：馬祖修好在重測（獨木舟沉進浪裡）；助手在畫 miaoli、gaomei、airship、skytower（都還沒 commit，在筆電工作目錄）。規格 `docs/WORLD3D_BRIEF.md`，順序 `docs/PLAN_3D.md`。
+- 〔筆電・master・12-26〕立體實景：miaoli 畫好在接；助手在畫 gaomei、airship、skytower（都還沒 commit，在筆電工作目錄）。規格 `docs/WORLD3D_BRIEF.md`，順序 `docs/PLAN_3D.md`。
 - 另一個 session 檢查畫好的 3D 圖、規劃下一批（不改 src），問題傳給這邊修。接著：PLAN_3D 第六批。
 
 ## 3. 等使用者決定

@@ -265,7 +265,7 @@ export const CAVE_LAMPS: V3[] = [
   ...[-9.4, -17.6, -26.4, -39.8, -46.6].map((z): V3 => [2.72, 2.35, z]),
   ...[-22, -42.6].map((z): V3 => [-8.95, 2.1, z]),
   [9.6, 1.9, HALL_C2.c - 2.5], [-15.5, 2, HALL_C2.c - 2.6], [-24.5, 2.2, HALL_C2.c - 2.7],
-  [-17.4, 1.9, HALL_C1.c - 2.5], [-27.8, 1.9, -20],
+  [-17.4, 1.9, HALL_C1.c - 2.5], [-10.8, 2, HALL_C1.c - 2.5], [-27.8, 1.9, -20],
 ];
 export const caveLights = (): RockLight[] => CAVE_LAMPS.map(([x, y, z]) => ({ x: x - Math.sign(x + 3) * 0.35, y, z, r: 7.4, color: '#ffbd78', k: 2.5 }));
 
@@ -430,6 +430,7 @@ const GLOW = `
 uniform vec2 uMe; uniform float uTear; uniform vec4 uBoat[${BOATS}]; uniform float uGo[${BOATS}];
 const vec3 TEAR = vec3(.05, .62, 1.5);
 const vec3 HOT = vec3(.5, 1.5, 2.1);
+float cHash(vec2 p){ vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 // 船尾拖著的光：兩條往外張開，中間一團一團的
 float wakes(vec2 p, float web){
   float g = 0.;
@@ -465,19 +466,48 @@ export const offShore = (x: number, z: number): number => {
   if (z > ZN - 0.6 && x > -34 && x < 14) return z < ZN + 14 && gap > -1.5 ? gap + 1.6 : -9;
   return Math.min(Math.max(-inland(x, z), z > ZN - 9 ? gap + 1.6 - smooth(ZN - 3, ZN - 9, z) * 9 : -9), Math.max(0.05, Math.hypot(x - ISLET.x, (z - ISLET.z) * 1.35) - ISLET.r * 0.86));
 };
+// 這一點的浪有幾成：坑道口、這一塊的邊慢慢變平，才接得起來
+const SEA_BOX = { x0: -44, x1: 92, z0: -34, z1: -126 } as const;
+const seaEdge = (x: number, z: number) => smooth(0, 12, Math.min(x - SEA_BOX.x0, SEA_BOX.x1 - x, SEA_BOX.z0 - z + 4, z - SEA_BOX.z1)) * (1 - (1 - smooth(1, 17, ZN - z)) * smooth(3, -3, x));
+// 跟海的 vertexShader 的 lift、surf.ts 的 SURF 同一條算式：船要浮在浪上（數字照顯示卡的精度算，波浪的大小才會一樣）
+const fr = Math.fround;
+const fract = (v: number) => v - Math.floor(v);
+const hash = (x: number, y: number) => { const [a, b] = [fract(fr(x * fr(123.34))), fract(fr(y * fr(456.21)))]; const d = fr(a * (a + 45.32) + b * (b + 45.32)); return fract(fr(fr(a + d) * fr(b + d))); };
+const field = (x: number, y: number) => {
+  const [ix, iy] = [Math.floor(x), Math.floor(y)];
+  const f = (v: number) => v * v * (3 - 2 * v);
+  const [u, v] = [f(x - ix), f(y - iy)];
+  const mix = (a: number, b: number, k: number) => a + (b - a) * k;
+  return mix(mix(hash(ix, iy), hash(ix + 1, iy), u), mix(hash(ix, iy + 1), hash(ix + 1, iy + 1), u), v);
+};
+const [PERIOD, SPACING] = [6.4, 9.5];
+// off：離船中心多遠（船旁邊的浪頭壓低了）
+export function seaLift(x: number, z: number, t: number, off = 0): number {
+  const edge = seaEdge(x, z);
+  if (edge <= 0) return 0;
+  const d = offShore(x, z);
+  const c = t / PERIOD + d / SPACING + field(x * 0.045 + 40, z * 0.045 + 40) * 1.7;
+  const [n, y] = [Math.floor(c), fract(c)];
+  const force = (k: number) => 0.22 + 0.78 * smooth(0.3, 0.74, field(x * 0.06 + (k % 61) * 7.3 + 90, z * 0.06 + (k % 37) * 3.1 + 50));
+  const surf = Math.max(0, 1 - y / 0.8) ** 1.7 * force(n) + smooth(0.8, 1, y) * force(n + 1);
+  const near = smooth(26, 8, d) * smooth(-2.5, 3, d);
+  const swell = 0.11 * Math.sin(x * 0.23 + z * 0.15 + t * 0.8) + 0.08 * Math.sin(-x * 0.13 + z * 0.36 + t * 1.05) + 0.05 * Math.sin(x * 0.55 - z * 0.24 - t * 1.5);
+  return (surf * near * 0.5 * (1 - 0.8 * Math.exp((-off * off) / 7)) + swell * (1 - 0.5 * near)) * edge;
+}
 export function makeSea(kit: Kit, sky: CanalSky, tears: Tears) {
   const { keep, scene, mobile } = kit;
   const u = { ...sky.u, ...tears, uLace: { value: keep(laceTexture()) }, uDeep: color(), uShallow: color(), uCrest: color(), uFoam: color(), uFoamShade: color(), uGlint: { value: new Vector3() } };
   const mat = keep(new ShaderMaterial({
     fog: false, uniforms: u,
-    vertexShader: `uniform float uTime; attribute float aShore, aEdge; varying vec3 vW; varying float vD, vH; varying vec2 vG;
+    vertexShader: `uniform float uTime; uniform vec4 uBoat[${BOATS}]; attribute float aShore, aEdge; varying vec3 vW; varying float vD, vH; varying vec2 vG;
       ${SURF}
+      float calm(vec2 p){ float k = 0.; for (int i = 0; i < ${BOATS}; i++) { vec2 q = p - uBoat[i].xy; k = max(k, exp(-dot(q, q) / 7.)); } return 1. - .8 * k; }
       float lift(vec2 p, float d){
         vec2 w = wave(p, d);
         float surf = pow(max(0., 1. - w.y / .8), 1.7) * force(p, w.x) + smoothstep(.8, 1., w.y) * force(p, w.x + 1.);
         float near = smoothstep(26., 8., d) * smoothstep(-2.5, 3., d);
         float swell = .11 * sin(dot(p, vec2(.23, .15)) + uTime * .8) + .08 * sin(dot(p, vec2(-.13, .36)) + uTime * 1.05) + .05 * sin(dot(p, vec2(.55, -.24)) - uTime * 1.5);
-        return (surf * near * .5 + swell * (1. - .5 * near)) * aEdge;
+        return (surf * near * .5 * calm(p) + swell * (1. - .5 * near)) * aEdge;
       }
       void main(){
         vec2 p = position.xz; float h = lift(p, aShore);
@@ -503,12 +533,12 @@ export function makeSea(kit: Kit, sky: CanalSky, tears: Tears) {
         vec3 r = reflect(dir, N); r.y = abs(r.y);
         float fres = .05 + .7 * pow(1. - clamp(dot(-dir, N), 0., 1.), 3.6);
         vec3 body = mix(uShallow, uDeep, smoothstep(.5, 22., vD + sNoise(p * .12) * 9.));
-        body *= .9 + .2 * step(.55, sHash(p + floor(uTime * .6)));
+        body *= .9 + .2 * step(.55, cHash(floor(vW.xz / cs) + floor(uTime * .6) * 7.));
         body = mix(body, uCrest, clamp(smoothstep(.1, .6, vH), 0., 1.) * .6);
         vec3 c = mix(body, airAt(r), fres);
         float line = max(0., dot(normalize(v.xz), normalize(uDisk.xz)));
         float road = pow(line, 46.) * .5 + pow(line, 420.) * 1.1;
-        float tw = sHash(p * 1.7 + floor(uTime * 2.6) * 3.1);
+        float tw = cHash(floor(vW.xz / cs) + mod(floor(uTime * 2.6), 97.) * 13.);
         c += uGlint * road * step(.76 - road * .3, tw);
         c += uGlint * .22 * step(.985, tw) * smoothstep(260., 20., dist);
         // 白沫
@@ -539,7 +569,7 @@ export function makeSea(kit: Kit, sky: CanalSky, tears: Tears) {
           float swirl = smoothstep(.35, .0, abs(sNoise(vW.xz * .11 + vec2(0., uTime * .04)) - .5) * 5.);
           t += TEAR * field * (.26 + .75 * swirl + .95 * swirl * web);
           vec2 bq = vW.xz / max(.055, dist * .0032);
-          float blink = sHash(floor(bq) + 3.) * step(length(fract(bq) - .5), .42);
+          float blink = cHash(floor(bq) + 3.) * step(length(fract(bq) - .5), .42);
           float tick = pow(max(0., sin(uTime * (.8 + blink * 1.7) + blink * 90.)), 12.);
           t += HOT * step(.988, blink) * tick * (.25 + .9 * field + 1.2 * close) * smoothstep(120., 15., dist);
           t += TEAR * close * (.05 + .4 * web * (.5 + .5 * sin(uTime * 1.3 + p.x)));
@@ -551,15 +581,14 @@ export function makeSea(kit: Kit, sky: CanalSky, tears: Tears) {
         gl_FragColor = vec4(c, 1.);
       }`,
   }));
-  const [X0, X1, Z0, Z1, STEP] = [-44, 92, -34, -126, mobile ? 1.6 : 1.05];
+  const [X0, X1, Z0, Z1, STEP] = [SEA_BOX.x0, SEA_BOX.x1, SEA_BOX.z0, SEA_BOX.z1, mobile ? 1.6 : 1.05];
   const [nx, nz] = [Math.round((X1 - X0) / STEP), Math.round((Z0 - Z1) / STEP)];
   const [pos, shore, edge, idx]: [number[], number[], number[], number[]] = [[], [], [], []];
   for (let j = 0; j <= nz; j += 1) for (let i = 0; i <= nx; i += 1) {
     const [x, z] = [X0 + ((X1 - X0) * i) / nx, Z0 + ((Z1 - Z0) * j) / nz];
     pos.push(x, 0, z);
     shore.push(offShore(x, z));
-    // 坑道口、這一塊的邊：慢慢變平，才接得起來
-    edge.push(smooth(0, 12, Math.min(x - X0, X1 - x, Z0 - z + 4, z - Z1)) * (1 - (1 - smooth(1, 17, ZN - z)) * smooth(3, -3, x)));
+    edge.push(seaEdge(x, z));
   }
   for (let j = 0; j < nz; j += 1) for (let i = 0; i < nx; i += 1) {
     const a = j * (nx + 1) + i;
@@ -586,11 +615,15 @@ export function makeSea(kit: Kit, sky: CanalSky, tears: Tears) {
 export function caveWater(kit: Kit, tears: Tears) {
   const { keep, scene } = kit;
   const L = CAVE_LAMPS.length;
-  const u = { ...tears, uLamp: { value: CAVE_LAMPS.map((p) => new Vector3(...p)) }, uWarm: { value: new Color('#ffa850') }, uRock: color(), uDeep: color(), uSee: color(), uOut: color(), uIn: color() };
+  // 每條坑道的範圍 [x0, x1, z0, z1]：兩邊多算一點，岩壁是往外挖的
+  const PAD = 0.8;
+  const span = (h: Hall) => [h.c - h.half - PAD, h === HALL_A ? 2.9 : h.c + h.half + PAD] as const;
+  const boxes = HALLS.map((h) => { const [a, b] = span(h); const [f, t] = [Math.min(h.from, h.to), Math.max(h.from, h.to)]; return h.axis === 'z' ? new Vector4(a, b, f, t) : new Vector4(f, t, a, b); });
+  const u = { ...tears, uBox: { value: boxes }, uTop: { value: HALLS.map((h) => h.y0 + h.top - 1.2) }, uLamp: { value: CAVE_LAMPS.map((p) => new Vector3(...p)) }, uWarm: { value: new Color('#ffa850') }, uRock: color(), uDeep: color(), uSee: color(), uOut: color(), uIn: color() };
   const mat = keep(new ShaderMaterial({
     fog: false, transparent: true, uniforms: u,
-    vertexShader: 'attribute vec4 aBox; attribute float aTop; varying vec4 vB; varying float vT; varying vec3 vW; void main(){ vB = aBox; vT = aTop; vec4 w = modelMatrix * vec4(position, 1.); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
-    fragmentShader: `uniform float uTime; uniform vec3 uLamp[${L}]; uniform vec3 uWarm, uRock, uDeep, uSee, uOut, uIn; varying vec4 vB; varying float vT; varying vec3 vW;
+    vertexShader: 'varying vec3 vW; void main(){ vec4 w = modelMatrix * vec4(position, 1.); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
+    fragmentShader: `uniform float uTime; uniform vec3 uLamp[${L}]; uniform vec3 uWarm, uRock, uDeep, uSee, uOut, uIn; uniform vec4 uBox[4]; uniform float uTop[4]; varying vec3 vW;
       ${SURF}
       ${GLOW}
       vec3 lamps(vec3 h){ float g = 0.; for (int i = 0; i < ${L}; i++) { float d = distance(h, uLamp[i]); g += pow(max(0., 1. - d / 7.4), 2.); } return uWarm * g; }
@@ -599,24 +632,31 @@ export function caveWater(kit: Kit, tears: Tears) {
         float cs = .07 * exp2(max(0., floor(log2(dist / 7.))));
         vec2 p = (floor(vW.xz / cs) + .5) * cs;
         vec2 n = vec2(sin(p.x * 2.1 + p.y * 1.3 + uTime * 1.1) + .6 * sin(p.x * 5.3 - p.y * 3.7 - uTime * 1.7), sin(p.y * 2.6 - uTime * .9 + p.x * .8) + .6 * sin(p.y * 6.1 + p.x * 2.4 + uTime * 1.9));
-        n += (sHash(p + floor(uTime * 2.)) - .5) * .9;
+        n += (cHash(floor(vW.xz / cs) + mod(floor(uTime * 2.), 97.) * 13.) - .5) * .9;
         vec3 r = normalize(reflect(dir, normalize(vec3(n.x * .032, 1., n.y * .042))));
         r.y = max(r.y, .01);
-        // 碰到哪一面：左右、前後、洞頂
-        float tx = (r.x > 0. ? vB.y - p.x : vB.x - p.x) / (abs(r.x) < 1e-4 ? 1e-4 : r.x);
-        // 棧道只高出水面一公尺，上面的光線會越過去，碰到右邊的岩壁
-        if (r.x > 0. && abs(vB.y - (${DECK.x0.toFixed(2)})) < .02 && vW.y + r.y * tx > 0.) tx = (2.9 - p.x) / r.x;
-        float tz = (r.z > 0. ? vB.w - p.y : vB.z - p.y) / (abs(r.z) < 1e-4 ? 1e-4 : r.z);
-        float ty = (vT - vW.y) / r.y;
-        float t = min(tx, min(tz, ty));
-        vec3 h = vec3(p.x, vW.y, p.y) + r * t;
+        // 一路走到碰到岩壁為止：走出這條坑道，如果還在另一條裡面就繼續走，所以交叉口的水面沒有接縫
+        vec3 o = vec3(p.x, vW.y, p.y);
+        vec2 way = vec2(abs(r.x) < 1e-4 ? 1e-4 : r.x, abs(r.z) < 1e-4 ? 1e-4 : r.z);
+        float t = 0.;
+        for (int k = 0; k < 3; k++) {
+          vec3 q = o + r * (t + .02);
+          for (int i = 0; i < 4; i++) {
+            vec4 b = uBox[i];
+            if (q.x < b.x || q.x > b.y || q.z < b.z || q.z > b.w || q.y > uTop[i]) continue;
+            t = max(t, min((uTop[i] - o.y) / r.y, min(((way.x > 0. ? b.y : b.x) - o.x) / way.x, ((way.y > 0. ? b.w : b.z) - o.z) / way.y)));
+          }
+        }
+        // 棧道高出水面一公尺：低的光線先碰到它，高的越過去
+        if (way.x > 0. && o.x < ${DECK.x0.toFixed(2)}) { float td = (${DECK.x0.toFixed(2)} - o.x) / way.x; if (o.y + r.y * td < 0. && abs(o.z + r.z * td - (${HALL_C2.c.toFixed(2)})) > 2.7) t = min(t, td); }
+        vec3 h = o + r * t;
         float grain = sNoise(h.xy * 1.6 + h.z) * .6 + sNoise(h.zy * 3.1 + 5.) * .4;
         float open = 4. * exp(-abs(h.z - (${ZN.toFixed(1)})) * .28) + 2.5 * exp(-abs(h.z - (${ZS.toFixed(1)})) * .4);
         vec3 see = uRock * (.45 + 1.1 * grain) * (1. + open) + lamps(h) * (.12 + .3 * grain) * .8;
         // 看到洞口外面
-        float north = step(tz, min(tx, ty)) * step(r.z, 0.) * step(vB.z, ${(ZN + 0.5).toFixed(1)});
-        float south = step(tz, min(tx, ty)) * step(0., r.z) * step(${(ZS - 0.5).toFixed(1)}, vB.w);
-        see = mix(see, uOut, north * smoothstep(-.6, .4, h.y)); see = mix(see, uIn, south * smoothstep(0., 1.5, h.y));
+        float north = step(h.z, ${(ZN + 0.05).toFixed(2)});
+        float south = step(${(ZS - 0.05).toFixed(2)}, h.z);
+        see = mix(see, uOut, north * smoothstep(-.6, .4, h.y)); see = mix(see, uIn, .6 * south * smoothstep(.9, 1.3, h.y));
         // 燈泡本身的倒影
         for (int i = 0; i < ${L}; i++) { vec3 q = uLamp[i] - vec3(p.x, vW.y, p.y); float a = dot(q, r); float d2 = dot(q, q) - a * a; see += uWarm * step(0., a) * (exp(-d2 * 9.) * 2.2 + exp(-d2 * 1.4) * .22); }
         float fres = .2 + .75 * pow(1. - clamp(-dir.y, 0., 1.), 2.4);
@@ -627,34 +667,37 @@ export function caveWater(kit: Kit, tears: Tears) {
         if (uTear > .001) {
           float web = smoothstep(.5, .85, sNoise(vW.xz * 3.3 + uTime * .25) * .55 + sNoise(vW.xz * 9.7 - uTime * .3) * .45);
           vec2 q = vW.xz - uMe; float close = exp(-dot(q, q) / 26.);
-          float blink = sHash(floor(vW.xz / .07) + 3.);
+          float blink = cHash(floor(vW.xz / .07) + 3.);
           float tick = pow(max(0., sin(uTime * (.8 + blink * 1.7) + blink * 90.)), 12.);
-          float rim = smoothstep(.5, .0, min(vB.y - vW.x, vW.x - vB.x));
+          // 離岩壁多遠（交叉口的地方不算）
+          float in0 = -9.;
+          for (int i = 0; i < 4; i++) {
+            vec4 b = uBox[i];
+            vec2 e = vec2(min(vW.x - b.x, b.y - vW.x), min(vW.z - b.z, b.w - vW.z));
+            if (i == 0) e.x = min(e.x, ${DECK.x0.toFixed(2)} + ${PAD.toFixed(1)} - vW.x);
+            if (i < 2) { if (e.y > 0.) in0 = max(in0, e.x); } else if (e.x > 0.) in0 = max(in0, e.y);
+          }
+          float rim = smoothstep(.5, .0, in0 - ${PAD.toFixed(1)});
           c += (HOT * step(.985, blink) * tick * (.3 + close) + TEAR * (close * web * .16 + rim * web * .14 + exp(-abs(p.y - (${ZN.toFixed(1)})) * .24) * (.08 + web * .26)) + mix(TEAR, HOT, .45) * wakes(vW.xz, web) * 1.2) * uTear;
         }
         // 出海口：慢慢變成外面的海
         gl_FragColor = vec4(c, smoothstep(${(ZN - 0.8).toFixed(1)}, ${(ZN + 13).toFixed(1)}, vW.z));
       }`,
   }));
-  const [pos, box, top, idx]: [number[], number[], number[], number[]] = [[], [], [], []];
-  const quad = (x0: number, x1: number, z0: number, z1: number, h: Hall) => {
+  const [pos, idx]: [number[], number[]] = [[], []];
+  const quad = (x0: number, x1: number, z0: number, z1: number) => {
     const k = pos.length / 3;
     pos.push(x0, 0, z1, x1, 0, z1, x1, 0, z0, x0, 0, z0);
-    const long = h.axis === 'z';
-    const b = long ? [h.c - h.half, h === HALL_A ? DECK.x0 : h.c + h.half, Math.min(h.from, h.to), Math.max(h.from, h.to)] : [h.from, h.to, h.c - h.half, h.c + h.half];
-    for (let i = 0; i < 4; i += 1) { box.push(...b); top.push(h.y0 + h.top - 1.2); }
     idx.push(k, k + 1, k + 2, k, k + 2, k + 3);
   };
   // 橫的只畫兩條直的中間，才不會疊在一起
-  quad(-11, DECK.x0 + 0.05, ZN - 1.2, ZS + 0.2, HALL_A);
-  quad(-30, -19, ZN - 1.2, HALL_B.from + 1, HALL_B);
-  quad(-19, -11, HALL_C1.c - 4.6, HALL_C1.c + 4.6, HALL_C1);
-  quad(-19, -11, HALL_C2.c - 4.6, HALL_C2.c + 4.6, HALL_C2);
-  quad(DECK.x0 + 0.05, 14, HALL_C2.c - 4.6, HALL_C2.c + 4.6, HALL_C2);
+  quad(-11, DECK.x0 + 0.05, ZN - 1.2, ZS + 0.2);
+  quad(-30, -19, ZN - 1.2, HALL_B.from + 1);
+  quad(-19, -11, HALL_C1.c - 4.6, HALL_C1.c + 4.6);
+  quad(-19, -11, HALL_C2.c - 4.6, HALL_C2.c + 4.6);
+  quad(DECK.x0 + 0.05, 14, HALL_C2.c - 4.6, HALL_C2.c + 4.6);
   const g = keep(new BufferGeometry());
   g.setAttribute('position', new Float32BufferAttribute(pos, 3));
-  g.setAttribute('aBox', new Float32BufferAttribute(box, 4));
-  g.setAttribute('aTop', new Float32BufferAttribute(top, 1));
   g.setIndex(idx);
   const m = new Mesh(g, mat);
   m.position.y = SEA_Y + 0.015;
@@ -938,8 +981,8 @@ export function mouthThings(t: Parts, hull: Geo, solid: Solid, lampsAt: Glow[], 
   [['#e8b42a', 0.72, -0.22], ['#d8402e', 0.72, 0.28], ['#2f86c0', 1.32, 0.02]].forEach(([c, y, z]) => { hull.at(kx, y as number, kz + (z as number), Math.PI / 2); kayak(hull, c as string); });
   solid.push({ x: kx - 1.4, z: kz, r: 0.9 }, { x: kx, z: kz, r: 0.9 }, { x: kx + 1.4, z: kz, r: 0.9 });
   // 小碼頭的牌子
-  t.at(DECK.x0 + 0.2, 0, DOCK.z + 2.5, 0.3);
-  t.wood.box(0, 0.75, 0, 0.08, 1.5, 0.08, { color: WOOD_DARK });
+  t.at(DECK.x0 - 0.36, 0, DOCK.z + 2.1, 0.3);
+  t.wood.box(0, 0.25, 0, 0.09, 2.5, 0.09, { color: WOOD_DARK });
   t.wood.box(0, 1.42, 0, 1.06, 0.4, 0.06, { color: WOOD_DARK });
   sign(t.sign, 'kayak', 0, 1.42, 0.04, 1);
 }

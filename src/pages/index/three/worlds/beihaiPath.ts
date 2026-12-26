@@ -158,8 +158,18 @@ export function confine(cam: Vector3, me: { x: number; y: number; z: number; s: 
   // 從背後看：往水道那邊偏一點，看得到水裡的燈
   const deep = smooth(ZS + 0.6, ZS - 4, cam.z) * smooth(ZN - 0.6, ZN + 4, cam.z);
   if (flat > 1 && Math.abs(cam.x) < 1.6 && me.z < ZS - 1) cam.x -= 0.95 * deep;
+  // 轉頭看岩壁、看水道：坑道窄，引擎只讓鏡頭退一公尺多。看岩壁就退到水道上面，看水道就退到旁邊斜斜地看，人才在畫面裡（高空視角不用）
+  const close = smooth(0.6, 1.2, flat) * smooth(4.6, 3.2, flat) * smooth(3.6, 3.2, cam.y - me.y);
+  if (close > 0) {
+    const [ux, uz] = [(cam.x - me.x) / flat, (cam.z - me.z) / flat];
+    const x = Math.min(1.9, Math.max(HALL_A.c - HALL_A.half + 1.1, me.x + ux * 5.6));
+    const least = Math.sqrt(Math.max(0, 4.8 ** 2 - (x - me.x) ** 2));
+    const z = me.z + (Math.abs(uz * 5.6) > least ? uz * 5.6 : least * (smooth(-0.5, -0.15, uz) * 2 - 1));
+    cam.x += (x - cam.x) * close;
+    cam.z += (z - cam.z) * close;
+  }
   const across = cam.z < HALL_C2.c + 1.6 && cam.z > HALL_C2.c - 1.6;
-  if (!across) cam.x = Math.min(1.75, Math.max(HALL_A.c - HALL_A.half + 1.1, cam.x));
+  if (!across) cam.x = Math.min(1.9, Math.max(HALL_A.c - HALL_A.half + 1.1, cam.x));
   const k = Math.min(0.96, Math.abs(cam.x - HALL_A.c) / HALL_A.half);
   const roof = HALL_A.y0 + HALL_A.spring + (HALL_A.top - HALL_A.spring) * Math.sqrt(1 - k * k);
   cam.y = Math.min(roof - 0.75, Math.max(SEA_Y + 1.1, cam.y));
