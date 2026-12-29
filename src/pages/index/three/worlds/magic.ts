@@ -712,7 +712,7 @@ export const world: World = {
   start: 1.4,
   end: LENGTH - 1.1,
   margin: (s) => (s > BRIDGE.from && s < BRIDGE.to ? 0.62 : 0.6),
-  sitRange: 3.6,
+  sitRange: 4.4,
   stepY,
   confine,
   // 書塔很高：在廣場抬頭看塔尖，進塔以後抬頭看往上一直延伸的書牆（直的手機多抬一點）

@@ -172,7 +172,7 @@ function build(kit: Kit): Built {
       for (const [dx, dz] of [[-0.15, -0.15], [0.15, -0.15], [-0.15, 0.15], [0.15, 0.15]] as const) g.cyl(s * 0.92 + dx, 0.02, dz, 0.018, 0.018, 0.4, 5, '#4e6668');
       g.box(s * 1.14, 0.8, 0, 0.05, 0.32, 0.42, { color: '#e0a24c' });
       for (const dz of [-0.16, 0.16]) g.box(s * 1.14, 0.55, dz, 0.03, 0.4, 0.03, { color: '#4e6668' });
-      sit(s < 0 ? 8 : 9, s * 0.92, 0.5, 0, PIER_RY + (s < 0 ? Math.PI / 2 : -Math.PI / 2), { yaw: 0.5, dist: 3.7, up: 1.5, aim: 1.2 });
+      sit(s < 0 ? 8 : 9, s * 0.92, 0.5, 0, PIER_RY + (s < 0 ? Math.PI / 2 : -Math.PI / 2), { yaw: s < 0 ? -0.28 : 0.5, dist: 3.7, up: 1.5, aim: 1.2 });
     }
   }
   pier(B.lat, -B.s);

@@ -465,7 +465,7 @@ function build(kit: Kit): Built {
   const atX = (x: number) => nearest(x, STREET.z).s;
   return {
     seats,
-    shops: [doorAt(PATH, 0, atX(38.8), -1, { stand: 2.3, r: 2.9, out: 2.9, up: 2.75 }), doorAt(PATH, 1, atX(51.2), -1, { stand: 2.3, r: 2.9, out: 2.9, up: 2.75 }), doorAt(PATH, 2, atX(KUSHI.x + 2.6), -1, { stand: 2.6, r: 3.2, out: 3.7, up: 2.9 })],
+    shops: [doorAt(PATH, 0, atX(38.8), -1, { stand: 2.3, r: 3.6, out: 2.9, up: 2.75 }), doorAt(PATH, 1, atX(51.2), -1, { stand: 2.3, r: 2.9, out: 2.9, up: 2.75 }), doorAt(PATH, 2, atX(KUSHI.x + 2.6), -1, { stand: 2.6, r: 3.2, out: 3.7, up: 2.9 })],
     rides: [ride],
     // 坐在桌邊的時候小牌子會擋到通天閣
     badges: () => !seated,

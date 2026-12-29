@@ -109,9 +109,10 @@ function build(kit: Kit): Built {
   const sit = (index: number, dx: number, y: number, dz: number, face: number, view: SeatSpot['view']) => { const v = t.world(dx, y, dz); seats.push({ index, x: v.x, y: v.y, z: v.z, face, view }); };
   {
     const face = Math.PI + 0.3;
-    t.at(5.5, 0, -7.4, face);
+    // 離走道遠一點：貼著右邊走的人才不會被椅子擋住
+    t.at(5.95, 0, -7.4, face);
     plazaBench(t);
-    for (const k of [-0.75, 0, 0.75]) { const p = t.world(k, 0, 0); solid.push({ x: p.x, z: p.z, r: 0.55 }); }
+    for (const k of [-0.75, 0, 0.75]) { const p = t.world(k, 0, 0); solid.push({ x: p.x, z: p.z, r: 0.5 }); }
     for (const [i, dx] of [0.6, -0.6].entries()) sit(6 + i, dx, 0.5, 0.04, face, { yaw: -0.17, dist: 4.6, up: 1.05, aim: 1.62 });
   }
   // 木桶花盆
