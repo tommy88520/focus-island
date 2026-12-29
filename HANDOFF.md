@@ -7,14 +7,15 @@
 - 上線每次都要他點頭；**後端先部署、前端後**。傳送門：`users.perks.teleport`，已給他的帳號（好友碼 SJPH4R＝id 1）。
 
 ## 2. 進行中
-- 〔筆電・master・12-26〕立體實景：miaoli 畫好在接；助手在畫 gaomei、airship、skytower（都還沒 commit，在筆電工作目錄；12-30 還沒推上來，其他台不要重畫）。規格 `docs/WORLD3D_BRIEF.md`，順序 `docs/PLAN_3D.md`。
-- 另一個 session 檢查畫好的 3D 圖、規劃下一批（不改 src），問題傳給這邊修。接著：PLAN_3D 第六批。
+- 〔沒人在做・`wip/3d-batch6`・12-30 01:30〕3D 第六批，筆電沒 commit 的都推到這個分支了（已併 v1.48.0），哪台都能接，開工先認領：
+  - miaoli 接好了；gaomei、skytower 寫完，還沒接 `View3D.vue`／`city.ts`／2D 入口（試煉塔入口只放 5F）。三張自動走路、按鈕、搭車都過，畫面還沒逐張檢查；試煉塔 s 0–16 鏡頭太擠、人被切掉，要修。
+  - airship 只有 Build／Path，缺 `worlds/airship.ts`，型別還有錯，所以整個分支不能部署。大阪觀光船改成有人上船就早點開。
+  - 規格 `docs/WORLD3D_BRIEF.md`、順序 `docs/PLAN_3D.md`。
 
 ## 3. 等使用者決定
-1. （立體實景 12-25 已決定：京都先上線、要能坐下、18 張名單順序照規劃）
-2. 試煉塔的登頂稱號要不要讓別人也看到（要改後端）。
-3. 真機試：Android 通知、iPhone 主畫面＋通知、邀請坐下自動開始、隱藏地圖、好友邀請。
-4. 還沒挑：公會／讀書小組、UptimeRobot（要他帳號）。cron-job.org 排程要他自己關。
+1. 試煉塔的登頂稱號要不要讓別人也看到（要改後端）。
+2. 真機試：Android 通知、iPhone 主畫面＋通知、邀請坐下自動開始、隱藏地圖、好友邀請。
+3. 還沒挑：公會／讀書小組、UptimeRobot（要他帳號）。cron-job.org 排程要他自己關。
 
 ## 4. 下次要看
 - 他登入專注一輪後：排行有算到、log 沒大量 `adjusted`、買小吃別人看得到。
