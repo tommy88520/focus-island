@@ -7,7 +7,7 @@
 - 上線每次都要他點頭；**後端先部署、前端後**。傳送門：`users.perks.teleport`，已給他的帳號（好友碼 SJPH4R＝id 1）。
 
 ## 2. 進行中
-- 〔沒人在做・`wip/3d-batch6`・12-30 01:30〕3D 第六批，筆電沒 commit 的都推到這個分支了（已併 v1.48.0），哪台都能接，開工先認領：
+- 〔家機・`wip/3d-batch6`・12-30 01:40〕3D 第六批（已併 v1.48.0）：正在做完 miaoli、gaomei、skytower，部署前要他點頭：
   - miaoli 接好了；gaomei、skytower 寫完，還沒接 `View3D.vue`／`city.ts`／2D 入口（試煉塔入口只放 5F）。三張自動走路、按鈕、搭車都過，畫面還沒逐張檢查；試煉塔 s 0–16 鏡頭太擠、人被切掉，要修。
   - airship 只有 Build／Path，缺 `worlds/airship.ts`，型別還有錯，所以整個分支不能部署。大阪觀光船改成有人上船就早點開。
   - 規格 `docs/WORLD3D_BRIEF.md`、順序 `docs/PLAN_3D.md`。
