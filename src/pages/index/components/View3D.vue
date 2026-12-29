@@ -120,6 +120,7 @@ const WORLDS: Record<CityView3d['id'], () => Promise<{ world: World }>> = {
   airship: () => import('src/pages/index/three/worlds/airship'),
   zhaori: () => import('src/pages/index/three/worlds/zhaori'),
   tatala: () => import('src/pages/index/three/worlds/tatala'),
+  jiuqu: () => import('src/pages/index/three/worlds/jiuqu'),
 };
 
 export interface Seat3d {
