@@ -47,17 +47,17 @@ const lap = new CatmullRomCurve3(([
 ] as const).map(([x, z]) => new Vector3(x, 0, z)), true, 'centripetal');
 lap.arcLengthDivisions = 600;
 const LAP = lap.getLength();
-const [STAY, SPEED, EASE] = [20, 2.1, 5];
-const CYCLE = STAY + LAP / SPEED + EASE;
-function sail(t: number): { d: number; v: number } {
-  const u = t % CYCLE;
-  if (u < STAY) return { d: 0, v: 0 };
-  const [q, T] = [u - STAY, CYCLE - STAY];
+// 沒人上船停 34 秒，有人上船最多再等 5 秒；另一艘快到之前先開走，不會疊在一起
+const [STAY, SPEED, EASE, SOON, CLEAR] = [34, 2.1, 5, 5, 6];
+// 開出去繞一圈回來要多久
+const TRIP = LAP / SPEED + EASE;
+// 離開 q 秒之後走了多遠、多快（還沒開是負的）
+function sail(q: number): { d: number; v: number } {
+  if (q <= 0 || q >= TRIP) return { d: 0, v: 0 };
   if (q < EASE) return { d: (SPEED * q * q) / (2 * EASE), v: q / EASE };
-  if (q > T - EASE) return { d: LAP - (SPEED * (T - q) ** 2) / (2 * EASE), v: (T - q) / EASE };
+  if (q > TRIP - EASE) return { d: LAP - (SPEED * (TRIP - q) ** 2) / (2 * EASE), v: (TRIP - q) / EASE };
   return { d: SPEED * (q - EASE / 2), v: 1 };
 }
-const boatTime = (i: number, t: number) => t + (i * CYCLE) / 2;
 
 function build(kit: Kit): Built {
   const { scene, keep, add, lambert, building, solid, mobile } = kit;
@@ -211,7 +211,7 @@ function build(kit: Kit): Built {
   // 大街：伸出來的直招牌、貼牆的
   for (const [side, id, hue, x, y, size] of [
     ['n', 'v-kuida', 'yellow', 35.2, 3.9, 0.95], ['s', 'v-ramen', 'cyan', 38.9, 3.9, 0.9], ['n', 'v-okono', 'yellow', 46.4, 3.8, 0.92], ['s', 'v-tako', 'red', 47, 3.9, 0.95], ['n', 'v-osaka', 'violet', 54.2, 3.8, 0.92], ['s', 'v-ookini', 'pink', 57.6, 3.9, 0.9],
-    ['s', 'v-kani', 'red', 62.4, 3.8, 0.9], ['n', 'v-kushi', 'green', 66.6, 3.9, 0.95], ['n', 'v-ramen', 'cyan', 24.6, 3.9, 0.9], ['s', 'v-kuida', 'yellow', 22, 3.9, 0.9], ['n', 'v-tako', 'red', 16, 3.9, 0.9], ['s', 'v-doton', 'pink', 13.4, 3.9, 0.95],
+    ['s', 'v-kani', 'red', 62.4, 3.8, 0.9], ['n', 'v-ramen', 'cyan', 24.6, 3.9, 0.9], ['s', 'v-kuida', 'yellow', 22, 3.9, 0.9], ['n', 'v-tako', 'red', 16, 3.9, 0.9], ['s', 'v-doton', 'pink', 13.4, 3.9, 0.95],
   ] as const) { at[side](x); bladeWord(t, id, hue, 0, y, size); }
   at.n(31); wallWord(t, 'h-kuida', 'red', 0, 4.2, 1.9, { mode: 'roll' });
   at.n(31); wallWord(t, 'h-osaka', 'yellow', 0, 7.2, 1.5, { mode: 'pulse', light: false });
@@ -221,6 +221,8 @@ function build(kit: Kit): Built {
   at.n(55.9); wallWord(t, 'v-tako', 'red', 0.2, 4.4, 1.3);
   at.s(60); wallWord(t, 'h-ookini', 'green', 0, 4.5, 1.05);
   at.s(60); wallWord(t, 'h-doton', 'cyan', 0, 6.6, 1.2, { light: false });
+  // 貼牆，不要伸出來擋到後面拱門的「新」
+  at.n(65); wallWord(t, 'v-kushi', 'green', 0, 4.1, 1.2);
   at.s(65.4); wallWord(t, 'v-okono', 'yellow', 0, 4, 1.25);
   // 橋頭兩邊
   for (const [x, z, ry, id, hue, y, size] of [
@@ -405,9 +407,11 @@ function build(kit: Kit): Built {
   shore.push(...boatLamps);
   t.lamps.push(...boatLamps);
   const [here, ahead] = [new Vector3(), new Vector3()];
+  // 兩艘船各自什麼時候開（比現在晚＝還停著）
+  const go = [0, 0];
   // 第 i 艘船現在的位置放進 dummy，回傳快慢
   const putBoat = (i: number, now: number) => {
-    const { d, v } = sail(boatTime(i, now));
+    const { d, v } = sail(now - go[i]!);
     const u = (((d / LAP) % 1) + 1) % 1;
     lap.getPointAt(u, here);
     lap.getTangentAt(u, ahead);
@@ -417,9 +421,25 @@ function build(kit: Kit): Built {
     dummy.updateMatrix();
     return v;
   };
-  const docked = (now: number) => [0, 1].findIndex((i) => boatTime(i, now) % CYCLE < STAY - 1);
+  // 停在碼頭、至少還有一秒才開的那艘
+  const docked = (now: number) => go.findIndex((g) => g - now > 1);
   // 坐上哪一艘：上船那一刻停著的那艘
   let mine = 0;
+  let clock = -99;
+  let aboard = false;
+  const schedule = (now: number) => {
+    // 第一次、或畫面停了很久才回來：重新排，一艘停著、一艘在對面
+    if (Math.abs(now - clock) > 3) { go[0] = now + STAY; go[1] = now + STAY - (STAY + TRIP) / 2; }
+    clock = now;
+    for (const i of [0, 1]) {
+      if (now - go[i]! >= TRIP) go[i] = now + STAY;
+      if (go[i]! <= now) continue;
+      const other = go[1 - i]!;
+      if (other <= now) go[i] = Math.max(now, Math.min(go[i]!, other + TRIP - CLEAR));
+      if (aboard && i === mine) go[i] = Math.min(go[i]!, now + SOON);
+    }
+    aboard = false;
+  };
   let asked = -9;
   const ride: Ride = {
     emoji: '🚤',
@@ -429,6 +449,7 @@ function build(kit: Kit): Built {
     seat(now) {
       if (now - asked > 1) mine = Math.max(0, docked(now));
       asked = now;
+      aboard = true;
       putBoat(mine, now);
       const p = ahead.set(...BOAT_SEAT).applyMatrix4(dummy.matrix);
       return { x: p.x, y: p.y, z: p.z, heading: Math.PI - dummy.rotation.y };
@@ -509,6 +530,7 @@ function build(kit: Kit): Built {
       if (tick !== shown && !(inStreet && me.s > MARKS.street + 8)) { shown = tick; picture.draw(now); }
       // 塔頂的燈：每三秒換一個顏色（跟 2D 一樣）
       capMat.color.set(dark ? ['#ff6060', '#60a0ff', '#ffffff', '#ffd060'][Math.floor(now / 3) % 4]! : '#d0d4da').multiplyScalar(dark ? 1.9 : 1);
+      schedule(now);
       for (let i = 0; i < 2; i += 1) {
         const v = putBoat(i, now);
         for (const m of boats) m.setMatrixAt(i, dummy.matrix);
@@ -591,7 +613,7 @@ export const world: World = {
   stepY,
   confine,
   // 大街抬頭看招牌、新世界抬頭看通天閣
-  lookUp: (s) => 0.35 * (1 - smooth(MARKS.down - 6, MARKS.down, s)) + 0.3 * smooth(MARKS.deck, MARKS.deck + 4, s) + 0.75 * smooth(MARKS.street - 1, MARKS.street + 5, s),
+  lookUp: (s) => 0.35 * (1 - smooth(MARKS.down - 6, MARKS.down, s)) + 0.3 * smooth(MARKS.deck, MARKS.deck + 4, s) * (1 - smooth(MARKS.up - 2, MARKS.up + 2, s)) + 1.05 * smooth(MARKS.street + 4, MARKS.street + 12, s),
   gaze: (s) => 1 + 3.4 * smooth(MARKS.street - 2, MARKS.street + 4, s),
   lampColor: '#ffbe78',
   lampTint: (l) => hueColor.set((l as HueLamp).hue ?? '#ffbe78'),

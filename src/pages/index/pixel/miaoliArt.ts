@@ -1109,6 +1109,15 @@ export const MIAOLI: CityDef = {
   seats: MIAOLI_SEATS,
   drawSeat: (c, i) => drawSeat(c, i),
   shops: MIAOLI_SHOPS,
+  view3d: [
+    {
+      id: 'miaoli',
+      emoji: '🚲',
+      at: { x: 39.8, y: 22 },
+      title: { 'zh-TW': '苗栗舊山線與龍騰斷橋 · 立體實景', 'en-US': 'Old Mountain Line & Longteng Bridge in 3D' },
+      text: { 'zh-TW': '走過勝興老街和木造站房，騎一段鐵道自行車，穿過紅磚隧道，龍騰斷橋就在眼前。坐在觀景台或油桐樹下專注，4、5 月滿山都是白色油桐花。', 'en-US': 'Stroll the old street, ride a rail bike, and step out of the red-brick tunnel to find the broken Longteng Bridge. Focus on the lookout or under the tung trees, white with blossoms in April and May.' },
+    },
+  ],
   infos: [
     {
       at: r(ML.station.x0, 5.4, ML.station.x1, ML.station.line),

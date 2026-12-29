@@ -33,7 +33,7 @@ function pick<V>(arr: readonly V[], u: number): V {
 
 // ── 潮水：用時間模擬（8 分鐘一個漲退循環，不是真的潮汐表）。0 = 退潮、1 = 滿潮；水邊線往東推到 edgeX ──
 const TIDE_CYCLE = 480;
-function tide(seconds: number): number {
+export function tide(seconds: number): number {
   return (1 - Math.cos((seconds / TIDE_CYCLE) * Math.PI * 2)) / 2;
 }
 function edgeX(y: number, seconds: number): number {
@@ -1526,6 +1526,15 @@ export const GAOMEI: CityDef = {
   seats: GAOMEI_SEATS,
   drawSeat: (c, i) => drawSeat(c, i),
   shops: GAOMEI_SHOPS,
+  view3d: [
+    {
+      id: 'gaomei',
+      emoji: '🌅',
+      at: { x: 34, y: 18.4 },
+      title: { 'zh-TW': '高美濕地的夕陽 · 立體實景', 'en-US': 'Gaomei Wetlands at Sunset in 3D' },
+      text: { 'zh-TW': '走上海堤，濕地、夕陽和整排風車一次打開；沿著木棧道走進倒影裡，看招潮蟹出洞，在盡頭的平台坐下來專注。', 'en-US': 'Climb the seawall and the wetland, the sunset and a row of wind turbines open up at once. Follow the boardwalk into the reflections, spot fiddler crabs, and focus on the deck at the end.' },
+    },
+  ],
   infos: [
     {
       at: r(GM.sign.x - 2.4, GM.sign.line - 2.8, GM.sign.x + 2.4, GM.sign.line + 0.1),

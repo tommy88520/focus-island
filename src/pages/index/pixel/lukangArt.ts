@@ -1738,6 +1738,18 @@ export const LUKANG: CityDef = {
       { rank: { 'zh-TW': '吉', 'en-US': 'Luck' }, text: { 'zh-TW': '九降風再大也會停，先把今天這一頁讀完。', 'en-US': 'Even the autumn gales die down — finish today’s page first.' } },
     ],
   },
+  view3d: [
+    {
+      id: 'jiuqu',
+      emoji: '🏮',
+      at: { x: 42.4, y: 32.8 },
+      title: { 'zh-TW': '鹿港九曲巷 · 立體實景', 'en-US': 'Lukang’s Nine-Turn Lane in 3D' },
+      text: {
+        'zh-TW': '從天后宮的廟埕走進紅磚老街，過了隘門和半邊井，鑽進彎彎的九曲巷：甕牆、十宜樓的跑馬廊、意樓的圓窗和楊桃樹，最後是古厝茶坊的天井。巷子彎是為了擋九降風，走進去風就停了。廟埕邊可以坐三輪車繞老街一圈，晚上整條街的燈籠都會亮。',
+        'en-US': 'From the Tianhou Temple forecourt, walk down the red-brick old street, past the gate and the Half-Well, and into the winding Nine-Turn Lane: the wine-jar wall, the covered bridge of Shiyi Hall, the round window and starfruit tree of Yi Tower, and finally a teahouse courtyard. The bends keep the autumn gales out, so the wind drops as you step in. A pedicab by the temple loops the old street, and at night every lantern is lit.',
+      },
+    },
+  ],
   infos: [
     {
       at: r(LK.temple.x0, LK.horizon + 1, LK.temple.x1, LK.temple.line - 0.4),

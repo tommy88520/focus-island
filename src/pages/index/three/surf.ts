@@ -88,7 +88,7 @@ export function ocean(kit: Kit, o: OceanOptions) {
   const u = {
     uTime: time, uLace: { value: o.lace }, uDeep: col(), uShallow: col(), uCrest: col(), uFoam: col(), uFoamShade: col(), uHor: col(), uAway: col(), uUp: col(), uGlint: { value: new Vector3() }, uRoad: { value: 1 }, uSun: { value: new Vector3(0, 0, -1) },
     // 燈塔的光掃過海面：xz 燈在哪、z 朝哪邊（弧度）、w 多亮
-    uBeam: { value: new Vector4() }, uBeamColor: col(),
+    uBeam: { value: new Vector4(0, 0, 0, 0) }, uBeamColor: col(),
   };
   const mat = keep(new ShaderMaterial({
     fog: false, uniforms: u,

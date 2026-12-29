@@ -1367,6 +1367,18 @@ export const LANYU: CityDef = {
   seats: LANYU_SEATS,
   drawSeat: (c, i) => drawSeat(c, i),
   shops: LANYU_SHOPS,
+  view3d: [
+    {
+      id: 'tatala',
+      emoji: '🛶',
+      at: { x: 37.2, y: 22.4 },
+      title: { 'zh-TW': '拼板舟海灣 · 立體實景', 'en-US': 'Tatala Canoe Bay in 3D' },
+      text: {
+        'zh-TW': '從芋頭田走石階穿過半埋在地下的老屋，下到停著一排拼板舟的沙灘，走到礁岩看海蝕拱門。沙灘上的船是族人的，只看不碰；想上船，走到淺灣讓族人划體驗船載你穿過拱門。晚上有銀河和火把船。',
+        'en-US': 'Walk from the taro fields down stone steps past half-buried stone houses to a beach lined with painted tatala, then out to the reef facing a sea arch. The canoes on the sand belong to local families, so please look but don’t touch; at the small cove a villager will row you through the arch in a visitor canoe. At night: the Milky Way and torch-lit boats.',
+      },
+    },
+  ],
   infos: [
     {
       at: r(15, 22.4, 35, 25.4),
