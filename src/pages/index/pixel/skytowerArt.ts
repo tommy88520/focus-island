@@ -2335,6 +2335,16 @@ export const SKYTOWER: CityDef = {
   drawSeat: (c, i) => drawSeat(c, i),
   drawSeatFront: (c, i) => drawSeatFront(c, i),
   shops: SKYTOWER_SHOPS,
+  // 只放 5F 頂樓：3D 裡坐下會直接到 4F、5F 的座位，放在低樓層就能跳過關卡
+  view3d: [
+    {
+      id: 'skytower',
+      emoji: '🏯',
+      at: { x: 32.6, y: 13.2 },
+      title: { 'zh-TW': '雲頂試煉塔 · 立體實景', 'en-US': 'The Skytower in 3D' },
+      text: { 'zh-TW': '穿過天穹擂台，沿著塔外的石階繞上頂樓，在雲海夕陽前坐下來專注。西邊的玻璃電梯會往下鑽進雲裡，再從雲海升上來。', 'en-US': 'Cross the domed arena, climb the stone stair around the tower, and focus on the rooftop above a sunset sea of clouds. The glass lift on the west side dives into the clouds and rises out again.' },
+    },
+  ],
   desk: r(39, ST.counter.line, 47, 42.9),
   gates: [
     // 頂樓的樓梯（守門人）、2F 石像本尊

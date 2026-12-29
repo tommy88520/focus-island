@@ -1526,6 +1526,15 @@ export const GAOMEI: CityDef = {
   seats: GAOMEI_SEATS,
   drawSeat: (c, i) => drawSeat(c, i),
   shops: GAOMEI_SHOPS,
+  view3d: [
+    {
+      id: 'gaomei',
+      emoji: '🌅',
+      at: { x: 34, y: 18.4 },
+      title: { 'zh-TW': '高美濕地的夕陽 · 立體實景', 'en-US': 'Gaomei Wetlands at Sunset in 3D' },
+      text: { 'zh-TW': '走上海堤，濕地、夕陽和整排風車一次打開；沿著木棧道走進倒影裡，看招潮蟹出洞，在盡頭的平台坐下來專注。', 'en-US': 'Climb the seawall and the wetland, the sunset and a row of wind turbines open up at once. Follow the boardwalk into the reflections, spot fiddler crabs, and focus on the deck at the end.' },
+    },
+  ],
   infos: [
     {
       at: r(GM.sign.x - 2.4, GM.sign.line - 2.8, GM.sign.x + 2.4, GM.sign.line + 0.1),

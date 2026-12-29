@@ -92,7 +92,13 @@ function build(kit: Kit): Built {
   const below = { value: 0 };
   const cloudTint = { value: new Color() };
   const under = { value: new Color() };
+  // 側面、高空視角只把牆和柱子變透明，地板、觀眾席的踏面留著（不然腳下會破一個洞）
+  const floors = (sh: WebGLProgramParametersWithUniforms) => {
+    sh.vertexShader = `varying float vUpN;\n${sh.vertexShader}`.replace('#include <begin_vertex>', '#include <begin_vertex>\n#ifdef USE_INSTANCING\n vUpN = 0.;\n#else\n vUpN = normal.y;\n#endif');
+    sh.fragmentShader = `varying float vUpN;\n${sh.fragmentShader}`.replace('if (uHole.z > 0.0 &&', 'if (vUpN < 0.7 && uHole.z > 0.0 &&');
+  };
   const misty = (sh: WebGLProgramParametersWithUniforms) => {
+    floors(sh);
     Object.assign(sh.uniforms, { uBelow: below, uCloud: cloudTint, uUnder: under });
     sh.vertexShader = `varying vec3 vAtW;\n${sh.vertexShader}`.replace('#include <begin_vertex>', '#include <begin_vertex>\n vAtW = position;');
     sh.fragmentShader = `uniform float uBelow; uniform vec3 uCloud, uUnder; varying vec3 vAtW;\n${sh.fragmentShader}`.replace('#include <opaque_fragment>', `
@@ -105,6 +111,7 @@ function build(kit: Kit): Built {
   const glows = BRAZIERS.map(([x, y, z]) => `vec3(${x.toFixed(2)}, ${(y + 1.9).toFixed(2)}, ${z.toFixed(2)})`);
   const torches = fires.filter((f) => f.w < 0.5 && Math.hypot(f.x, f.z) < HALL.r + 8 && f.z > -14).map((f) => `vec3(${f.x.toFixed(2)}, ${(f.y + 0.3).toFixed(2)}, ${f.z.toFixed(2)})`);
   const inside = (sh: WebGLProgramParametersWithUniforms) => {
+    floors(sh);
     Object.assign(sh.uniforms, { uAmb: room.amb, uWarm: room.warm, uDay: room.day, uSky: room.sky, uT: time });
     sh.vertexShader = `varying vec3 vIn;\n${sh.vertexShader}`.replace('#include <begin_vertex>', `#include <begin_vertex>
       #ifdef USE_INSTANCING
@@ -199,7 +206,7 @@ function build(kit: Kit): Built {
     vertexShader: UPRIGHT,
     fragmentShader: `uniform float uTime, uFire; uniform vec3 uSkyC; varying vec2 vUv; varying float vP, vD;
       void main(){
-        float x = abs(vUv.x * 2. - 1.); float a = pow(1. - x, 1.8) * smoothstep(0., .08, vUv.y) * smoothstep(1.4, 5., vD);
+        float x = abs(vUv.x * 2. - 1.); float a = pow(max(0., 1. - x), 1.8) * smoothstep(0., .08, vUv.y) * smoothstep(1.4, 5., vD);
         vec3 c = vP > 50. ? uSkyC * smoothstep(1.02, .75, vUv.y) * (.9 + .1 * sin(uTime * .4)) : vec3(1., .72, .36) * uFire * (1. - vUv.y * .85) * (.8 + .2 * sin(uTime * 1.7 + vP * 1.4)) * (.85 + .15 * sin(vUv.x * 40. + uTime));
         gl_FragColor = vec4(c * a, 1.); }`,
   }));
@@ -561,19 +568,28 @@ function build(kit: Kit): Built {
 }
 
 // 鏡頭留在看得到人的地方：擂台裡不穿出牆和圓頂；爬石階的時候不鑽進塔身
+const LANE_CAM = 12.4;
 function keepClear(at: Vector3, me: { x: number; y: number; z: number; s: number }): void {
   const w = 1 - smooth(AT.door - 3, AT.door - 0.4, me.s);
   if (w > 0) {
+    // 人在門廳裡：鏡頭留在門廳兩面牆中間；走進大廳以後：留在走道上面，外側的攤車、銅鑼、盆栽不鑽進去
+    const inPorch = smooth(11.2, 12.8, me.z) * smooth(12.6, 14, at.z);
     const q = Math.hypot(at.x, at.z);
-    const porch = Math.abs(at.x) < PORCH.half - 0.4 && at.z > 10;
-    if (porch) at.z = Math.min(at.z, PORCH.back - 0.7);
-    else if (q > HALL.r - 0.75) { const k = 1 + ((HALL.r - 0.75) / q - 1) * w; at.x *= k; at.z *= k; }
-    const top = porch && q > HALL.r ? PORCH.spring + PORCH.half - 0.8 : vaultAt(Math.min(HALL.r - 0.5, q)) - 0.9;
+    // 轉過去看擂台的時候鏡頭在人和牆中間：可以退到牆邊，才看得到人
+    const [dx, dz, lane] = [at.x - me.x, at.z - me.z, Math.hypot(me.x, me.z) || 1];
+    const facingIn = (dx * me.x + dz * me.z) / lane / (Math.hypot(dx, dz) || 1);
+    const most = LANE_CAM + (HALL.r - 0.7 - LANE_CAM) * smooth(0.3, 0.75, facingIn);
+    const k = 1 + (Math.min(1, most / q) - 1) * w * (1 - inPorch);
+    const wall = PORCH.half - 0.5;
+    at.x = at.x * k + (Math.max(-wall, Math.min(wall, at.x)) - at.x) * inPorch;
+    at.z = Math.min(at.z * k, PORCH.back - 0.7);
+    const now = Math.hypot(at.x, at.z);
+    const top = now > HALL.r - 0.5 ? PORCH.spring + PORCH.half - 0.8 : vaultAt(now) - 0.9;
     if (at.y > top) at.y += (top - at.y) * w;
   } else if (me.s < AT.up1 + 1 && at.y < TOP + 1.4) {
     const [dx, dz] = [at.x - UP.x, at.z - UP.z];
     const d = Math.hypot(dx, dz) || 1;
-    if (d < UP.r + 0.8) { at.x = UP.x + (dx / d) * (UP.r + 0.8); at.z = UP.z + (dz / d) * (UP.r + 0.8); }
+    if (d < UP.r + 0.5) { at.x = UP.x + (dx / d) * (UP.r + 0.5); at.z = UP.z + (dz / d) * (UP.r + 0.5); }
   }
 }
 
@@ -597,7 +613,7 @@ export const world: World = {
   nightDust: '#ffd9a0',
   dayDust: '#fff0d4',
   // 路人只在擂台西半邊來回走，不會走到觀眾席座位後面
-  visitors: { shirts: [3, 5, 1], from: 6, span: 25, lat: 0.7 },
+  visitors: { shirts: [3, 5, 1], from: 13, span: 24, lat: 0.7 },
   drifting: (s) => 1 - 0.6 * smooth(AT.up0, AT.up0 + 4, s),
   beams: 0,
   confine: keepClear,

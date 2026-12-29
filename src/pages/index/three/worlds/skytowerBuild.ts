@@ -1,6 +1,6 @@
 // 雲頂試煉塔的造型：天穹擂台（石牆、星圖圓頂、下沉式觀眾席、火盆）、塔身和石階、頂樓露台、玻璃電梯、遠方浮在雲上的山。
 // 顏色、東西的樣子照 2D 的 skytowerArt.ts：暖灰的石頭、金色點綴、深紅的布、靛藍的瓦。
-import { BufferGeometry, Color, CylinderGeometry, Float32BufferAttribute, Matrix4, SphereGeometry, Vector3 } from 'three';
+import { Color, CylinderGeometry, Float32BufferAttribute, Matrix4, SphereGeometry, Vector3, type BufferGeometry } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { disc, px, seeded } from 'src/pages/index/pixel/pixelUtil';
 import { blob, limb, type Lamp } from '../build';
@@ -390,7 +390,7 @@ export function hall(t: Parts, r: Rand, lampsAt: Lamp[], fires: Fire[]): void {
   // 兩個門的拱邊
   for (const d of [GATE, DOOR]) for (const rr of [HALL.r, HALL.out]) {
     t.onRing(HALL, d.b, rr, 0, rr > HALL.r);
-    const g = rr > HALL.r ? t.plain : t.plainIn;
+    const g = rr > HALL.r && d !== GATE ? t.plain : t.plainIn;
     const base = t.plain.m.clone();
     const turn = rr > HALL.r ? Math.PI - d.b * D : -d.b * D;
     for (let i = 0; i < 15; i += 1) { const a = ((i + 0.5) / 15) * Math.PI; const p = new Vector3(Math.cos(a) * (d.half + 0.2), d.spring + Math.sin(a) * (d.half + 0.2), -0.03).applyMatrix4(base); g.at(p.x, p.y, p.z, turn, 0, a); g.box(0, 0, 0, 0.44, 0.7, 0.34, { color: i === 7 ? GOLD.base : i % 2 ? STONE.hi : STONE.light }); }
@@ -548,13 +548,13 @@ export function hall(t: Parts, r: Rand, lampsAt: Lamp[], fires: Fire[]): void {
     for (let y = DEEP; y < S + 1.2; y += 6) { const h = Math.min(y + 6, S + 1.2); t.brick.face([[s * (H + 0.9), y, z0], [s * (H + 0.9), y, Z + 0.9], [s * (H + 0.9), h, Z + 0.9], [s * (H + 0.9), h, z0]], [s, 0, 0], STONE.light, [[z0 * 0.25, y * 0.25], [(Z + 0.9) * 0.25, y * 0.25], [(Z + 0.9) * 0.25, h * 0.25], [z0 * 0.25, h * 0.25]]); }
     t.tile.face([[s * (H + 1.2), S + 1.1, z0], [s * (H + 1.2), S + 1.1, Z + 1.2], [0, S + H + 1.3, Z + 1.2], [0, S + H + 1.3, z0]], [s * 0.7, 0.7, 0], INDIGO.hi, [[z0 * 0.5, 0], [(Z + 1.2) * 0.5, 0], [(Z + 1.2) * 0.5, 2.6], [z0 * 0.5, 2.6]]);
     t.plain.at(0, 0, 0); t.plain.box(s * (H + 0.95), S + 1.05, (z0 + Z + 0.9) / 2, 0.5, 0.2, Z - z0 + 1.4, { color: GOLD.base });
-    for (const z of [17.4, 20.6]) { t.at(s * H, 0, z, -s * Math.PI / 2); t.plainIn.box(0, S / 2, 0.06, 0.42, S, 0.24, { color: STONE.light, ao: 0.8 }); sconce(t, t.plainIn, 2.15, lampsAt, fires, 1); }
+    for (const z of PORCH.piers) { t.at(s * H, 0, z, -s * Math.PI / 2); t.plainIn.box(0, S / 2, 0.06, 0.42, S, 0.24, { color: STONE.light, ao: 0.8 }); sconce(t, t.plainIn, 2.15, lampsAt, fires, 1); }
   }
   for (let i = 0; i < K; i += 1) {
     const [a, b] = [(i / K) * Math.PI, ((i + 1) / K) * Math.PI];
     const p = (v: number, z: number): V3 => [Math.cos(v) * H, S + Math.sin(v) * H, z];
     t.brickIn.face([p(a, z0), p(b, z0), p(b, Z), p(a, Z)], [-Math.cos((a + b) / 2), -Math.sin((a + b) / 2), 0], STONE.base, [[z0 * 0.25, a * H * 0.25], [z0 * 0.25, b * H * 0.25], [Z * 0.25, b * H * 0.25], [Z * 0.25, a * H * 0.25]], [0.9]);
-    for (const z of [17.4, 20.6]) { const m = (a + b) / 2; t.plainIn.at(Math.cos(m) * (H - 0.08), S + Math.sin(m) * (H - 0.08), z, 0, 0, m); t.plainIn.box(0, 0, 0, 0.2, 0.7, 0.42, { color: i % 2 ? STONE.light : STONE.hi }); }
+    for (const z of PORCH.piers) { const m = (a + b) / 2; t.plainIn.at(Math.cos(m) * (H - 0.08), S + Math.sin(m) * (H - 0.08), z, 0, 0, m); t.plainIn.box(0, 0, 0, 0.2, 0.7, 0.42, { color: i % 2 ? STONE.light : STONE.hi }); }
     // 門板（木頭、金色的釘子）和上面的半圓
     t.woodIn.face([[Math.cos(a) * H, S, Z - 0.05], [Math.cos(b) * H, S, Z - 0.05], [Math.cos(b) * H, S + Math.sin(b) * H, Z - 0.05], [Math.cos(a) * H, S + Math.sin(a) * H, Z - 0.05]], [0, 0, -1], WOOD.dark, [[Math.cos(a) * 3, 0], [Math.cos(b) * 3, 0], [Math.cos(b) * 3, 3], [Math.cos(a) * 3, 3]]);
   }
@@ -592,6 +592,8 @@ export function tower(t: Parts, r: Rand, lampsAt: Lamp[], fires: Fire[]): void {
   for (let i = 0; i < 12; i += 1) { const [a, b] = [toWorld(s0 + ((s1 - s0) * i) / 12, INNER), toWorld(s0 + ((s1 - s0) * (i + 1)) / 12, INNER)]; t.slab.face([[a.x, NECK, a.z], [b.x, NECK, b.z], [-b.x, NECK, b.z], [-a.x, NECK, a.z]], [0, 1, 0], STONE.base, [[a.x / 4, a.z / 4], [b.x / 4, b.z / 4], [-b.x / 4, b.z / 4], [-a.x / 4, a.z / 4]]); }
   // 側門外的平台
   t.slab.along(AT.door + 0.7, AT.up0 + 0.3, () => [INNER, 0], () => [OUTER, 0], 0, '#e2d6c1');
+  // 門檻：圓牆和直的平台中間的三角縫
+  t.slab.along(AT.door - 0.5, AT.door + 1.7, () => [INNER - 0.5, -0.015], () => [OUTER + 0.4, -0.015], 0, '#dccfb8');
   // 石階：踏面、立面
   for (let k = Math.floor(AT.up0 / 0.42); k * 0.42 < AT.up1 + 0.3; k += 1) {
     const [a, b] = [k * 0.42, (k + 1) * 0.42];
@@ -603,7 +605,7 @@ export function tower(t: Parts, r: Rand, lampsAt: Lamp[], fires: Fire[]): void {
     if (y > below) { t.plain.face([[p.x, below, p.z], [q.x, below, q.z], [q.x, y, q.z], [p.x, y, p.z]], [-f.tx, 0, -f.tz], '#b8a88e', UV4, [0.85, 0.85, 1, 1]); }
   }
   // 外側的矮牆和下面的塔壁
-  const from = AT.door + 0.9;
+  const from = AT.door + 0.45;
   const to = AT.up1 + 0.35;
   t.plain.along(from, to, (s) => [OUTER, heightAt(s) - 0.3], (s) => [OUTER, railY(s)], -1, STONE.base);
   t.plain.along(from, to, (s) => [OUTER - 0.05, railY(s)], (s) => [OUTER + 0.41, railY(s)], 0, STONE.hi);
@@ -918,7 +920,8 @@ export function peaks(): { body: Shape; lit: Shape } {
     for (let j = 0; j < M; j += 1) for (let i = 0; i < N; i += 1) {
       const p: [V3, V3, V3, V3] = [at(i, j + 1), at(i + 1, j + 1), at(i + 1, j), at(i, j)];
       const n = new Vector3(p[2][0] - p[0][0], p[2][1] - p[0][1], p[2][2] - p[0][2]).cross(new Vector3(p[3][0] - p[1][0], p[3][1] - p[1][1], p[3][2] - p[1][2])).normalize();
-      if (n.y < 0) n.negate();
+      // 朝外（不能只看 y：陡的山脊會翻面，被剔除以後就是一個洞）
+      if (n.x * (p[0][0] + p[2][0] - o.x * 2) + n.z * (p[0][2] + p[2][2] - o.z * 2) < 0) n.negate();
       const face = n.x * sun.x + n.z * sun.z;
       const snow = j < 2 || (j === 2 && noise(i * 0.9, k) > 0);
       c.set(snow ? '#d9c6e2' : '#7a689f').lerp(new Color(snow ? '#ffdcc0' : '#d08a94'), smooth(-0.1, 0.75, face) * 0.75).lerp(new Color(snow ? '#a894c8' : '#5d4f8a'), smooth(0.1, -0.7, face) * 0.7);

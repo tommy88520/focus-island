@@ -12,7 +12,7 @@ export const HALL = { x: 0, z: 0, r: 15, out: 16, lane: 11.6, wall: 6, dome: 4.6
 export const GATE = { b: 180, half: 2.95, spring: 2.5 };
 export const DOOR = { b: 25.2, half: 2.1, spring: 2.3 };
 // 大門外面的門廳，到 z = back 為止
-export const PORCH = { half: 2.95, spring: 2.5, back: 23.6 };
+export const PORCH = { half: 2.95, spring: 2.5, back: 28.6, piers: [17.4, 20.8, 24.2, 27.4] };
 // 上面那截塔：r 塔壁、stair 石階中間
 export const UP = { x: 0, z: -29, r: 12, stair: 13.9 };
 export const TOP = 9.6;
@@ -32,9 +32,10 @@ export const CLOUD_Y = -11.5;
 
 type P = [number, number];
 const xz = (p: XZ): P => [p.x, p.z];
-const pts: P[] = [[0, 16.2], [0, 15], [0, 14]];
-for (const h of [30, 55]) pts.push([-2.6 + 2.6 * Math.cos(h * D), 14 - 2.6 * Math.sin(h * D)]);
-for (let b = 191; b <= 368; b += 11.8) pts.push(xz(polar(HALL, b, HALL.lane)));
+// 先在門廳裡直直往前走（正面看到擂台），過了大門再往左彎進走道（半徑 4.5）
+const pts: P[] = [[0, 22.4], [0, 21], [0, 19.5], [0, 18], [0, 16.7], [0, 15.5]];
+for (const h of [20, 40, 58, 74]) pts.push([-4.5 + 4.5 * Math.cos(h * D), 15.46 - 4.5 * Math.sin(h * D)]);
+for (let b = 202.8; b <= 368; b += 11.8) pts.push(xz(polar(HALL, b, HALL.lane)));
 // 往左轉出側門（半徑 5）
 for (const h of [80, 57, 34]) pts.push([2.31 + 5 * Math.cos(h * D), -16.44 + 5 * Math.sin(h * D)]);
 pts.push([8.99, -17.42]);

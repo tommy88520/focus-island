@@ -20,7 +20,7 @@ import {
   BAY, LENS_Y, Parts, banner, beamGeometry, beamMaterial, bench, boardwalk, burrow, busStop, car, casuarina, concreteTexture, crab, crestTexture, deckThings, egret, farShore, floors, flowerBed, flyer, gateSign, hut, lighthouse, mudGeometry, mudTexture,
   needleTexture, planter, plazaTexture, plover, roadTexture, scooter, seawall, sedge, sedgeTexture, signTexture, slopeGrass, starDome, streetLamp, table, tetrapod, turfTexture, washed, wetMud, type Floors, type MudColors,
 } from './gaomeiBuild';
-import { BOARD, CREST, HIGH, LENGTH, LOW, MARKS, VIEW, margin, mudAt, nearest, shoreX, stepY, toWorld } from './gaomeiPath';
+import { BOARD, CREST, DIKE, HIGH, LENGTH, LOW, MARKS, VIEW, margin, mudAt, nearest, shoreX, stepY, toWorld } from './gaomeiPath';
 
 const DAY: Mood = { sun: '#ffc48a', sunI: 2.7, sky: '#f4dcd0', ground: '#b0907a', hemi: 2.1, fog: '#f3b48c', fogD: 0.0017, top: '#6a96c8', horizon: '#f6b384', exposure: 0.86, bloom: 0.34, fill: 1.25 };
 const NIGHT: Mood = { sun: '#93a8f4', sunI: 0.8, sky: '#5670b8', ground: '#3a4468', hemi: 1.15, fog: '#2c3466', fogD: 0.0014, top: '#0a1236', horizon: '#4a4a86', exposure: 1.08, bloom: 0.7, fill: 0.3 };
@@ -403,5 +403,7 @@ export const world: World = {
   drifting: (s) => 0.3 - 0.18 * smooth(MARKS.stair1 - 3, MARKS.stair1 + 2, s),
   visitors: { shirts: [2, 5, 3, 6], from: MARKS.steps1 + 1, span: 36, lat: 0.85 },
   beams: 0,
+  // 站在堤頂回頭看燈塔：鏡頭在海那一邊，不跟著斜坡掉下去（會被堤頂的矮牆整個擋住）
+  confine: (at, me) => { if (me.z > DIKE.top1 && at.z < me.z - 1 && me.y > CREST - 0.3) at.y = Math.max(at.y, me.y + 1.75 * smooth(DIKE.top1 + 1.5, DIKE.top1 - 0.5, at.z)); },
   build,
 };

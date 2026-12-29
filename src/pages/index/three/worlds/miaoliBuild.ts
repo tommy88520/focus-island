@@ -825,7 +825,14 @@ export function bike(t: Parts, color: string): void {
   for (const x of [-0.38, 0.38]) t.plain.box(x, 0.46, -1.02, 0.14, 0.1, 0.03, { color: '#c8322a' });
   t.lamp.cyl(0, 0.6, 1.02, 0.08, 0.08, 0.12, 9, '#ffffff', 1, '#ffffff');
   // 棚子：高高的，看得到前面
-  for (const x of [-0.6, 0.6]) for (const z of [-0.62, 0.42]) t.plain.box(x, 1.5, z, 0.04, 2.36, 0.04, { color: '#c8ccd2' });
+  // 只用前面兩根管子撐，後面懸空：柱子在人後面的話，轉頭看斷橋時會擋在臉旁邊
+  for (const x of [-0.68, 0.68]) {
+    t.plain.box(x, 0.36, 0.52, 0.22, 0.05, 0.05, { color: frame });
+    t.rod([x, 0.34, 0.52], [x, 2.7, 0.52], 0.026, '#c8ccd2');
+    t.rod([x, 2.12, 0.52], [x, 2.7, -0.1], 0.02, '#c8ccd2');
+    t.rod([x, 2.7, 0.56], [x, 2.7, -0.76], 0.022, '#c8ccd2');
+  }
+  for (const z of [0.52, -0.72]) t.rod([-0.68, 2.7, z], [0.68, 2.7, z], 0.02, '#c8ccd2');
   const n = 6;
   for (let i = 0; i < n; i += 1) {
     const at = (k: number): [number, number] => { const a = (k / n) * 2 - 1; return [a * 0.76, 2.72 + 0.14 * (1 - a * a)]; };

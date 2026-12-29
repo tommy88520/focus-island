@@ -22,7 +22,7 @@ import {
   flowerTexture, greenery, hillTexture, ironBridge, pedals, petalTexture, platform, shopAt, signTexture, slabTexture, station, street, trail, tunnel, windowTexture, type Smoke,
 } from './miaoliBuild';
 import {
-  AXIS, IRON, LENGTH, PATH, RIVER, SP, STREET_X, TOWN_Y, TRACK, TUN, TUN_D, WATER_Y, bridgeAt, frameAt, groundAt, halfWidth, heightAt, meshAt, nearest, riverHalf, toWorld,
+  AXIS, IRON, LENGTH, PATH, RIVER, SP, STREET_X, TOWN_Y, TRACK, TRACK_Y, TUN, TUN_D, WATER_Y, bridgeAt, frameAt, groundAt, halfWidth, heightAt, meshAt, nearest, riverHalf, toWorld,
 } from './miaoliPath';
 
 const DAY: Mood = { sun: '#ffe2b0', sunI: 4, sky: '#d2e6fa', ground: '#98a07a', hemi: 2.5, fog: '#d2e4e0', fogD: 0.0056, top: '#5a9fd8', horizon: '#e6f1ea', exposure: 0.95, bloom: 0.4, fill: 0.9 };
@@ -49,7 +49,7 @@ function ground(kit: Kit): void {
     const track = TRACK.nearest(x, z);
     const hill = x > TUN.x0 && x < TUN.x1;
     const path = hill || y > heightAt(n.s) + 0.12 ? 0 : Math.min(1, Math.max(0, (halfWidth(n.s) + 0.15 + noise(x * 0.8, z * 0.8) * 0.5 - n.dist) / 0.9)) * (n.s > SP.deck ? 0.3 : 1);
-    const rail = hill || (track.d > IRON.from && track.d < IRON.to) ? 0 : 1 - smooth(1.7, 2.7, track.dist);
+    const rail = hill || (track.d > IRON.from && track.d < IRON.to) ? 0 : (1 - smooth(1.7, 2.7, track.dist)) * (1 - smooth(0.12, 0.5, y - TRACK_Y));
     const wet = 1 - smooth(WATER_Y + 0.1, WATER_Y + 0.9, y);
     const town = x > -50 && x < -34 && z > 5 && z < 48 ? 1 : 0;
     const m = Math.max(path, rail, wet, town);
@@ -74,13 +74,14 @@ function ground(kit: Kit): void {
 }
 
 // ── 鐵道自行車：三台一隊，月台 → 隧道 → 鐵橋上停下來看斷橋、原地轉身 → 騎回來。人在軌道上就停下來等 ──
-const GAP = 2.9;
+// 兩台中間要留得比背後鏡頭遠（坐第一台的時候鏡頭才不會在第二台的棚子裡）
+const GAP = 3.9;
 const NOSE = 1.1;
 const HOME = TRACK.nearest(-29.5, -3.7).d;
 const STAY = { home: 18, bridge: 9, riding: 17 };
 const norm = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 function convoy() {
-  const st = { d: HOME, dir: 1 as 1 | -1, v: 0, wait: 12, turn: 0, held: false };
+  const st = { d: HOME, dir: 1 as 1 | -1, v: 0, wait: 12, turn: 0, held: false, kept: 0 };
   return {
     st,
     // turn：0 車頭朝鐵橋、1 朝月台
@@ -90,6 +91,8 @@ function convoy() {
       st.held = false;
       if (st.wait > 0) {
         if (aboard) st.wait = Math.min(st.wait, home ? 2.5 : STAY.riding);
+        // 有人在月台上就等一下再開，免得剛走到車就跑了（最多多等 40 秒）
+        else if (home && st.kept < 40 && Math.hypot(me.x + 29.5, me.z + 1.55) < 13) { st.kept += dt; st.wait = Math.max(st.wait, 2); }
         const to = home ? 0 : 1;
         // 停穩了先原地轉半圈
         st.turn += Math.sign(to - st.turn) * Math.min(Math.abs(to - st.turn), dt / 3.2);
@@ -114,7 +117,7 @@ function convoy() {
       st.d += st.dir * Math.min(st.v * dt, gap, Math.max(0, stop));
       if (gap < 0.02) st.v = 0;
       st.held = gap < 0.1;
-      if (stop < 0.05) { st.wait = st.dir > 0 ? STAY.bridge : STAY.home; st.dir = st.dir > 0 ? -1 : 1; st.v = 0; }
+      if (stop < 0.05) { st.kept = 0; st.wait = st.dir > 0 ? STAY.bridge : STAY.home; st.dir = st.dir > 0 ? -1 : 1; st.v = 0; }
     },
   };
 }
@@ -473,7 +476,7 @@ function build(kit: Kit): Built {
       }
       // 空地上：人不會走進車子裡
       hull.forEach((c, k) => {
-        const q = TRACK.at(d + 0.7 - k * 1.44);
+        const q = TRACK.at(d + 0.7 - k * 1.75);
         c.x = !aboard && q.x > -25 && q.x < TUN.x0 + 1.5 ? q.x : 999;
         c.z = q.z;
       });
