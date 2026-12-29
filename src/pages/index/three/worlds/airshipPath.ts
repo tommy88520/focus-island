@@ -9,14 +9,14 @@ export const CAFE = { x0: -16.4, x1: -8, z0: -30.8, z1: -43.2, h: 4.5 } as const
 export const BOILER = { x: -10.2, z: -26.2 } as const;
 export const MAST = { x: -26, z: -61 } as const;
 // 平台（往下看是鐵架）：[x0, x1, z 靠近起點那邊, z 遠的那邊]
-export const SLABS = [[-11.5, 11.5, 12, -24], [-22, 9, -24, -61], [9, 16.5, -55.4, -61], [-30, -22, -52, -65.5]] as const;
+export const SLABS = [[-11.5, 11.5, 12, -24], [-22, 9, -24, -61], [9, 16.5, -47.3, -61], [-30, -22, -52, -65.5]] as const;
 // 大飛空艇：甲板高度、中線、船尾到船頭、半寬；氣囊的中心、半長、半徑
 export const SHIP = { y: 2.8, z: -72.5, x0: 21.5, x1: -20.5, half: 3.75, bag: { x: 1, y: 19.4, len: 24.5, r: 6.8 } } as const;
 export const GANG = { x: 11.5, z0: -60, z1: -69, half: 1.55, s0: 0, s1: 0 };
 export const CABIN = { x0: 16.4, x1: 20.4 } as const;
 export const HELM = { x: -17.4 } as const;
 // 接駁小艇停的地方（船身中間、甲板跟平台一樣高）、上船的地方
-export const DOCK = { x: 11.1, z: -43.6, gate: { x: 6.7, z: -43.6 } } as const;
+export const DOCK = { x: 11.1, z: -43.2, gate: { x: 6.7, z: -43.2 } } as const;
 export const CLOUD_Y = -17.5;
 
 const profile: [number, number][] = [[0, 0]];

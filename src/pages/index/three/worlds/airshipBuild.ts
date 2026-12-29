@@ -216,7 +216,7 @@ export function fence(B: Bag, a: V3, b: V3, h = 0.86, gap = 1.7, post: Tone = IR
 
 // ═══ 平台 ═══
 // 外框（東南角開始，往北、往西繞一圈）
-const RIM: readonly P2[] = [[11.5, 12], [11.5, -24], [9, -24], [9, -55.4], [16.5, -55.4], [16.5, -61], [-22, -61], [-22, -65.5], [-30, -65.5], [-30, -52], [-22, -52], [-22, -24], [-11.5, -24], [-11.5, 12]];
+const RIM: readonly P2[] = [[11.5, 12], [11.5, -24], [9, -24], [9, -47.3], [16.5, -47.3], [16.5, -61], [-22, -61], [-22, -65.5], [-30, -65.5], [-30, -52], [-22, -52], [-22, -24], [-11.5, -24], [-11.5, 12]];
 export const BELLS: readonly (readonly [x: number, z: number, r: number])[] = [[6.6, 5, 2.3], [-5.5, -3, 2.6], [5.4, -17, 2.1], [4.6, -36, 2.5], [-15.5, -31, 3], [-14, -53, 2.7], [8.5, -57.5, 1.9], [-26, -59, 1.9]];
 export function platform(B: Bag): void {
   for (const [x0, x1, z0, z1] of SLABS) {
@@ -290,6 +290,7 @@ export function hall(B: Bag, glass: Form, fan: Form, lampsAt: Lamp[], r: Rand): 
   B.at(0, 0, 0);
   // 牆：裡面奶油色和護牆板、外面磚牆
   for (const s of [-1, 1]) {
+    B.at(0, 0, 0);
     B.brick.box(s * (HW + 0.25), wall / 2, zm, 0.3, wall, L + 0.6, { color: '#c67c64', ao: 0.75 });
     B.at(s * HW, 0, zm, s > 0 ? -E : E);
     // 這時候 +z 朝屋裡
@@ -310,7 +311,7 @@ export function hall(B: Bag, glass: Form, fan: Form, lampsAt: Lamp[], r: Rand): 
   }
   B.at(0, 0, 0);
   // 拱頂的骨架：退役飛空艇的肋骨
-  const arc = (a: number, R = HW): V3 => [Math.cos(a) * R, wall + Math.sin(a) * R, 0];
+  const arc = (a: number, R: number = HW): V3 => [Math.cos(a) * R, wall + Math.sin(a) * R, 0];
   for (let i = 0; i <= HALL.bays; i += 1) {
     const z = ribZ(i);
     const main = i === 0 || i === HALL.bays;
@@ -388,6 +389,7 @@ export function hall(B: Bag, glass: Form, fan: Form, lampsAt: Lamp[], r: Rand): 
   const [bw, bh] = [3.4, 2.12];
   B.metal.box(0, 1.35 + bh / 2, -0.08, bw + 0.3, bh + 0.3, 0.16, { color: BRASS.base, top: BRASS.light });
   B.metal.box(0, 1.35 + bh / 2, 0, bw + 0.06, bh + 0.06, 0.06, { color: BRASS.deep });
+  B.in(0, 1.35 + bh / 2, -0.17, Math.PI, () => { B.plate.box(0, 0, 0, bw - 0.1, bh - 0.1, 0.05, { color: IRON.light }); cog(B.metal, 0.78, 14, BRASS.light, 0, 0.12); cog(B.metal, 0.36, 9, COPPER.light, 0.2, 0.2); });
   for (const s of [-1, 1]) { B.metal.cyl(s * 1.5, 0, -0.08, 0.09, 0.07, 1.4, 8, IRON.base); B.metal.cyl(s * 1.5, 0, -0.08, 0.24, 0.16, 0.12, 8, BRASS.base, 0.8, BRASS.light); B.metal.ball([s * 1.86, 3.66, -0.08], 0.12, BRASS.light, 8); }
   // 老式暖爐：左牆
   B.at(-6.7, 0, -4.4, E);
@@ -404,7 +406,7 @@ export function hall(B: Bag, glass: Form, fan: Form, lampsAt: Lamp[], r: Rand): 
   for (const [x, z] of [[-6.9, -20.6], [6.9, -20.6], [-6.9, -10.8], [6.9, -3.6], [-6.9, 6.8], [6.9, 6.8]] as const) { B.at(x, 0, z); topiary(B, r); }
   B.at(0, 0, 0);
 }
-export const BOARD_AT = { x: 5.5, z: -16.4, ry: -0.3 } as const;
+export const BOARD_AT = { x: 5.85, z: -16.4, ry: -0.3 } as const;
 function suitcase(B: Bag, x: number, y: number, z: number, w: number, t: Tone, ry: number): void {
   B.at(x, y, z, ry);
   B.paint.box(0, w * 0.3, 0, w, w * 0.6, 0.34, { color: t.base, top: t.light, ao: 0.75 });
@@ -815,6 +817,7 @@ export function ship(B: Bag, bag: Form, hull: Form, lampsAt: Lamp[], spots: Stea
   }
   B.metal.tube((k) => { const x = X(k); return [x, y - keelAt(x) - 0.02, z]; }, 0.14, COPPER.base, N, 5);
   // 船尾的平面、舵
+  B.at(x0, 0, z, E);
   B.wood.slab(Array.from({ length: 13 }, (_, i): P2 => { const a = (i / 12) * Math.PI; return [Math.cos(a) * beamAt(x0), y + 0.3 - Math.sin(a) ** 0.8 * (keelAt(x0) + 0.3)]; }).map(([a, b]): P2 => [a, b]), 0, 0, WOOD.dark);
   B.at(x0 + 0.02, 0, z, E);
   B.wood.slab([[-3, y + 0.3], [-2.8, y - 1.2], [-1.4, y - 2.1], [1.4, y - 2.1], [2.8, y - 1.2], [3, y + 0.3]], 0, 0.1, WOOD.base);
@@ -935,13 +938,16 @@ export function shuttle(B: Bag, bag: Form): void {
   const deep = (t: number) => 0.95 * (1 - 0.6 * Math.max(0, t) ** 2);
   B.at(0, 0, 0);
   for (const s of [-1, 1]) {
-    B.wood.surf(20, 5, (u, v) => { const t = u * 2 - 1; const a = v * E; return [s * half(t) * Math.max(0.02, Math.cos(a)) ** 0.6, 0.5 + 0.22 * Math.max(0, t) ** 3 - (deep(t) + 0.5) * Math.sin(a), t * L]; }, { color: (_, v) => (v < 0.3 ? WOOD.hi : v < 0.5 ? RED.light : v < 0.7 ? RED.base : WOOD.base), flip: s > 0 });
+    B.wood.surf(20, 5, (u, v) => { const t = u * 2 - 1; const a = v * E; return [s * half(t) * Math.max(0.02, Math.cos(a)) ** 0.6, 0.5 + 0.22 * Math.max(0, t) ** 3 - (deep(t) + 0.5) * Math.sin(a), t * L]; }, { color: (_, v) => (v < 0.3 ? WOOD.hi : v < 0.5 ? RED.light : v < 0.7 ? RED.base : WOOD.base), flip: s < 0 });
     B.wood.surf(20, 1, (u, v) => { const t = u * 2 - 1; return [s * (half(t) - 0.05), v * (0.5 + 0.22 * Math.max(0, t) ** 3), t * L]; }, { color: WOOD.light, flip: s < 0 });
     B.metal.tube((k) => { const t = k * 2 - 1; return [s * half(t), 0.52 + 0.22 * Math.max(0, t) ** 3, t * L]; }, 0.055, BRASS.light, 20, 5);
     // 吊索只在前後兩頭，不經過人的前面
-    for (const [z, q] of [[2.3, 2.5], [-2.35, -2.6]] as const) B.metal.rod([s * half(z / L), 0.5, z], [s * 0.95, SHUTTLE.bag - 1.6, q], 0.03, BRASS.dark, 5);
+    for (const [z, q] of [[2.3, 2.5], [-2.35, -2.6]] as const) B.metal.rod([s * half(z / L), 0.5, z], [s * 0.95, SHUTTLE.bag - 1.6, q], 0.02, IRON.dark, 5);
   }
-  B.plank.surf(12, 1, (u, v) => { const t = u * 2 - 1; return [(1 - 2 * v) * (half(t) - 0.04), 0, t * L]; }, { color: '#dcb27c', uv: (u, v) => [(1 - 2 * v) * 1.1, u * 2.4] });
+  B.plank.surf(20, 1, (u, v) => { const t = u * 2 - 1; return [(1 - 2 * v) * (half(t) - 0.05), 0, t * L]; }, { color: '#dcb27c', flip: true, uv: (u, v) => [(1 - 2 * v) * 1.1, u * 2.4] });
+  // 船頭、船尾的木柱
+  B.wood.rod([0, -0.12, L - 0.05], [0, 0.8, L], 0.1, WOOD.dark, 6);
+  B.wood.rod([0, -0.3, -L + 0.03], [0, 0.6, -L + 0.03], 0.1, WOOD.dark, 6);
   // 椅子：一張紅的長椅
   B.wood.box(0, 0.18, -0.3, 1.5, 0.3, 0.52, { color: WOOD.base, ao: 0.7 });
   B.paint.box(0, 0.36, -0.28, 1.5, 0.08, 0.54, { color: RED.base, top: RED.light });
@@ -998,7 +1004,7 @@ export function chimneyCity(body: Form, wins: Form, smokes: { x: number; y: numb
       if (kind === 0) body.lathe(0, 0, [[w * 0.8, h], [0.05, h + w * 0.9]], 4, tone, { flat: true });
       else if (kind === 1) { body.ball([0, h, 0], [w * 0.52, w * 0.42, w * 0.44], tone, 12); body.cyl(0, h, 0, 0.3, 0.1, w * 0.95, 4, tone); }
       else if (kind === 2) for (const s of [-1, 1]) { const top = h + 7 + r() * 9; body.cyl(s * w * 0.28, h - 1, 0, 1.15, 0.85, top - h, 8, tone); body.cyl(s * w * 0.28, top - 1, 0, 1.25, 1.25, 0.9, 8, tone); if (s > 0) { const v = new Vector3(s * w * 0.28, top, 0).applyMatrix4(m); smokes.push({ x: v.x, y: v.y, z: v.z, k: 0.7 + r() * 0.6 }); } }
-      else if (kind === 3) { body.box(0, h + 1, 0, 0.7, 5, 0.7, { color: tone }); body.in; cog2(body, h + 4, w * 0.42, tone); }
+      else if (kind === 3) { body.box(0, h + 1, 0, 0.7, 5, 0.7, { color: tone }); cog2(body, h + 4, w * 0.42, tone); }
       else body.box(w * 0.1, h + 2, 0, w * 0.6, 6, w * 0.5, { color: tone });
       for (let k = 0; k < h * 0.7; k += 1) if (r() < 0.55) wins.box((r() - 0.5) * w * 0.8, 3 + r() * (h - 5), w * 0.41, 0.5, 0.75, 0.1, { color: '#ffffff' });
     }

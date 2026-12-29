@@ -4,7 +4,7 @@
 import { BufferGeometry, Color, DynamicDrawUsage, Float32BufferAttribute, InstancedMesh, Matrix4, Quaternion, Vector3, type Material, type Texture, type WebGLProgramParametersWithUniforms } from 'three';
 import { px } from 'src/pages/index/pixel/pixelUtil';
 import type { V3 } from './books';
-import { Form } from './books';
+import type { Form } from './books';
 import type { Lamp } from './build';
 import type { Kit } from './engine';
 import { paint, pick, tile } from './textures';

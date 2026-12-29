@@ -1413,6 +1413,15 @@ export const AIRSHIP: CityDef = {
   seats: AIRSHIP_SEATS,
   drawSeat: (c, i) => drawSeat(c, i),
   shops: AIRSHIP_SHOPS,
+  view3d: [
+    {
+      id: 'airship',
+      emoji: '⚙️',
+      at: { x: 33, y: 34 },
+      title: { 'zh-TW': '蒸汽飛空港 · 立體實景', 'en-US': 'The Steam Skyport in 3D' },
+      text: { 'zh-TW': '從玻璃拱頂的候船大廳走到港口廣場，上舷梯登上大飛空艇「晨星號」。廣場邊的接駁小艇會先繞到平台底下看大齒輪，再飛到比鐘塔還高的地方。', 'en-US': 'Walk from the glass-roofed hall across the port square and up the gangway onto the great airship Morning Star. The little shuttle by the square dips under the platform past its giant gears, then climbs higher than the clock tower.' },
+    },
+  ],
   infos: [
     {
       at: r(TC / T - 3, 5, TC / T + 3, 12.4),
