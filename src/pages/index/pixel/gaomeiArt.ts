@@ -33,7 +33,7 @@ function pick<V>(arr: readonly V[], u: number): V {
 
 // ── 潮水：用時間模擬（8 分鐘一個漲退循環，不是真的潮汐表）。0 = 退潮、1 = 滿潮；水邊線往東推到 edgeX ──
 const TIDE_CYCLE = 480;
-function tide(seconds: number): number {
+export function tide(seconds: number): number {
   return (1 - Math.cos((seconds / TIDE_CYCLE) * Math.PI * 2)) / 2;
 }
 function edgeX(y: number, seconds: number): number {
