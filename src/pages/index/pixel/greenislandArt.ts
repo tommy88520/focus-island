@@ -1533,6 +1533,18 @@ export const GREENISLAND: CityDef = {
   drawSeat: (c, i) => drawSeat(c, i),
   drawSeatFront: (c, i, d) => drawSeatFront(c, i, d),
   shops: GREENISLAND_SHOPS,
+  view3d: [
+    {
+      id: 'zhaori',
+      emoji: '♨️',
+      at: { x: 50.8, y: 32.4 },
+      title: { 'zh-TW': '朝日溫泉 · 立體實景', 'en-US': 'Zhaori Hot Spring in 3D' },
+      text: {
+        'zh-TW': '從草原坡頂走木階梯下到海邊，泡進冒著熱氣的圓形溫泉池，對著太平洋看日出；晚上是銀河和流星。坡頂還可以騎機車環島一圈。',
+        'en-US': 'Take the wooden steps down to the shore and soak in a steaming round pool as the sun rises over the Pacific, or under the Milky Way at night. You can also ride a scooter around the island from the hilltop.',
+      },
+    },
+  ],
   infos: [
     {
       at: r(GI.ferry.x0, GI.harbor.y1 + 0.2, GI.ferry.x1, GI.ferry.water),

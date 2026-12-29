@@ -30,6 +30,8 @@ export function airUniforms(kit: Kit) {
     cLit: col(), cShade: col(), cDeep: col(), cRim: col(),
     // 站在霧裡：整片天空慢慢變成霧的顏色（0～1）
     aMist: num(0), aMistColor: col(),
+    // 銀河那一圈的軸（銀河在跟它垂直的地方）
+    aMilky: { value: new Vector3(0.33, 1.05, -0.32) },
   };
 }
 export type Air = ReturnType<typeof airUniforms>;
@@ -57,7 +59,7 @@ export function dawnSky(kit: Kit, air: Air): Mesh {
     // 永遠畫在最遠的地方
     vertexShader: 'varying vec3 vDir; void main(){ vDir = position; vec4 p = projectionMatrix * modelViewMatrix * vec4(position, 1.0); gl_Position = p.xyww; gl_Position.z *= .99999; }',
     fragmentShader: `${AIR}${NOISE}
-      uniform vec3 aTop, aMid, aGlow, aStreak, aDisk, aMistColor, cShade; uniform float aSize, aStars, aMist, uTime; varying vec3 vDir;
+      uniform vec3 aTop, aMid, aGlow, aStreak, aDisk, aMistColor, cShade, aMilky; uniform float aSize, aStars, aMist, uTime; varying vec3 vDir;
       void main(){
         vec3 d = normalize(vDir);
         float az = atan(d.x, -d.z), y = max(d.y, 0.);
@@ -84,7 +86,7 @@ export function dawnSky(kit: Kit, air: Air): Mesh {
         c = mix(c, aStreak * (.62 + .8 * pow(to, 5.)), m * mix(.75, .22, step(.01, aStars)));
         // 銀河：斜斜的一條，裡面星星特別密，中間有暗的塵埃帶
         if (aStars > .01) {
-          vec3 pole = normalize(vec3(.33, 1.05, -.32));
+          vec3 pole = normalize(aMilky);
           float b = dot(d, pole);
           vec3 e1 = normalize(cross(pole, vec3(0., 1., 0.)));
           float along = atan(dot(d, cross(pole, e1)), dot(d, e1));
