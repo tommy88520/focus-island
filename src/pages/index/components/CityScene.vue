@@ -8,7 +8,7 @@
       :style="{ touchAction: 'pan-y', background: floorNow?.background ?? city.background }"
       tabindex="0"
     >
-      <canvas ref="canvasRef" class="block h-full w-full" @click="handleClick" />
+      <canvas ref="canvasRef" class="block h-full w-full" @click="handleClick" @pointermove="handleHover" />
 
       <ProfileCard v-if="profilePerson" :person="profilePerson" @close="profilePerson = null" @whisper="whisperTo" />
 
@@ -201,8 +201,10 @@ const props = defineProps<{
   disabled: boolean;
   getMateAtSeat: (seatId: string) => Reader | null | undefined;
   remotePlayers: Record<string, RemotePlayer>;
+  // 從「選地圖」直接進某個立體實景
+  enter3d?: CityView3d['id'] | null;
 }>();
-const emit = defineEmits<{ leave: []; go: [city: CityId]; select: [seatId: string]; 'end-focus': []; position: [position: MyPosition]; whisper: [to: string, phrase: WhisperId] }>();
+const emit = defineEmits<{ entered3d: []; leave: []; go: [city: CityId]; select: [seatId: string]; 'end-focus': []; position: [position: MyPosition]; whisper: [to: string, phrase: WhisperId] }>();
 
 const { t, locale } = useLocale();
 const prefs = usePlayerPrefs();
@@ -393,6 +395,25 @@ async function openView3d(): Promise<void> {
     Notify.create({ message: locale.value === 'zh-TW' ? '立體實景載入失敗，重新整理再試一次' : 'Could not load the 3D view. Refresh and try again.', color: 'negative', position: 'top' });
   }
   view3dLoading.value = false;
+}
+// 從「選地圖」直接進來：人先站到那個入口，離開 3D 就在那裡
+function enterFromPicker(): void {
+  const id = props.enter3d;
+  if (!id) return;
+  emit('entered3d');
+  const spot = city.view3d?.find((v) => v.id === id);
+  if (!spot || props.disabled) return;
+  seatedIndex = null;
+  walkTarget = null;
+  shopAt.value = null;
+  info.value = null;
+  me.x = spot.at.x;
+  me.y = spot.at.y;
+  me.facing = 'up';
+  stationLock = false;
+  if (city.floors) floorIndex.value = floorOf(me.y);
+  view3dNear.value = spot;
+  void openView3d();
 }
 // 3D 裡的長椅就是 2D 的座位：坐下、站起來、別人坐著都照這邊的
 const view3dRef = ref<{ seatForFocus: () => number | null } | null>(null);
@@ -1305,6 +1326,19 @@ function handleClick(event: MouseEvent): void {
   if (landmark) info.value = landmark;
 }
 
+// 滑鼠移到空位、地標上面：游標換成手指（樣式在 app.scss）
+function handleHover(event: PointerEvent): void {
+  const canvas = canvasRef.value;
+  if (!canvas || event.pointerType !== 'mouse') return;
+  const at = localPoint(canvas, event.clientX, event.clientY);
+  const x = (at.x - view.ox) / view.scale / T;
+  const y = (at.y - view.oy) / view.scale / T;
+  const inFloor = !floorNow.value || inRect(x, y, floorNow.value.rect);
+  const seat = inFloor && !props.disabled ? pickSeatSpot(SEATS, x, y, (i) => seatState(i) === 'empty') : -1;
+  const hit = inFloor && !props.disabled && ((seat >= 0 && seatState(seat) === 'empty') || city.infos.some((i) => inRect(x, y, i.at)));
+  canvas.dataset.cursor = hit ? 'pointer' : '';
+}
+
 function updateStick(event: PointerEvent): void {
   if (!stickRef.value) return;
   const at = localPoint(stickRef.value, event.clientX, event.clientY);
@@ -1360,8 +1394,11 @@ onMounted(() => {
   window.addEventListener('keyup', onKeyUp);
   window.addEventListener('blur', clearKeys);
   containerRef.value?.focus({ preventScroll: true });
+  enterFromPicker();
   rafId = requestAnimationFrame(frame);
 });
+// 已經在這座城市裡選它的 3D
+watch(() => props.enter3d, enterFromPicker);
 
 watch(
   () => props.selectedSeatId,

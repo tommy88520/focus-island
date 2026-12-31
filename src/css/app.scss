@@ -43,6 +43,80 @@ body.body--dark {
   --px-page: #14111f;
 }
 
+// ── 捲軸：像素木條，跟面板同一套顏色 ──
+// 只套在有滑鼠的裝置；手機用系統自己的細捲軸（iPhone 不能改，Android 改了反而會佔位子）。
+// 顏色寫在 html 上，整頁的捲軸也要跟著深色模式換（--px-* 在深色時只掛在 body）。
+:root {
+  --px-sb-track: #e5d3ae;
+  --px-sb-thumb: #b98a5c;
+  --px-sb-hi: #d6ab7c;
+  --px-sb-hover: #fbbf24;
+  --px-sb-hover-hi: #fde08a;
+  --px-sb-ink: #3b2a20;
+}
+html:has(body.body--dark) {
+  --px-sb-track: #1b1730;
+  --px-sb-thumb: #5b5090;
+  --px-sb-hi: #7a6db4;
+  --px-sb-hover: #fbbf24;
+  --px-sb-hover-hi: #fde08a;
+  --px-sb-ink: #0c0a16;
+}
+@media (hover: hover) and (pointer: fine) {
+  ::-webkit-scrollbar {
+    width: 12px;
+    height: 12px;
+  }
+  ::-webkit-scrollbar-track,
+  ::-webkit-scrollbar-corner {
+    background: var(--px-sb-track);
+  }
+  ::-webkit-scrollbar-thumb {
+    min-height: 36px;
+    min-width: 36px;
+    background: var(--px-sb-thumb);
+    border: 2px solid var(--px-sb-ink);
+    border-radius: 4px;
+    box-shadow: inset 2px 2px 0 var(--px-sb-hi);
+  }
+  ::-webkit-scrollbar-thumb:hover,
+  ::-webkit-scrollbar-thumb:active {
+    background: var(--px-sb-hover);
+    box-shadow: inset 2px 2px 0 var(--px-sb-hover-hi);
+  }
+  ::-webkit-scrollbar-button {
+    display: none;
+  }
+  // Firefox 只能改顏色和粗細
+  @supports not selector(::-webkit-scrollbar) {
+    * {
+      scrollbar-color: var(--px-sb-thumb) var(--px-sb-track);
+      scrollbar-width: thin;
+    }
+  }
+}
+
+// ── 地圖上的滑鼠游標：像素箭頭；能點的是手指，3D 裡是可以拖的手 ──
+// 只在地圖範圍（.scene-shell）裡換，圖在 public/cursors（16×16 的圖，放大 2 倍和 4 倍各一張）。
+@media (hover: hover) and (pointer: fine) {
+  .scene-shell {
+    cursor: url('/cursors/arrow.png') 1 1, default;
+    cursor: image-set(url('/cursors/arrow.png') 1x, url('/cursors/arrow@2x.png') 2x) 1 1, default;
+  }
+  .scene-shell :is(button, a, select, label, summary, [role='button'], .cursor-pointer, [data-cursor='pointer']):not(:disabled) {
+    cursor: url('/cursors/hand.png') 10 1, pointer;
+    cursor: image-set(url('/cursors/hand.png') 1x, url('/cursors/hand@2x.png') 2x) 10 1, pointer;
+  }
+  .scene-shell [data-cursor='grab'] {
+    cursor: url('/cursors/grab.png') 15 14, grab;
+    cursor: image-set(url('/cursors/grab.png') 1x, url('/cursors/grab@2x.png') 2x) 15 14, grab;
+  }
+  .scene-shell [data-cursor='grab']:active {
+    cursor: url('/cursors/grabbing.png') 15 14, grabbing;
+    cursor: image-set(url('/cursors/grabbing.png') 1x, url('/cursors/grabbing@2x.png') 2x) 15 14, grabbing;
+  }
+}
+
 .font-pixel {
   font-family: 'Silkscreen', ui-monospace, monospace;
   letter-spacing: 0.02em;

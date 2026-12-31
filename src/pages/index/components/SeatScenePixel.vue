@@ -2847,7 +2847,7 @@ function handlePointerMove(event: PointerEvent): void {
   hoveredSeatId = node?.seatId ?? null;
   const canvas = canvasRef.value;
   const clickable = (node && node.state === 'empty' && !props.disabled) || (point !== null && pickTv(point));
-  if (canvas) canvas.style.cursor = clickable ? 'pointer' : 'default';
+  if (canvas) canvas.dataset.cursor = clickable ? 'pointer' : '';
 }
 
 function handlePointerLeave(): void {
