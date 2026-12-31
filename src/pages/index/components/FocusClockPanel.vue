@@ -1,9 +1,9 @@
 <template>
   <!-- 底部工具列裡的番茄鐘：只留時間、進度、開始／重來，其餘設定收進對話框，不擋地圖 -->
-  <div class="flex min-w-0 !flex-nowrap items-center gap-2 sm:gap-2.5">
+  <div class="flex min-w-0 !flex-nowrap items-center gap-1.5 sm:gap-2.5" :class="{ 'focus-clock--tight': canResume }">
     <div class="min-w-0 flex-1 sm:w-[8.5rem] sm:flex-none" :title="selectedSeatLabel">
       <div class="flex !flex-nowrap items-center gap-1.5">
-        <span class="font-pixel text-[1.4rem] font-bold leading-none sm:text-[1.65rem]" :class="isRunning ? 'text-[color:var(--px-accent-dark)] dark:!text-amber-300' : ''">
+        <span class="shrink-0 whitespace-nowrap font-pixel text-[1.4rem] font-bold leading-none sm:text-[1.65rem]" :class="isRunning ? 'text-[color:var(--px-accent-dark)] dark:!text-amber-300' : ''">
           {{ formattedTime }}
         </span>
         <span
@@ -22,16 +22,19 @@
 
     <button
       type="button"
-      class="pixel-btn h-10 shrink-0 px-3 text-xs tracking-[0.08em]"
+      class="focus-clock__toggle pixel-btn h-10 shrink-0 whitespace-nowrap px-3 text-xs tracking-[0.08em]"
       :class="isRunning ? 'pixel-btn--danger' : 'pixel-btn--primary'"
+      :aria-label="isRunning ? t.focusClockPanel.endFocusButton : t.focusClockPanel.startFocusButton"
       @click="$emit('toggle-focus')"
     >
-      <q-icon :name="isRunning ? 'stop' : 'play_arrow'" size="16px" />
-      {{ isRunning ? t.focusClockPanel.endFocusButton : t.focusClockPanel.startFocusButton }}
+      <q-icon class="focus-clock__icon" :name="isRunning ? 'stop' : 'play_arrow'" size="16px" />
+      <!-- 手機用短字：英文「Start Focus」太長，會把左邊的倒數時間壓到看不見 -->
+      <span class="sm:!hidden">{{ isRunning ? t.focusClockPanel.endFocusShort : t.focusClockPanel.startFocusShort }}</span>
+      <span class="max-sm:!hidden">{{ isRunning ? t.focusClockPanel.endFocusButton : t.focusClockPanel.startFocusButton }}</span>
     </button>
     <button
       type="button"
-      class="pixel-btn h-10 w-10 shrink-0"
+      class="focus-clock__square pixel-btn h-10 w-10 shrink-0"
       :title="t.focusClockPanel.restartButton"
       :aria-label="t.focusClockPanel.restartButton"
       @click="$emit('restart-focus-timer')"
@@ -39,9 +42,9 @@
       <q-icon name="replay" size="18px" />
     </button>
     <button
-      v-if="!isRunning && hasResumeCandidate"
+      v-if="canResume"
       type="button"
-      class="pixel-btn h-10 w-10 shrink-0 !text-emerald-600 dark:!text-emerald-300"
+      class="focus-clock__square pixel-btn h-10 w-10 shrink-0 !text-emerald-600 dark:!text-emerald-300"
       :title="`${t.focusClockPanel.resumeButton} ${resumeCandidateLabel}`"
       :aria-label="t.focusClockPanel.resumeButton"
       @click="$emit('resume-previous-focus')"
@@ -50,7 +53,7 @@
     </button>
     <button
       type="button"
-      class="pixel-btn h-10 w-10 shrink-0"
+      class="focus-clock__square pixel-btn h-10 w-10 shrink-0"
       :title="t.focusClockPanel.advancedTitle"
       :aria-label="t.focusClockPanel.advancedTitle"
       @click="showAdvancedFocusControls = true"
@@ -205,6 +208,8 @@ watch(
   },
 );
 
+const canResume = computed(() => !props.isRunning && props.hasResumeCandidate);
+
 const progressPercent = computed(() =>
   Math.round(Math.min(100, Math.max(0, ((props.baseDuration - props.timeLeft) / Math.max(1, props.baseDuration)) * 100)),
 ));
@@ -216,3 +221,18 @@ function applyDisplayName() {
   emit('apply-display-name', normalized);
 }
 </script>
+
+<style scoped>
+/* 手機多一顆「繼續上一段」時五顆很擠：縮小按鈕，倒數時間才放得下 */
+@media (max-width: 639.98px) {
+  .focus-clock--tight .focus-clock__icon {
+    display: none;
+  }
+  .focus-clock--tight .focus-clock__toggle {
+    padding-inline: 8px;
+  }
+  .focus-clock--tight .focus-clock__square {
+    width: 34px;
+  }
+}
+</style>
