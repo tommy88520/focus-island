@@ -1,7 +1,7 @@
 <template>
   <!-- 立體實景：蓋在 2D 地圖上面，走路方式一樣，拖曳可以轉頭看。引擎在 three/engine.ts、每張地圖在 three/worlds/ -->
   <div ref="rootRef" class="absolute inset-0 z-20 overflow-hidden bg-[#1a2030]" @click.stop>
-    <canvas ref="canvasRef" class="block h-full w-full" style="touch-action: none" @pointerdown="dragStart" @pointermove="dragMove" @pointerup="dragEnd" @pointercancel="dragEnd" @wheel.prevent="onWheel" />
+    <canvas ref="canvasRef" data-cursor="grab" class="block h-full w-full" style="touch-action: none" @pointerdown="dragStart" @pointermove="dragMove" @pointerup="dragEnd" @pointercancel="dragEnd" @wheel.prevent="onWheel" />
 
     <div class="pointer-events-none absolute inset-x-2 top-2 z-10 !flex !flex-nowrap items-start justify-between gap-2">
       <button type="button" class="pixel-btn pointer-events-auto h-11 whitespace-nowrap px-3 text-xs" @click="emit('close')">← {{ zh ? '回到地圖' : 'Back to map' }}</button>

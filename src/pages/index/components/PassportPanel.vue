@@ -3,8 +3,6 @@
   <div class="pixel-panel absolute inset-x-2 bottom-2 top-2 z-30 !flex flex-col overflow-hidden p-3 sm:left-1/2 sm:right-auto sm:w-[28rem] sm:-translate-x-1/2">
     <div class="!flex !flex-nowrap items-center justify-between gap-2">
       <p class="!mb-0 text-sm font-black">🛂 {{ t.passport.title }}</p>
-      <!-- 傳送門：只有帳號有 perks.teleport 才有（維護者測試用） -->
-      <button v-if="canTeleport" type="button" class="pixel-btn ml-auto h-8 whitespace-nowrap px-2.5 text-xs" @click="emit('teleport')">🧭 {{ t.teleport.button }}</button>
       <button type="button" class="text-[color:var(--px-muted)]" :aria-label="t.seatScene.profileClose" @click="emit('close')">
         <q-icon name="close" size="18px" />
       </button>
@@ -78,8 +76,7 @@ import { GARDEN_ITEM_BY_ID } from 'src/pages/index/pixel/homeArt';
 import { isEventStampId, isXmasSeason, XMAS_STAMP_MIN, xmasEventId } from 'src/pages/index/pixel/xmas';
 import { LUNAR_STAMP_MIN, lunarEventId, lunarSeason } from 'src/pages/index/pixel/lunar';
 
-defineProps<{ canTeleport?: boolean }>();
-const emit = defineEmits<{ close: []; teleport: [] }>();
+const emit = defineEmits<{ close: [] }>();
 const { t, locale } = useLocale();
 const prefs = usePlayerPrefs();
 

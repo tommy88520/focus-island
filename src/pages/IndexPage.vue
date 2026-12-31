@@ -81,19 +81,23 @@
           </button>
           <!-- 回自己家、好友：每張地圖左上角都有（沒登入先跳登入）；家裡的好友鈕在家裡右上角 -->
           <!-- 賽車那幾張多一顆「回圖書館」：手機（≤400 寬）四顆放不下就藏起來（頁首就有「搭車回圖書館」；全螢幕會轉橫的，放得下） -->
-          <div v-if="useCanvasScene && sceneLocation !== 'home'" class="scene-top-btns absolute left-[3.25rem] top-2 z-20 !flex !flex-nowrap gap-1.5 max-[400px]:gap-1" :class="{ 'scene-top-btns--four': racingScene, 'scene-top-btns--fs': sceneFullscreen }">
-            <button type="button" class="pixel-btn h-9 whitespace-nowrap px-2.5 text-xs max-[400px]:!px-2" @click="goHome">
-              🏠 {{ t.home.goHome }}
+          <div v-if="useCanvasScene && sceneLocation !== 'home'" class="scene-top-btns absolute left-[3.25rem] top-2 z-20 !flex !flex-nowrap gap-1.5 max-[400px]:gap-1" :class="{ 'scene-top-btns--four': racingScene, 'scene-top-btns--maps': canPickMap, 'scene-top-btns--fs': sceneFullscreen }">
+            <button type="button" class="pixel-btn h-9 whitespace-nowrap px-2.5 text-xs" @click="goHome">
+              <span class="scene-top-btns__emoji">🏠 </span>{{ t.home.goHome }}
             </button>
-            <button type="button" class="pixel-btn h-9 whitespace-nowrap px-2.5 text-xs max-[400px]:!px-2" @click="openFriends">
-              👥 {{ t.friends.button }}<span v-if="friendsApi.incoming.value.length" class="ml-1 rounded-full bg-[#e25a4a] px-1.5 text-[10px] font-black text-white">{{ friendsApi.incoming.value.length }}</span>
+            <button type="button" class="pixel-btn h-9 whitespace-nowrap px-2.5 text-xs" @click="openFriends">
+              <span class="scene-top-btns__emoji">👥 </span>{{ t.friends.button }}<span v-if="friendsApi.incoming.value.length" class="ml-1 rounded-full bg-[#e25a4a] px-1.5 text-[10px] font-black text-white">{{ friendsApi.incoming.value.length }}</span>
             </button>
             <!-- 旅行護照（每張地圖都有，賽車那幾張也是） -->
-            <button type="button" class="pixel-btn h-9 whitespace-nowrap px-2.5 text-xs max-[400px]:!px-2" @click="openPassport">
-              🛂 {{ t.passport.button }}
+            <button type="button" class="pixel-btn h-9 whitespace-nowrap px-2.5 text-xs" @click="openPassport">
+              <span class="scene-top-btns__emoji">🛂 </span>{{ t.passport.button }}
+            </button>
+            <!-- 選地圖（帳號有 perks.teleport 才有）：直接去任何一張地圖，或直接進它的 3D -->
+            <button v-if="canPickMap" type="button" class="scene-top-btns__maps pixel-btn h-9 shrink-0 whitespace-nowrap px-2.5 text-xs" @click="openTeleport">
+              🧭 {{ t.teleport.button }}
             </button>
             <!-- 賽車那幾張（F1 月台、賽道）：一鍵搭車回圖書館，不用走回地圖邊的車站；專注中不給（要先站起來結束專注） -->
-            <button v-if="racingScene && !store.isRunning" type="button" class="scene-top-btns__back pixel-btn h-9 whitespace-nowrap px-2.5 text-xs max-[400px]:!px-2" @click="leaveScene">
+            <button v-if="racingScene && !store.isRunning" type="button" class="scene-top-btns__back pixel-btn h-9 whitespace-nowrap px-2.5 text-xs" @click="leaveScene">
               🚇 {{ t.indexPage.backToLibraryShort }}
             </button>
           </div>
@@ -119,8 +123,8 @@
               </div>
             </div>
           </div>
-          <PassportPanel v-if="passportOpen && sceneLocation !== 'home'" :can-teleport="!!account.perks.value.teleport && !store.isRunning" @close="passportOpen = false" @teleport="openTeleport" />
-          <TeleportPanel v-if="teleportOpen && sceneLocation !== 'home'" :current="sceneLocation" @close="teleportOpen = false" @go="teleportTo" />
+          <PassportPanel v-if="passportOpen && sceneLocation !== 'home'" @close="passportOpen = false" />
+          <TeleportPanel v-if="teleportOpen && canPickMap && sceneLocation !== 'home'" :current="sceneLocation" @close="teleportOpen = false" @go="teleportTo" />
           <div v-if="useCanvasScene && passportToast && !passportOpen && !friendsOpen" class="pixel-panel pointer-events-none absolute left-1/2 top-14 z-30 -translate-x-1/2 whitespace-nowrap px-3 py-1.5 text-xs font-black" role="status">{{ passportToast }}</div>
           <FocusSummaryCard v-if="focusSummary && useCanvasScene" :data="focusSummary" :scene-root="sceneShellRef" @close="focusSummary = null" />
           <RedEnvelopeCard v-if="redEnvelope && useCanvasScene && !focusSummary" :coins="redEnvelope" @close="redEnvelope = 0" />
@@ -225,6 +229,8 @@
             v-else-if="useCanvasScene && cityScene && cityDef && cityDef.id === cityScene"
             :key="cityScene"
             ref="citySceneRef"
+            :enter3d="enter3d"
+            @entered3d="enter3d = null"
             :city="cityDef"
             :seats="currentSeats.slice(citySeatStart(cityScene), citySeatStart(cityScene) + CITY_SEAT_COUNT)"
             :selected-seat-id="selectedSeatId"
@@ -433,6 +439,7 @@ import HomeScene from 'src/pages/index/components/HomeScene.vue';
 import FriendsPanel from 'src/pages/index/components/FriendsPanel.vue';
 import PassportPanel from 'src/pages/index/components/PassportPanel.vue';
 import TeleportPanel from 'src/pages/index/components/TeleportPanel.vue';
+import type { View3dId } from 'src/pages/index/pixel/view3dMeta';
 import FocusSummaryCard from 'src/pages/index/components/FocusSummaryCard.vue';
 import RedEnvelopeCard from 'src/pages/index/components/RedEnvelopeCard.vue';
 import type { FocusSummary } from 'src/pages/index/focusShareImage';
@@ -1820,15 +1827,18 @@ function openFriends(): void {
 }
 // 旅行護照：不用登入（章存在這台，登入後跟著帳號同步）
 const passportOpen = ref(false);
-// 傳送門（perks.teleport）：直接換到任何一張地圖
+// 選地圖（perks.teleport）：直接換到任何一張地圖；有給 view 就直接進它的 3D。專注中不給
 const teleportOpen = ref(false);
+const enter3d = ref<View3dId | null>(null);
+const canPickMap = computed(() => !!account.perks.value.teleport && !store.isRunning);
 function openTeleport(): void {
   friendsOpen.value = false;
   passportOpen.value = false;
   teleportOpen.value = true;
 }
-function teleportTo(id: string): void {
+function teleportTo(id: string, view?: View3dId): void {
   teleportOpen.value = false;
+  enter3d.value = view ?? null;
   if (id === 'library' || isSceneId(id)) sceneLocation.value = id;
 }
 function openPassport(): void {
@@ -2144,7 +2154,29 @@ watch(
   padding-bottom: 4px;
 }
 @media (max-width: 400px) {
+  .scene-top-btns .pixel-btn {
+    padding-inline: 8px;
+  }
   .scene-top-btns--four:not(.scene-top-btns--fs) .scene-top-btns__back {
+    display: none;
+  }
+}
+/* 多一顆「地圖」的時候：手機上前三顆只留文字，才不會跑到右上角的小地圖鈕底下（賽車那幾張的「回圖書館」照樣藏起來） */
+@media (max-width: 430px) {
+  .scene-top-btns--maps:not(.scene-top-btns--fs) {
+    gap: 4px;
+    max-width: calc(100% - 6.75rem);
+  }
+  .scene-top-btns--maps:not(.scene-top-btns--fs) .pixel-btn {
+    padding-inline: 6px;
+    font-size: 11px;
+  }
+  /* 英文比較長、放不下要橫向滑：「地圖」排第一顆，一定看得到 */
+  .scene-top-btns--maps:not(.scene-top-btns--fs) .scene-top-btns__maps {
+    order: -1;
+  }
+  .scene-top-btns--maps:not(.scene-top-btns--fs) .scene-top-btns__emoji,
+  .scene-top-btns--maps:not(.scene-top-btns--fs) .scene-top-btns__back {
     display: none;
   }
 }
